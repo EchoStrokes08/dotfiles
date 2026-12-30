@@ -1,7 +1,5 @@
 # Unidades systemd habilitadas (generado por respaldo.sh)
 [sistema]
-NetworkManager-dispatcher.service
-NetworkManager.service
 ananicy-cpp.service
 apparmor.service
 bluetooth.service
@@ -11,6 +9,8 @@ fwupd-refresh.timer
 getty@.service
 juego-potencia.service
 man-db.timer
+NetworkManager-dispatcher.service
+NetworkManager.service
 ollama.service
 paccache.timer
 power-profiles-daemon.service
@@ -22,8 +22,8 @@ smartd.service
 systemd-factory-reset.socket
 systemd-pcrextend.socket
 systemd-resolved-monitor.socket
-systemd-resolved-varlink.socket
 systemd-resolved.service
+systemd-resolved-varlink.socket
 systemd-storage-block.socket
 systemd-storage-fs.socket
 systemd-sysext.socket
