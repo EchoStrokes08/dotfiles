@@ -367,7 +367,7 @@ def arranque():
     usr_s = float(m_usr.group(1)) / (1000 if m_usr.group(2) == "ms" else 1) if m_usr else 0.0
     fw_s = float(m_fw.group(1)) / (1000 if m_fw.group(2) == "ms" else 1) if m_fw else 0.0
     so_s = max(0.0, tot_s - fw_s) if fw_s > 0 else tot_s
-    estado = "ok" if so_s < 14 and usr_s < 5.5 else "aviso"
+    estado = "ok" if so_s < 15 and usr_s < 5.5 else "aviso"
     if fw_s > 0:
         valor = f"{so_s:.1f} s (SO)"
         detalle = f"SO {so_s:.1f} s · userspace {usr_s:.2f} s · firmware {fw_s:.1f} s (total {tot_s:.1f} s)."

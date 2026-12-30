@@ -630,7 +630,7 @@ if [ "$FS_RAIZ" = "ext4" ]; then
         fi
 
         RAIZ_UUID=$(findmnt -no UUID / 2>/dev/null || true)
-        if [ -f /swapfile ] && [ -n "$RAIZ_UUID" ] && command -v filefrag >/dev/null 2>&1; then
+        if [ "$SIMULAR" = 0 ] && [ -f /swapfile ] && [ -n "$RAIZ_UUID" ] && command -v filefrag >/dev/null 2>&1; then
             RESUME_OFF=$(sudo filefrag -v /swapfile 2>/dev/null | awk '$1=="0:" {gsub(/\./,"",$4); print $4; exit}')
             if [ -n "$RESUME_OFF" ]; then
                 grub_reemplazar_kv "resume" "UUID=${RAIZ_UUID}"
