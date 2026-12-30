@@ -58,10 +58,12 @@ PanelWindow {
     readonly property string nombre: { const u = Quickshell.env("USER") || ""; return u ? u.charAt(0).toUpperCase() + u.slice(1) : ""; }
 
     // ── Entrar, salir y avanzar ─────────────────────────────────────────
-    onVisibleChanged: if (visible) {
+    function iniciarEntrada() {
         p = 0; pausado = false; mostrada = TuDia.actual; cambio.stop(); tarjetas.opacity = 1;
         entrar.restart(); reiniciar(); teclas.forceActiveFocus();
     }
+    Component.onCompleted: if (visible) iniciarEntrada()
+    onVisibleChanged: if (visible) iniciarEntrada()
     NumberAnimation { id: entrar; target: c; property: "p"; to: 1; duration: TuDia.largo; easing.type: Easing.OutCubic }
     Connections {
         target: TuDia

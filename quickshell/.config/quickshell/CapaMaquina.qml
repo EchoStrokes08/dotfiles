@@ -44,7 +44,9 @@ PanelWindow {
     SystemClock { id: reloj; precision: SystemClock.Minutes }
 
     // ── Entrar y salir ─────────────────────────────────────────────────
-    onVisibleChanged: if (visible) { p = 0; entrar.restart(); teclas.forceActiveFocus(); }   // pos sigue a Maquina.indice (no asignarla: rompe el enlace)
+    function iniciarEntrada() { p = 0; entrar.restart(); teclas.forceActiveFocus(); }
+    Component.onCompleted: if (visible) iniciarEntrada()
+    onVisibleChanged: if (visible) iniciarEntrada()   // pos sigue a Maquina.indice (no asignarla: rompe el enlace)
     NumberAnimation { id: entrar; target: c; property: "p"; to: 1; duration: Maquina.largo; easing.type: Easing.OutCubic }
     Connections {
         target: Maquina

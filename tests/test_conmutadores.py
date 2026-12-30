@@ -98,6 +98,24 @@ class Ordenes(unittest.TestCase):
             self.assertEqual(c.main(["wifi", "on"]), 1)
         self.assertFalse(json.loads(out.getvalue())["ok"])
 
+    def test_cafeina_leer_y_cambiar(self):
+        apagada = {"activo": False, "texto": "Desactivado"}
+        encendida = {"activo": True, "texto": "Activa · indefinido"}
+        with patch.object(c, "ejecutar", return_value=json.dumps(encendida)):
+            r = c.leer("cafeina")
+        self.assertTrue(r["disponible"])
+        self.assertTrue(r["activo"])
+        self.assertEqual(r["etiqueta"], "Activa · indefinido")
+
+        with patch.object(c, "leer", side_effect=[
+            {**estado(False), "etiqueta": apagada["texto"]},
+            {**estado(True), "etiqueta": encendida["texto"]},
+        ]), patch.object(c, "ejecutar") as ejecutar:
+            r = c.cambiar("cafeina", True)
+        self.assertTrue(r["ok"])
+        self.assertTrue(r["estado"]["activo"])
+        ejecutar.assert_called_once_with(str(c.SCRIPTS / "cafeina.sh"), "on")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,8 +10,14 @@ rm -rf /usr/share/sddm/themes/ayu-glass
 cp -r "$DIR/sddm-ayu" /usr/share/sddm/themes/ayu-glass
 mkdir -p /etc/sddm.conf.d
 cat > /etc/sddm.conf.d/10-tema.conf <<CONF
+[General]
+Numlock=on
+
 [Theme]
 Current=ayu-glass
+CursorTheme=Bibata-Modern-Ice
+CursorSize=24
+Font=Adwaita Sans
 CONF
 # Colores y fondo del tema activo: se copian al login al encender y al apagar
 usuario="${SUDO_USER:-$(logname 2>/dev/null || true)}"

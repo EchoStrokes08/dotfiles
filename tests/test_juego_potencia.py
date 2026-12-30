@@ -8,8 +8,11 @@ import unittest
 SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "potencia" / "juego-potencia"
 
 
-def decidir(juego, ac, temp, cortado=0):
-    salida = subprocess.run(["bash", str(SCRIPT), "decidir", str(juego), str(ac), str(temp), str(cortado)],
+def decidir(juego, ac, temp, cortado=0, perfil_perf=None):
+    args = ["bash", str(SCRIPT), "decidir", str(juego), str(ac), str(temp), str(cortado)]
+    if perfil_perf is not None:
+        args.append(str(perfil_perf))
+    salida = subprocess.run(args,
                             capture_output=True, text=True, check=True,
                             env={**os.environ, "JUEGO_POTENCIA_CONFIG": "/nonexistent"}).stdout.split()
     return salida[0], int(salida[1])
@@ -20,6 +23,13 @@ class Decidir(unittest.TestCase):
         self.assertEqual(decidir(1, 1, 60), ("subir", 0))
         for juego, ac in ((0, 1), (1, 0), (0, 0)):
             self.assertEqual(decidir(juego, ac, 60)[0], "fabrica", (juego, ac))
+
+    def test_perfil_performance_sube_con_cargador_y_respeta_calor(self):
+        self.assertEqual(decidir(0, 1, 60, perfil_perf=1), ("subir", 0))
+        self.assertEqual(decidir(0, 0, 60, perfil_perf=1), ("fabrica", 0))
+        self.assertEqual(decidir(0, 1, 85, perfil_perf=1), ("fabrica", 1))
+        self.assertEqual(decidir(0, 1, 78, cortado=1, perfil_perf=1), ("fabrica", 1))
+        self.assertEqual(decidir(0, 1, 77, cortado=1, perfil_perf=1), ("subir", 0))
 
     def test_corte_por_calor_y_reanudacion_con_histeresis(self):
         self.assertEqual(decidir(1, 1, 85), ("fabrica", 1))

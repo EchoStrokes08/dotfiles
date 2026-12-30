@@ -478,18 +478,46 @@ IslaBarra {
                         IslaBoton { glifo: reloj.g(0xF04AE); onPulsado: Isla.jugador?.previous() }
                         IslaBoton { glifo: reloj.g((Isla.jugador?.isPlaying ?? false) ? 0xF03E4 : 0xF040A); principal: true; onPulsado: Isla.jugador?.togglePlaying() }
                         IslaBoton { glifo: reloj.g(0xF04AD); onPulsado: Isla.jugador?.next() }
+                        Item { Layout.fillWidth: true }
+                        IslaBoton {
+                            glifo: reloj.g(0xF0CB8)
+                            Accessible.name: "Abrir letras en modo cine"
+                            onPulsado: {
+                                mini.cerrar();
+                                Quickshell.execDetached(["qs", "ipc", "call", "letras", "toggle"]);
+                            }
+                        }
                     }
-                    Rectangle {
+                    Item {
                         Layout.fillWidth: true
                         Layout.topMargin: 4
                         visible: (Isla.jugador?.lengthSupported ?? false) && Isla.jugador.length >= 1
-                        implicitHeight: 4; radius: height / 2
-                        color: EstiloPanel.velo
+                        implicitHeight: 14
                         Rectangle {
-                            height: parent.height; radius: height / 2
-                            width: parent.width * Math.min(1, (Isla.jugador?.position ?? 0) / Math.max(1, Isla.jugador?.length ?? 1))
-                            color: Paleta.acento
-                            Behavior on width { NumberAnimation { duration: 900 } }
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            height: zonaSeek.containsMouse ? 6 : 4
+                            radius: height / 2
+                            color: EstiloPanel.velo
+                            Behavior on height { NumberAnimation { duration: EstiloPanel.rapido } }
+                            Rectangle {
+                                height: parent.height; radius: height / 2
+                                width: parent.width * Math.min(1, (Isla.jugador?.position ?? 0) / Math.max(1, Isla.jugador?.length ?? 1))
+                                color: Paleta.acento
+                                Behavior on width { enabled: !zonaSeek.pressed; NumberAnimation { duration: 900 } }
+                            }
+                        }
+                        MouseArea {
+                            id: zonaSeek
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: (Isla.jugador?.canSeek ?? false) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: (m) => {
+                                if (!(Isla.jugador?.canSeek ?? false) || Isla.jugador.length < 1) return;
+                                const frac = Math.max(0, Math.min(1, m.x / Math.max(1, width)));
+                                Isla.jugador.position = frac * Isla.jugador.length;
+                                Isla.jugador.positionChanged();
+                            }
                         }
                     }
                     RowLayout {   // tiempos: transcurrido · total

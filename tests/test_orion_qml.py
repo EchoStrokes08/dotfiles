@@ -457,3 +457,21 @@ Singleton {
     } }
 ''')
         self.assertNotIn("Binding loop", salida)
+
+    @unittest.skipUnless(shutil.which("sddm-greeter-qt6"), "Requiere sddm-greeter-qt6 instalado")
+    def test_tema_sddm_carga_sin_errores_qml(self):
+        tema = RAIZ / "hypr/.config/hypr/temas-arranque/sddm-ayu"
+        env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QPA_PLATFORMTHEME": ""}
+        proc = subprocess.Popen(
+            ["sddm-greeter-qt6", "--test-mode", "--theme", str(tema)],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        try:
+            time.sleep(2.0)
+            proc.terminate()
+            salida, _ = proc.communicate(timeout=4)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            salida, _ = proc.communicate()
+        for patron in ("ReferenceError", "TypeError", "is not a type", "Cannot assign", "SyntaxError", "Failed to load"):
+            self.assertNotIn(patron, salida, salida)

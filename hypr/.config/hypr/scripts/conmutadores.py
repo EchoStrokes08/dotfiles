@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-COSAS = ("wifi", "bluetooth", "replay", "rendimiento", "conservacion", "luz")
+COSAS = ("wifi", "bluetooth", "replay", "rendimiento", "conservacion", "luz", "cafeina")
 SCRIPTS = Path(__file__).resolve().parent
 CONSERVACION = "/sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode"
 
@@ -65,6 +65,10 @@ def leer(cosa):
             if not salida.isdigit():
                 raise RuntimeError("La luz nocturna no está disponible; comprueba hyprsunset.")
             activo = int(salida) < 6000
+        elif cosa == "cafeina":
+            detalle = json.loads(ejecutar(str(SCRIPTS / "cafeina.sh"), "json"))
+            activo = bool(detalle["activo"])
+            extra = {"etiqueta": detalle.get("texto", "Activa" if activo else "Desactivado")}
         else:
             raise RuntimeError("Control desconocido.")
         return {"disponible": True, "activo": activo, "error": "", **extra}
@@ -99,6 +103,8 @@ def cambiar(cosa, activo):
                     ejecutar("hyprctl", "hyprsunset", "temperature", "4500")
                 else:
                     ejecutar("hyprctl", "hyprsunset", "identity")
+            elif cosa == "cafeina":
+                ejecutar(str(SCRIPTS / "cafeina.sh"), "on" if activo else "off")
         # Espera acotada para radios que aceptan la orden antes de publicar su estado.
         for intento in range(5):
             actual = leer(cosa)

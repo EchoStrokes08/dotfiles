@@ -100,6 +100,7 @@ Para entender cada función, el [manual de usuario](manual.md).
 | `SUPER+CTRL+P` | Privacidad: oculta títulos de la barra, activa No molestar y pausa el replay |
 | `SUPER+SHIFT+F` | Modo concentración: 25 / 50 / 90 min (con sesión: +10 min o terminar) |
 | `SUPER+ALT+N` | Luz nocturna sí/no (automática 20:30–7:00, `hyprsunset.conf`) |
+| `SUPER+ALT+K` | Cafeína: mantener pantalla despierta sí/no |
 | `SUPER+SHIFT+C` | Selector de color: clic en un píxel → hex copiado |
 | `SUPER+SHIFT+G` | Modo juego: oculta la barra en el espacio del juego (también automático con Roblox, Steam y Gamescope) |
 | `SUPER+SHIFT+P` | Modo de energía: ahorro → equilibrado → rendimiento |

@@ -232,7 +232,7 @@ default_sched = "scx_lavd"
 default_mode = "Auto"
 
 [scheds.scx_lavd]
-auto_mode = ["--autopilot"]
+auto_mode = ["--autopower"]
 gaming_mode = ["--performance"]
 lowlatency_mode = ["--performance"]
 powersave_mode = ["--powersave"]
@@ -718,18 +718,54 @@ MAKEFLAGS="-j${CORES}"
 OPTIONS=(strip docs !libtool !staticlibs emptydirs zipman purge !debug lto)
 EOF
 
-# ── 8. Limpieza quirúrgica (solo con --limpiar) ─────────────────────────
+# ── 8. Tema de inicio de sesión SDDM (ayu-glass · Obsidian Atelier) ────
+paso "8. Tema de inicio de sesión SDDM (ayu-glass)"
+SDDM_SRC="$HOME/dotfiles/hypr/.config/hypr/temas-arranque"
+SDDM_DST="/usr/share/sddm/themes/ayu-glass"
+if [ -d "$SDDM_SRC/sddm-ayu" ]; then
+    for archivo in Main.qml theme.conf metadata.desktop; do
+        [ -f "$SDDM_SRC/sddm-ayu/$archivo" ] && escribir "$SDDM_DST/$archivo" < "$SDDM_SRC/sddm-ayu/$archivo"
+    done
+    # Solo inicializar Tema.qml si aún no existe (sincronizar-sddm.sh gestiona el activo)
+    if [ ! -f "$SDDM_DST/Tema.qml" ] && [ -f "$SDDM_SRC/sddm-ayu/Tema.qml" ]; then
+        escribir "$SDDM_DST/Tema.qml" < "$SDDM_SRC/sddm-ayu/Tema.qml"
+    fi
+    [ -f "$SDDM_SRC/sincronizar-sddm.sh" ] && escribir /usr/local/bin/sincronizar-sddm.sh 755 < "$SDDM_SRC/sincronizar-sddm.sh"
+    if [ -f "$SDDM_SRC/sddm-tema@.service" ]; then
+        escribir /etc/systemd/system/sddm-tema@.service < "$SDDM_SRC/sddm-tema@.service"
+        if [ "$SIMULAR" = 0 ]; then
+            sudo systemctl daemon-reload
+            sudo systemctl enable --quiet "sddm-tema@${USER}.service" 2>/dev/null || true
+            [ -x /usr/local/bin/sincronizar-sddm.sh ] && sudo /usr/local/bin/sincronizar-sddm.sh "$USER" || true
+        else
+            printf '  %s[simular]%s habilitar sddm-tema@%s.service y ejecutar sincronizar-sddm.sh\n' "$B" "$R" "$USER"
+        fi
+    fi
+    escribir /etc/sddm.conf.d/10-tema.conf <<'EOF'
+[General]
+Numlock=on
+
+[Theme]
+Current=ayu-glass
+CursorTheme=Bibata-Modern-Ice
+CursorSize=24
+Font=Adwaita Sans
+EOF
+    ok "SDDM ayu-glass actualizado (conservando Tema.qml y fondo sincronizados)"
+fi
+
+# ── 9. Limpieza quirúrgica (solo con --limpiar) ─────────────────────────
 if [ "$LIMPIAR" = 1 ]; then
-    paso "8. Limpieza quirúrgica y retirada de respaldo USB heredado"
-    CANDIDATOS=(wlogout hyprshot keyd)
+    paso "9. Limpieza quirúrgica y retirada de respaldo USB heredado"
+    CANDIDATOS=(wlogout hyprshot keyd restic)
     [ "$FS_RAIZ" = "ext4" ] && CANDIDATOS+=(grub-btrfs snapper snap-pac)
     if grep -q "AuthenticAMD" /proc/cpuinfo 2>/dev/null; then
         CANDIDATOS+=(intel-ucode)
     fi
-    # Mendocino (Ryzen 5 7520U: family 23 / 0x17, model 160 / 0xA0) no es soportado por ryzen_smu
+    # Mendocino (Ryzen 5 7520U: family 23 / 0x17, model 160 / 0xA0) no es soportado por ryzen_smu ni ryzenadj
     if grep -qE '^cpu family[[:space:]]*:[[:space:]]*23$' /proc/cpuinfo 2>/dev/null \
        && grep -qE '^model[[:space:]]*:[[:space:]]*160$' /proc/cpuinfo 2>/dev/null; then
-        CANDIDATOS+=(ryzen_smu-dkms-git)
+        CANDIDATOS+=(ryzen_smu-dkms-git ryzenadj)
     fi
 
     mapfile -t DEBUG_PKGS < <(pacman -Qq 2>/dev/null | grep -E -- '-debug$' || true)
@@ -777,8 +813,8 @@ if [ "$LIMPIAR" = 1 ]; then
         run sudo rm -f /var/lib/systemd/coredump/*hyprpolkitagent* && ok "coredumps antiguos de hyprpolkitagent eliminados"
     fi
 else
-    paso "8. Limpieza quirúrgica (omitida)"
-    echo "  Ejecuta con --limpiar para quitar intel-ucode, restos USB, caché y coredumps."
+    paso "9. Limpieza quirúrgica (omitida)"
+    echo "  Ejecuta con --limpiar para quitar restic, intel-ucode, ryzen_smu/ryzenadj, restos USB, caché y coredumps."
 fi
 
 # Regenerar GRUB una sola vez si cambió cualquier parámetro o se quitó intel-ucode

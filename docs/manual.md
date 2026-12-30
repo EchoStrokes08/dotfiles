@@ -553,15 +553,11 @@ solo se ven archivos ilegibles: no los toques ni los borres). Lo demás del disc
 | `respaldo ahora` | Copiar ya (aunque haya una reciente) |
 | `respaldo lista` | Todas las copias con su fecha |
 | `respaldo montar` | Abre las copias como carpetas en `/mnt/respaldo/snapshots/<fecha>/…`: copia de ahí lo que necesites; `Ctrl+C` cierra |
-| `respaldo comprobar` | Lee todas las copias para asegurar que no hay nada dañado (tarda; una vez al mes) |
+| `respaldo comprobar` | Comprueba el estado del repositorio local y su sincronización con `origin/main` |
 
-**Recuperar un archivo**: `respaldo montar` en una terminal, y en otra (o en Thunar) ve a
-`/mnt/respaldo/snapshots/latest/home/oscar/…` y cópialo. Para algo de hace poco (horas) es más rápido snapper:
-`snapper -c home list` y `/home/.snapshots/N/snapshot/oscar/…`.
-
-**En otro equipo** (portátil nuevo, perdido o roto): instala `restic`, conecta el disco y
-`restic -r "/ruta/al/disco/OSCAR/hyprland" mount /mnt` (te pide la contraseña). Para dejarlo todo como antes:
-primero `instalar.sh` de los dotfiles, luego copiar de vuelta las carpetas.
+**Recuperar dotfiles en otro equipo** (portátil nuevo, perdido o roto): clona el repositorio
+`git@github.com:EchoStrokes08/dotfiles.git` y ejecuta `~/dotfiles/instalar.sh`. Para ver o restaurar una versión
+anterior de cualquier archivo, usa `git log -- ruta` y `git checkout <commit> -- ruta`.
 
 **Si el disco no se monta:** consulta `lsblk -f` y el error de montaje. Si es NTFS y quedó
 pendiente una sesión de Windows, expúlsalo correctamente desde Windows y revisa su Inicio rápido.
@@ -1088,7 +1084,7 @@ molestar); una línea por red, con `*` para las demás.
 | Seguir mañana | Guardar proyecto y retomarlo desde el lanzador |
 | Reinicié | Brújula › Sesión anterior |
 | Cerré una ventana sin querer | SUPER+SHIFT+Z |
-| Borré o cambié un archivo | Snapshot de `/home` o copia de restic |
+| Borré o cambié un archivo de configuración | Historial en GitHub (`respaldo lista` / `git log`) |
 | Una actualización rompió algo | Salud › Deshacer la última actualización, o GRUB › snapshots |
 
 Nada de esto recupera lo que no guardaste dentro de una app.

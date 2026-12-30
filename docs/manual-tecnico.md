@@ -63,7 +63,7 @@ flowchart TD
     Lua --> Politica[Coordinador de perfiles y motivos]
     Politica --> Replay[Gestor de replay]
     Aux --> Bloqueo[Quickshell y respaldo hyprlock]
-    Kernel --> Timers[Snapper, restic y mantenimiento]
+    Kernel --> Timers[Respaldo GitHub y mantenimiento]
 ```
 
 **Hyprland** compone ventanas, administra entrada, monitores, workspaces y efectos. **Quickshell**
@@ -185,7 +185,7 @@ personales. Una VM sirve para validar instalación; no demuestra batería, GPU, 
 | `btop` · `nvim` · `vscode` · `firefox` · `vesktop` · `spicetify` | Apps con el tema Ayu |
 | `wallpapers` | Mis fondos, en `~/Imágenes/wallpapers` |
 | `instalar/` | Listas de paquetes y scripts de instalación (no es un paquete de stow) |
-| `respaldo/` | Copias de seguridad automáticas al disco externo (restic; se instala con su `instalar.sh`) |
+| `respaldo/` | Copias de seguridad automáticas de dotfiles y listas de paquetes a GitHub (`git commit` + `push`, `respaldo.timer`) |
 
 Además: `grub/` contiene un tema y utilidades históricas; la integración de arranque activa se
 coordina desde `hypr/.config/hypr/temas-arranque/`. `tests/` contiene regresiones Python y Lua.
@@ -876,7 +876,7 @@ componentes reales y datos simulados; se reproduce con `python3 tests/previsuali
 - **Bloqueo pendiente:** Ctrl+Alt+F3, autentícate, ejecuta
   `~/.config/hypr/scripts/desbloqueo-emergencia.sh`; vuelve a la VT gráfica habitual
   (Ctrl+Alt+F1 en este equipo) y desbloquea con hyprlock.
-- **Problema de archivos personales:** recupera a un destino nuevo desde Snapper home o restic.
+- **Problema de archivos personales o dotfiles:** recupera versiones desde el historial de GitHub (`git log` / `respaldo estado`).
 - **Wi-Fi con portal:** `dns-cifrado off`, completa el acceso y vuelve a `dns-cifrado on`.
 
 Para revertir una edición, guarda primero cualquier cambio que quieras conservar. Desde la raíz:
@@ -1004,7 +1004,7 @@ resumen; no volcados de registros, títulos de ventanas, direcciones de red, UUI
 | Acceso gráfico | SDDM habilitado; entrada Hyprland instalada ejecuta `start-hyprland` |
 | Red | NetworkManager y systemd-resolved activos; resolv.conf usa el stub de resolved |
 | Mantenimiento | UFW, earlyoom, smartd, power-profiles-daemon activos |
-| Recuperación | Snapper con configuraciones `root` y `home`; restic instalado |
+| Recuperación | Respaldo automático en GitHub (`respaldo.timer`, cada 6 h) e hibernación `/swapfile` 16 GiB |
 
 Los valores de consumo, capacidad libre y servicios representan una muestra, no un presupuesto de
 rendimiento. `hyprctl version` indica Hyprcursor compilado contra 0.1.13 y sistema con 0.1.14:
@@ -1024,7 +1024,7 @@ flowchart TD
     G --> I[IPC de Hyprland y scripts externos]
     G --> J[PipeWire, UPower, MPRIS, PAM y D-Bus]
     H --> K[Bloqueo Quickshell / hyprlock de respaldo]
-    A --> L[Timers: Snapper, restic, mantenimiento]
+    A --> L[Timers: respaldo GitHub, limpiar-cache, mantenimiento]
 ```
 
 `autostart.lua` utiliza el evento `hyprland.start`: evita relanzar sus programas en cada recarga.

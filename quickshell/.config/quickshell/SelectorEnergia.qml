@@ -51,7 +51,7 @@ TarjetaPanel {
         Layout.fillWidth: true
         visible: !energia.compacto || cambio.running
         text: cambio.running ? "Aplicando perfil…"
-            : PowerProfiles.profile === PowerProfile.Performance ? "Máxima potencia disponible · mayor consumo y calor."
+            : PowerProfiles.profile === PowerProfile.Performance ? "CPU/EPP, ACPI y planificador al máximo · GPU high con cargador y < 85 °C."
             : PowerProfiles.profile === PowerProfile.PowerSaver ? "Prioriza la autonomía y reduce el consumo."
             : "Equilibra rendimiento y consumo."
         wrapMode: Text.Wrap

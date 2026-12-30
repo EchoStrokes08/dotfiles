@@ -30,24 +30,29 @@ ShellRoot {
     AvisoCopiado {}      // al copiar, la isla enseña lo copiado (contraseñas ocultas)
     Autorizacion {}   // agente de polkit: la ventana de la contraseña de administrador
     Emergentes {}
+    function cargar(loader) {
+        if (!loader.active) loader.active = true;
+        return loader.item;
+    }
+
     CentroControl { id: centro; onApagadoSolicitado: abrirApagado() }
-    Apagado { id: apagado }
+    Loader { id: loaderApagado; active: false; source: "Apagado.qml" }
     Bloqueo {}
-    Wallpapers { id: wallpapers }
-    Portapapeles { id: portapapeles }
-    Menu { id: menu }
+    Loader { id: loaderWallpapers; active: false; source: "Wallpapers.qml" }
+    Loader { id: loaderPortapapeles; active: false; source: "Portapapeles.qml" }
+    Loader { id: loaderMenu; active: false; source: "Menu.qml" }
     Chuleta { id: chuleta }
     AyudaSuper { id: ayudaSuper; esenciales: chuleta.esenciales[0]?.filas ?? [] }
-    Vista { id: vista }
-    IA { id: ia }
-    NotaRapida { id: nota }
-    Mesa { id: mesa }
-    Flujo { id: flujo }
+    Loader { id: loaderVista; active: false; source: "Vista.qml" }
+    Loader { id: loaderIA; active: false; source: "IA.qml" }
+    Loader { id: loaderNota; active: false; source: "NotaRapida.qml" }
+    Loader { id: loaderMesa; active: false; source: "Mesa.qml" }
+    Loader { id: loaderFlujo; active: false; source: "Flujo.qml" }
     Resumen { id: resumen }
-    Brujula { id: brujula }
-    Movil { id: movil }
-    Agente { id: agente }
-    Impresora { id: impresora }
+    Loader { id: loaderBrujula; active: false; source: "Brujula.qml" }
+    Loader { id: loaderMovil; active: false; source: "Movil.qml" }
+    Loader { id: loaderAgente; active: false; source: "Agente.qml" }
+    Loader { id: loaderImpresora; active: false; source: "Impresora.qml" }
     // Cargador.qml es un singleton: solo existe si algo lo usa. Esto lo arranca al iniciar.
     readonly property bool conBateria: Cargador.conBateria
     readonly property int recordatoriosPendientes: Recordatorios.lista.length   // arranca Recordatorios.qml
@@ -69,7 +74,11 @@ ShellRoot {
         Barra {
             required property var modelData
             screen: modelData
-            onRelojPulsado: { const a = brujula.abierto && brujula.pagina === 0; cerrarTodo(); if (!a) brujula.abrir("hoy"); }
+            onRelojPulsado: {
+                const a = (loaderBrujula.item?.abierto ?? false) && (loaderBrujula.item?.pagina ?? -1) === 0;
+                cerrarTodo();
+                if (!a) cargar(loaderBrujula).abrir("hoy");
+            }
         }
     }
 
@@ -125,7 +134,7 @@ ShellRoot {
     // Al bajar 3 dedos, una cápsula sale de la isla siguiendo al dedo y se convierte en Brújula (Gestos.qml)
     Variants {
         model: Quickshell.screens
-        CapaTirador { required property var modelData; screen: modelData; brujulaAbierta: brujula.abierto }
+        CapaTirador { required property var modelData; screen: modelData; brujulaAbierta: loaderBrujula.item?.abierto ?? false }
     }
 
     // CapaEscritorio.qml: único PanelWindow Bottom por pantalla (ClimaVivo + Escritorio).
@@ -158,32 +167,35 @@ ShellRoot {
 
     // «Tu día» (TuDia.qml): el resumen del día en tarjetas, en la pantalla con el foco
     //   qs ipc call tudia mostrar   · también al cerrar la jornada y desde el lanzador
-    CapaTuDia {}
+    Loader { id: loaderTuDia; active: false; source: "CapaTuDia.qml" }
+    Connections { target: TuDia; function onActivaChanged() { if (TuDia.activa) loaderTuDia.active = true; } }
     IpcHandler {
         target: "tudia"
-        function mostrar(): void { cerrarTodo(); TuDia.mostrar(); }
-        function semana(): void { cerrarTodo(); TuDia.mostrar(true); }
+        function mostrar(): void { cerrarTodo(); loaderTuDia.active = true; TuDia.mostrar(); }
+        function semana(): void { cerrarTodo(); loaderTuDia.active = true; TuDia.mostrar(true); }
         function cerrar(): void { TuDia.cerrar(); }
         function estado(): string { return JSON.stringify({ activa: TuDia.activa, pagina: TuDia.actual, paginas: TuDia.paginas }); }
     }
 
     // Máquina del tiempo (Maquina.qml): tu pantalla se vuelve la primera tarjeta de una pila con los momentos del día
     //   qs ipc call maquina abrir
-    CapaMaquina {}
+    Loader { id: loaderMaquina; active: false; source: "CapaMaquina.qml" }
+    Connections { target: Maquina; function onActivaChanged() { if (Maquina.activa) loaderMaquina.active = true; } }
     IpcHandler {
         target: "maquina"
-        function abrir(): void { cerrarTodo(); Maquina.abrir(); }
-        function toggle(): void { if (Maquina.activa) Maquina.cerrar(); else { cerrarTodo(); Maquina.abrir(); } }
+        function abrir(): void { cerrarTodo(); loaderMaquina.active = true; Maquina.abrir(); }
+        function toggle(): void { if (Maquina.activa) Maquina.cerrar(); else { cerrarTodo(); loaderMaquina.active = true; Maquina.abrir(); } }
         function cerrar(): void { Maquina.cerrar(); }
         function estado(): string { return JSON.stringify({ activa: Maquina.activa, indice: Maquina.indice, tarjetas: Maquina.tarjetas.length }); }
     }
 
     // Letras en modo cine (Letras.qml): lo que suena a pantalla completa con la letra sincronizada
     //   qs ipc call letras toggle   (SUPER+SHIFT+Y)
-    CapaLetras {}
+    Loader { id: loaderLetras; active: false; source: "CapaLetras.qml" }
+    Connections { target: Letras; function onActivaChanged() { if (Letras.activa) loaderLetras.active = true; } }
     IpcHandler {
         target: "letras"
-        function toggle(): void { if (!Letras.activa) cerrarTodo(); Letras.alternar(); }
+        function toggle(): void { if (!Letras.activa) { cerrarTodo(); loaderLetras.active = true; } Letras.alternar(); }
         function cerrar(): void { Letras.cerrar(); }
         function estado(): string { return JSON.stringify({ activa: Letras.activa, letra: Letras.estadoLetra, lineas: Letras.lineas.length, actual: Letras.actual }); }
     }
@@ -202,9 +214,13 @@ ShellRoot {
     // «dashboard» es el nombre antiguo de Brújula › Hoy: SUPER+D, el reloj de la barra y tres dedos abajo lo siguen usando
     IpcHandler {
         target: "dashboard"
-        function toggle(): void { const a = brujula.abierto && brujula.pagina === 0; cerrarTodo(); if (!a) brujula.abrir("hoy"); }
-        function abrir(): void  { cerrarTodo(); brujula.abrir("hoy"); }
-        function cerrar(): void { brujula.abierto = false; }
+        function toggle(): void {
+            const a = (loaderBrujula.item?.abierto ?? false) && (loaderBrujula.item?.pagina ?? -1) === 0;
+            cerrarTodo();
+            if (!a) cargar(loaderBrujula).abrir("hoy");
+        }
+        function abrir(): void  { cerrarTodo(); cargar(loaderBrujula).abrir("hoy"); }
+        function cerrar(): void { if (loaderBrujula.item) loaderBrujula.item.abierto = false; }
         // Alias antiguo: cambia de ESPACIO, no de pestaña. Usa «espacios ir» (o «brujula abrir <pagina>»).
         function irA(n: int): void { Hyprland.dispatch(`hl.dsp.focus({ workspace = ${n} })`); }
     }
@@ -258,31 +274,46 @@ ShellRoot {
         function abrir(que: string): void {
             cerrarTodo();
             if (que === "ventanas" || que === "plantillas" || que === "") lanzador.abrirCon(que === "plantillas" ? "pl " : "v ");
-            else mesa.abrir(que);
+            else cargar(loaderMesa).abrir(que);
         }
-        function cerrar(): void { mesa.abierto = false; }
+        function cerrar(): void { if (loaderMesa.item) loaderMesa.item.abierto = false; }
         // Editar las apps de un modo: estudiar | programar | descansar
-        function apps(que: string): void { cerrarTodo(); mesa.abrir("rutinas"); const r = mesa.rutinas.find(x => x.id === que); if (r) mesa.editar(r); }
-        function estado(): string { return JSON.stringify({abierto:mesa.abierto, pagina:mesa.pagina, reunion:Reunion.activa, ventanas:mesa.ventanas.length, plantillas:mesa.plantillas.length}); }
+        function apps(que: string): void {
+            cerrarTodo();
+            const m = cargar(loaderMesa);
+            m.abrir("rutinas");
+            const r = m.rutinas.find(x => x.id === que);
+            if (r) m.editar(r);
+        }
+        function estado(): string {
+            const m = loaderMesa.item;
+            return JSON.stringify({abierto:m?.abierto ?? false, pagina:m?.pagina ?? "", reunion:Reunion.activa, ventanas:m?.ventanas.length ?? 0, plantillas:m?.plantillas.length ?? 0});
+        }
     }
 
     // Brújula (SUPER+D): hoy · línea de tiempo (día, reglas automáticas, sesión anterior) · salud
     IpcHandler {
         target: "brujula"
-        function abrir(pagina: string): void { cerrarTodo(); brujula.abrir(pagina); }
-        function toggle(): void { const a = brujula.abierto; cerrarTodo(); if (!a) brujula.abrir("hoy"); }
-        function dia(fecha: string): void { cerrarTodo(); brujula.abrirDia(fecha); }
-        function cerrar(): void { brujula.abierto = false; }
-        function estado(): string { return JSON.stringify({ abierto: brujula.abierto, pagina: brujula.pagina, aviso: brujula.aviso }); }
+        function abrir(pagina: string): void { cerrarTodo(); cargar(loaderBrujula).abrir(pagina); }
+        function toggle(): void { const a = loaderBrujula.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderBrujula).abrir("hoy"); }
+        function dia(fecha: string): void { cerrarTodo(); cargar(loaderBrujula).abrirDia(fecha); }
+        function cerrar(): void { if (loaderBrujula.item) loaderBrujula.item.abierto = false; }
+        function estado(): string {
+            const b = loaderBrujula.item;
+            return JSON.stringify({ abierto: b?.abierto ?? false, pagina: b?.pagina ?? 0, aviso: b?.aviso ?? "" });
+        }
     }
 
     // Agente (SUPER+O): le hablas al escritorio; consulta, abre y propone acciones (scripts/agente.py)
     IpcHandler {
         target: "agente"
-        function toggle(): void { const a = agente.abierto; cerrarTodo(); agente.abierto = !a; }
-        function memoria(): void { cerrarTodo(); agente.verMemoria = true; agente.abierto = true; }
-        function preguntar(texto: string): void { cerrarTodo(); agente.abrirYPreguntar(texto); }
-        function estado(): string { return JSON.stringify({ abierto: agente.abierto, pensando: agente.pensando, listo: agente.listo, mensajes: agente.mensajes.length }); }
+        function toggle(): void { const a = loaderAgente.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderAgente).abierto = true; }
+        function memoria(): void { cerrarTodo(); const ag = cargar(loaderAgente); ag.verMemoria = true; ag.abierto = true; }
+        function preguntar(texto: string): void { cerrarTodo(); cargar(loaderAgente).abrirYPreguntar(texto); }
+        function estado(): string {
+            const ag = loaderAgente.item;
+            return JSON.stringify({ abierto: ag?.abierto ?? false, pensando: ag?.pensando ?? false, listo: ag?.listo ?? false, mensajes: ag?.mensajes.length ?? 0 });
+        }
     }
 
     // toggle (el móvil de la barra, movil.sh menu) → centro de control › Móvil · avisos → el panel de avisos y respuestas
@@ -290,9 +321,12 @@ ShellRoot {
         target: "movil"
         function toggle(): void { const a = centro.abierto && centro.seccion === "movil"; cerrarTodo(); if (!a) centro.abrirEn("movil"); }
         function abrir(): void { cerrarTodo(); centro.abrirEn("movil"); }
-        function avisos(): void { cerrarTodo(); movil.abrir(); }
-        function cerrar(): void { movil.abierto = false; }
-        function estado(): string { return JSON.stringify({ abierto: movil.abierto, conectado: movil.d?.conectado ?? false, avisos: movil.d?.notificaciones?.length ?? 0 }); }
+        function avisos(): void { cerrarTodo(); cargar(loaderMovil).abrir(); }
+        function cerrar(): void { if (loaderMovil.item) loaderMovil.item.abierto = false; }
+        function estado(): string {
+            const mv = loaderMovil.item;
+            return JSON.stringify({ abierto: mv?.abierto ?? false, conectado: mv?.d?.conectado ?? false, avisos: mv?.d?.notificaciones?.length ?? 0 });
+        }
     }
 
     IpcHandler {
@@ -301,10 +335,13 @@ ShellRoot {
         function abrir(pagina: string): void {
             cerrarTodo();
             if (pagina === "continuidad" || pagina === "proyectos") lanzador.abrirCon("proyecto");
-            else flujo.abrir(pagina);
+            else cargar(loaderFlujo).abrir(pagina);
         }
-        function cerrar(): void { flujo.abierto = false; }
-        function estado(): string { return JSON.stringify({abierto:flujo.abierto,pagina:flujo.pagina,ocupado:flujo.ocupado,proyectos:flujo.proyectos.length,seleccion:!!flujo.seleccion.token}); }
+        function cerrar(): void { if (loaderFlujo.item) loaderFlujo.item.abierto = false; }
+        function estado(): string {
+            const fl = loaderFlujo.item;
+            return JSON.stringify({abierto:fl?.abierto ?? false,pagina:fl?.pagina ?? "",ocupado:fl?.ocupado ?? false,proyectos:fl?.proyectos.length ?? 0,seleccion:!!(fl?.seleccion.token)});
+        }
     }
 
     // Selectores que sustituyen a fuzzel
@@ -316,49 +353,67 @@ ShellRoot {
     }
     function abrirApagado() {
         cerrarTodo();
-        apagado.screen = Quickshell.screens.find(pantalla => pantalla.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0] ?? null;
-        apagado.abierto = true;
+        const ap = cargar(loaderApagado);
+        ap.screen = Quickshell.screens.find(pantalla => pantalla.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0] ?? null;
+        ap.abierto = true;
     }
     IpcHandler {
         target: "apagado"
-        function toggle(): void { if (apagado.abierto) apagado.abierto = false; else abrirApagado(); }
+        function toggle(): void { if (loaderApagado.item?.abierto) loaderApagado.item.abierto = false; else abrirApagado(); }
     }
 
-    function cerrarTodo() { agente.abierto = false; movil.abierto = false; brujula.abierto = false; flujo.abierto = false; mesa.abierto = false; lanzador.abierto = false; centro.abierto = false; apagado.abierto = false;
-                            wallpapers.abierto = false; portapapeles.abierto = false; menu.abierto = false;
-                            chuleta.abierto = false; impresora.abierto = false;
-                            vista.abierto = false; ia.abierto = false; nota.abierto = false; resumen.abierto = false; }
+    function cerrarTodo() {
+        if (loaderAgente.item) loaderAgente.item.abierto = false;
+        if (loaderMovil.item) loaderMovil.item.abierto = false;
+        if (loaderBrujula.item) loaderBrujula.item.abierto = false;
+        if (loaderFlujo.item) loaderFlujo.item.abierto = false;
+        if (loaderMesa.item) loaderMesa.item.abierto = false;
+        lanzador.abierto = false; centro.abierto = false;
+        if (loaderApagado.item) loaderApagado.item.abierto = false;
+        if (loaderWallpapers.item) loaderWallpapers.item.abierto = false;
+        if (loaderPortapapeles.item) loaderPortapapeles.item.abierto = false;
+        if (loaderMenu.item) loaderMenu.item.abierto = false;
+        chuleta.abierto = false;
+        if (loaderImpresora.item) loaderImpresora.item.abierto = false;
+        if (loaderVista.item) loaderVista.item.abierto = false;
+        if (loaderIA.item) loaderIA.item.abierto = false;
+        if (loaderNota.item) loaderNota.item.abierto = false;
+        resumen.abierto = false;
+    }
     IpcHandler {
         target: "wallpapers"
-        function toggle(): void { const a = wallpapers.abierto; cerrarTodo(); wallpapers.abierto = !a; }
+        function toggle(): void { const a = loaderWallpapers.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderWallpapers).abierto = true; }
     }
     IpcHandler {
         target: "portapapeles"
-        function toggle(): void { const a = portapapeles.abierto; cerrarTodo(); portapapeles.abierto = !a; }
-        function copiarId(id: string): void { portapapeles.copiar({ id: id }); }   // lo mismo que un clic (pruebas)
+        function toggle(): void { const a = loaderPortapapeles.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderPortapapeles).abierto = true; }
+        function copiarId(id: string): void { cargar(loaderPortapapeles).copiar({ id: id }); }   // lo mismo que un clic (pruebas)
     }
     // Impresora (SUPER+A y luego I): qs ipc call impresora toggle
     IpcHandler {
         target: "impresora"
-        function toggle(): void { const a = impresora.abierto; cerrarTodo(); impresora.abierto = !a; }
-        function estado(): string { return JSON.stringify({abierto:impresora.abierto,estado:impresora.textoEstado,trabajos:impresora.trabajos.length}); }
+        function toggle(): void { const a = loaderImpresora.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderImpresora).abierto = true; }
+        function estado(): string {
+            const imp = loaderImpresora.item;
+            return JSON.stringify({abierto:imp?.abierto ?? false,estado:imp?.textoEstado ?? "",trabajos:imp?.trabajos.length ?? 0});
+        }
     }
     IpcHandler {
         target: "menu"
-        function cerrar(): void { menu.abierto = false; }
+        function cerrar(): void { if (loaderMenu.item) loaderMenu.item.abierto = false; }
         // Menú con las opciones que diga quien llama (scripts y módulos Lua), por scripts/menu.sh:
         //   menu.sh "Título" '[{"icono":983324,"texto":"…","cmd":"…"}]'
         // Llega en base64: «qs ipc call» parte los argumentos por las comas.
         function json(titulo: string, opcionesB64: string): void {
             cerrarTodo();
-            try { menu.abrirCon(titulo, JSON.parse(Qt.atob(opcionesB64))); }   // Qt.atob ya devuelve el texto en UTF-8
+            try { cargar(loaderMenu).abrirCon(titulo, JSON.parse(Qt.atob(opcionesB64))); }   // Qt.atob ya devuelve el texto en UTF-8
             catch (e) { console.warn("menu json:", e); }
         }
         // Asistente local sobre lo seleccionado (SUPER+ALT+A → scripts/ia.sh)
         function ia(): void {
             cerrarTodo();
             const c = "~/.config/hypr/scripts/ia.sh ";
-            menu.abrirCon("Asistente · sobre el texto seleccionado", [
+            cargar(loaderMenu).abrirCon("Asistente · sobre el texto seleccionado", [
                 { icono: 0xF0284, texto: "Resumir",                    cmd: c + "resumir" },
                 { icono: 0xF0E1E, texto: "Corregir ortografía",        cmd: c + "corregir" },
                 { icono: 0xF03EB, texto: "Redactar mejor",             cmd: c + "mejorar" },
@@ -371,7 +426,7 @@ ShellRoot {
         function concentracion(): void {
             cerrarTodo();
             const q = "qs ipc call concentracion ";
-            menu.abrirCon(Concentracion.activo ? "Concentración · quedan " + Concentracion.texto() : "Concentración",
+            cargar(loaderMenu).abrirCon(Concentracion.activo ? "Concentración · quedan " + Concentracion.texto() : "Concentración",
                 Concentracion.activo
                 ? [ { icono: 0xF0415, texto: "Añadir 10 min", cmd: q + "sumar 10" },
                     { icono: 0xF04DB, texto: "Terminar ahora", cmd: q + "terminar" } ]
@@ -383,7 +438,7 @@ ShellRoot {
         function pantalla(nombre: string): void {
             cerrarTodo();
             const h = f => `hyprctl dispatch 'pantalla.${f}("${nombre}") or hl.dsp.no_op()'`;
-            menu.abrirCon("Pantalla conectada: " + nombre, [
+            cargar(loaderMenu).abrirCon("Pantalla conectada: " + nombre, [
                 { icono: 0xF0379, texto: "Duplicar (proyector)",  cmd: h("duplicar") },
                 { icono: 0xF0E51, texto: "Extender a la derecha", cmd: h("extender") },
                 { icono: 0xF0379, texto: "Solo la externa",       cmd: h("solo_externa") },
@@ -394,7 +449,7 @@ ShellRoot {
         function grabar(): void {
             cerrarTodo();
             const c = "~/.config/hypr/scripts/grabar.sh ";
-            menu.abrirCon("Grabar pantalla", [
+            cargar(loaderMenu).abrirCon("Grabar pantalla", [
                 { icono: 0xF0A6D, texto: "Región",                cmd: c + "region" },
                 { icono: 0xF0E51, texto: "Pantalla completa",     cmd: c + "pantalla" },
                 { icono: 0xF075A, texto: "Región con audio",      cmd: c + "region-audio" },
@@ -406,7 +461,7 @@ ShellRoot {
         function shaders(): void {
             cerrarTodo();
             const h = n => `hyprctl dispatch 'shader.poner("${n}") or hl.dsp.no_op()'`;
-            menu.abrirCon("Filtro de pantalla", [
+            cargar(loaderMenu).abrirCon("Filtro de pantalla", [
                 { icono: 0xF0156, texto: "Ninguno",              cmd: h("") },
                 { icono: 0xF0E4D, texto: "Escala de grises",     cmd: h("grises") },
                 { icono: 0xF00BA, texto: "Papel (sepia)",        cmd: h("papel") },
@@ -419,7 +474,7 @@ ShellRoot {
             cerrarTodo();
             const c = "~/.config/hypr/scripts/sonido.sh ";
             const m = (n, t) => (actual === n ? "● " : "") + t;
-            menu.abrirCon("Sonido de las bocinas", [
+            cargar(loaderMenu).abrirCon("Sonido de las bocinas", [
                 { icono: 0xF075A, texto: m("Portatil", "Música (más cuerpo y brillo)"), cmd: c + "Portatil" },
                 { icono: 0xF036C, texto: m("Voz", "Voz (clases, vídeos, llamadas)"),    cmd: c + "Voz" },
                 { icono: 0xF0581, texto: m("off", "Sin efectos"),                       cmd: c + "off" }
@@ -428,7 +483,7 @@ ShellRoot {
         function capturas(): void {
             cerrarTodo();
             const c = "~/.config/hypr/scripts/capturas.sh ";
-            menu.abrirCon("Capturas", [
+            cargar(loaderMenu).abrirCon("Capturas", [
                 { icono: 0xF0A6D, texto: "Región",            cmd: c + "region" },
                 { icono: 0xF0E51, texto: "Pantalla completa", cmd: c + "pantalla" },
                 { icono: 0xF10AC, texto: "Ventana activa",    cmd: c + "ventana" },
@@ -467,7 +522,7 @@ ShellRoot {
     // Vista general (SUPER+ESPACIO, SUPER + 3 dedos arriba): qs ipc call vista toggle
     IpcHandler {
         target: "vista"
-        function toggle(): void { const a = vista.abierto; cerrarTodo(); if (!a) vista.alternar(); }   // alternar(): captura para el zoom y abre
+        function toggle(): void { const a = loaderVista.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderVista).alternar(); }   // alternar(): captura para el zoom y abre
         function datos(): string {   // diagnóstico: monitor y ventanas
             const m = Hyprland.focusedMonitor;
             return `monitor ${m?.name} ${m?.width}x${m?.height} @${m?.x},${m?.y} escala ${m?.scale} · ` +
@@ -478,12 +533,15 @@ ShellRoot {
     // Asistente local, nota rápida, resumen del día, actualizaciones y pausas
     IpcHandler {
         target: "ia"
-        function abrir(accion: string, pregunta: string): void { cerrarTodo(); ia.abrirCon(accion, pregunta); }
-        function estado(): string { return `${ia.accion} pensando=${ia.pensando} caracteres=${ia.respuesta.length} error=${ia.error}`; }
+        function abrir(accion: string, pregunta: string): void { cerrarTodo(); cargar(loaderIA).abrirCon(accion, pregunta); }
+        function estado(): string {
+            const x = loaderIA.item;
+            return `${x?.accion ?? ""} pensando=${x?.pensando ?? false} caracteres=${x?.respuesta.length ?? 0} error=${x?.error ?? ""}`;
+        }
     }
     IpcHandler {
         target: "nota"
-        function abrir(): void { const a = nota.abierto; cerrarTodo(); nota.abierto = !a; }
+        function abrir(): void { const a = loaderNota.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderNota).abierto = true; }
     }
     IpcHandler {
         target: "resumen"

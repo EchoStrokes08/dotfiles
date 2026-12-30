@@ -208,7 +208,13 @@ PanelWindow {
         { n: "Línea de tiempo", d: "Qué tuviste delante y cuándo", i: 0xF0954, k: "historial actividad timeline ayer", c: "qs ipc call brujula abrir linea" },
         { n: "Contexto automático", d: "Reglas que adaptan el escritorio a lo que haces", i: 0xF0493, k: "reglas automatico perfil adaptar", c: "qs ipc call brujula abrir contexto" },
         { n: "Restaurar sesión anterior", d: "Reabrir las apps de antes del reinicio en sus espacios", i: 0xF099B, k: "recuperar reabrir reinicio cuelgue", c: "qs ipc call brujula abrir sesion" },
-        { n: "Copia de seguridad ahora", d: "Commit y push de dotfiles y paquetes a GitHub", i: 0xF0E26, k: "respaldo backup github git commit push", c: 'kitty --class kitty-salud --hold -e python3 "$HOME/.config/hypr/scripts/respaldo_brujula.py"' }
+        { n: "Copia de seguridad ahora", d: "Commit y push de dotfiles y paquetes a GitHub", i: 0xF0E26, k: "respaldo backup github git commit push", c: 'kitty --class kitty-salud --hold -e python3 "$HOME/.config/hypr/scripts/respaldo_brujula.py"' },
+        { n: "Cafeína (mantener despierto)", d: "Evita que se bloquee o suspenda · SUPER+ALT+K", i: 0xF0176, k: "cafeina pantalla despierta suspender bloqueo", c: scripts + "cafeina.sh toggle" },
+        { n: "Cafeína · 1 hora", d: "Mantiene la pantalla despierta durante 60 minutos", i: 0xF0176, k: "cafeina 1 hora 60 minutos presentacion", c: scripts + "cafeina.sh on 60" },
+        { n: "Limpiar cachés ahora", d: "Limpia cachés antiguas de yay, miniaturas, go y flatpak", i: 0xF01B4, k: "limpiar cache basura disco espacio", c: 'kitty --class kitty-salud --hold -e "$HOME/.config/hypr/scripts/limpiar-cache.sh"' },
+        { n: "Cambiar foto de perfil", d: "Elige una imagen para el bloqueo y el inicio de sesión", i: 0xF0004, k: "avatar foto perfil cara face sddm", c: scripts + "avatar.sh elegir" },
+        { n: "Diagnóstico y rendimiento", d: "Abre el reporte completo orion-bench", i: 0xF02CA, k: "bench diagnostico rendimiento salud cpu ram", c: 'kitty --class kitty-salud --hold -e "$HOME/.config/hypr/scripts/orion-bench.sh"' },
+        { n: "Probar pantalla de inicio (SDDM)", d: "Abre una vista previa interactiva del login ayu-glass", i: 0xF0379, k: "sddm login inicio tema vista previa", c: 'sddm-greeter-qt6 --test-mode --theme "$HOME/.config/hypr/temas-arranque/sddm-ayu"' }
     ]
     function puntajeAccion(a, q) {
         if (q.length < 2) return 0;

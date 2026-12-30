@@ -29,7 +29,9 @@ PanelWindow {
         return "#" + h(k.a) + h(k.r) + h(k.g) + h(k.b);
     }
 
-    onVisibleChanged: if (visible) { p = 0; entrar.restart(); teclas.forceActiveFocus(); }
+    function iniciarEntrada() { p = 0; entrar.restart(); teclas.forceActiveFocus(); }
+    Component.onCompleted: if (visible) iniciarEntrada()
+    onVisibleChanged: if (visible) iniciarEntrada()
     NumberAnimation { id: entrar; target: c; property: "p"; to: 1; duration: Letras.largo; easing.type: Easing.OutCubic }
     Connections {
         target: Letras

@@ -25,8 +25,8 @@ PanelWindow {
     readonly property bool inicioCompacto: vistaContenido.height < 500
     readonly property bool controlesVisibles: preferenciaControles ?? !inicioCompacto
     readonly property bool microEnUso: Pipewire.nodes.values.some(n => n.isStream && n.properties["media.class"] === "Stream/Input/Audio")
-    function nombreControl(cosa) { return ({replay:"Replay",rendimiento:"Energía alta",conservacion:"Conservar batería",luz:"Luz nocturna"})[cosa] || cosa; }
-    function iconoControl(cosa) { return g(({replay:0xF044B,rendimiento:0xF140B,conservacion:0xF032A,luz:0xF0594})[cosa] || 0xF0493); }
+    function nombreControl(cosa) { return ({replay:"Replay",rendimiento:"Energía alta",conservacion:"Conservar batería",luz:"Luz nocturna",cafeina:"Cafeína"})[cosa] || cosa; }
+    function iconoControl(cosa) { return g(({replay:0xF044B,rendimiento:0xF140B,conservacion:0xF032A,luz:0xF0594,cafeina:0xF0176})[cosa] || 0xF0493); }
 
 
     function g(cp) { return String.fromCodePoint(cp); }
@@ -234,7 +234,7 @@ PanelWindow {
             duration: EstiloPanel.normal; easing.type: Easing.InCubic
         }
         color: "transparent"
-        FondoPanel { anchors.fill: parent; radio: 24 }
+        FondoPanel { anchors.fill: parent; radio: 24; cachear: crecerCentro.running || encogerCentro.running }
         MouseArea { anchors.fill: parent }
         focus: ventana.abierto
         Keys.onEscapePressed: ventana.abierto = false
@@ -894,17 +894,18 @@ PanelWindow {
                     }
                 }
                     AjustesApariencia { Layout.fillWidth: true }
+                    BotonPanel { text: "Cambiar foto de perfil"; simbolo: ventana.g(0xF0004); onClicked: ventana.ejecutar("~/.config/hypr/scripts/avatar.sh elegir", true) }
                     Text { Layout.fillWidth: true; text: "Automatizaciones: " + EstadoEscritorio.motivos; wrapMode: Text.Wrap; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 12 } }
                     Etiqueta { text: "MÁS CONTROLES · ★ FIJA HASTA DOS" }
                     Repeater {
-                        model: ["replay","rendimiento","conservacion","luz"]
+                        model: ["replay","rendimiento","conservacion","luz","cafeina"]
                         RowLayout {
                             required property string modelData
                             Layout.fillWidth: true
                             ControlRapido {
                                 compacto: true
                                 cosa: modelData; nombre: ventana.nombreControl(cosa); simbolo: ventana.iconoControl(cosa); dato: ventana.estados[cosa] ?? null
-                                onConfirmado: (estado) => { ventana.guardarEstado(cosa,estado); if (cosa === "replay") leerReplay.running = true; }
+                                onConfirmado: (estado) => { ventana.guardarEstado(cosa,estado); if (cosa === "replay") leerReplay.running = true; if (cosa === "cafeina") Quickshell.execDetached(["qs", "ipc", "call", "barra", "refrescar", "cafeina"]); }
                                 onFallo: (mensaje) => ventana.avisoControl = nombre + ": " + mensaje
                                 onConsultar: if (!leerConmutadores.running) leerConmutadores.running = true
                             }
@@ -937,6 +938,8 @@ PanelWindow {
                             onClicked: ventana.escritorio(["privacidad"])
                         }
                         BotonPanel { text: "Diagnóstico"; simbolo: ventana.g(0xF02CA); enabled: !procEscritorio.running; onClicked: ventana.escritorio(["diagnostico"]) }
+                        BotonPanel { text: "Respaldo GitHub"; simbolo: ventana.g(0xF0E26); onClicked: ventana.ejecutar('kitty --class kitty-salud --hold -e python3 "$HOME/.config/hypr/scripts/respaldo_brujula.py"', true) }
+                        BotonPanel { text: "Limpiar caché"; simbolo: ventana.g(0xF01B4); onClicked: ventana.ejecutar('kitty --class kitty-salud --hold -e "$HOME/.config/hypr/scripts/limpiar-cache.sh"', true) }
                     }
                     Etiqueta { text: "REPLAY (ÚLTIMOS 30 s)"; Layout.topMargin: 4 }
                     GridLayout {

@@ -1,7 +1,9 @@
 [Unit]
 Description=Mantener configuración de descarga máxima en Steam y Heroic
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 %h/dotfiles/potencia/configurar-descargas.py --automatico
+ExecStartPost=/usr/bin/sleep 3
 UMask=0077

@@ -118,6 +118,7 @@ u.atajos({
 
     -- Luz nocturna (hyprsunset; horario automático en hyprsunset.conf) y selector de color (hyprpicker)
     { mod .. " + ALT + N",   exec("~/.config/hypr/scripts/luz-nocturna.sh") },
+    { mod .. " + ALT + K",   exec("~/.config/hypr/scripts/cafeina.sh toggle") },   -- cafeína: mantener pantalla despierta
     { mod .. " + SHIFT + C", exec("~/.config/hypr/scripts/selector-color.sh") },
     -- Modo concentración: temporizador, No molestar y apps que distraen escondidas
     { mod .. " + SHIFT + F", exec("qs ipc call menu concentracion") },

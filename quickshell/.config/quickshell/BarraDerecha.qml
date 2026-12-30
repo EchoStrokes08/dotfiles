@@ -33,6 +33,7 @@ RowLayout {
         if (que === "modo-juego" || que === "todo") modoJuego.leer();
         if (que === "red" || que === "todo") red.leer();
         if (que === "grabacion" || que === "todo") grabacion.leer();
+        if (que === "cafeina" || que === "todo") cafeina.leer();
     }
 
     Ayuda { id: ayuda; ventana: derecha.ventana }
@@ -371,7 +372,7 @@ RowLayout {
         onClic: derecha.ejecutar("qs ipc call notificaciones toggle")
     }
 
-    DivisorBarra { visible: cpuMod.visible || ramMod.visible || vramMod.visible || modoJuego.activo }
+    DivisorBarra { visible: cpuMod.visible || ramMod.visible || vramMod.visible || cafeina.activo || modoJuego.activo }
 
     // ── CPU y RAM (Sistema.qml): solo cuando van altas (aparecen > 85 %, se van < 70 %) ──
     Modulo {
@@ -415,6 +416,39 @@ RowLayout {
     }
 
     // La cuenta atrás de la concentración vive en la isla del reloj (modo zen, RelojBarra.qml)
+
+    // ── Cafeína (pantalla siempre despierta, SUPER+ALT+K) ────────────────
+    Modulo {
+        id: cafeina
+        property bool activo: false
+        property string detalle: "Desactivado"
+        property int restante: 0
+        function leer() { if (!lectorCafeina.running) lectorCafeina.running = true; }
+        Component.onCompleted: leer()
+        Timer { interval: 30000; repeat: true; running: cafeina.activo; onTriggered: cafeina.leer() }
+        Process {
+            id: lectorCafeina
+            command: [Quickshell.env("HOME") + "/.config/hypr/scripts/cafeina.sh", "json"]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    try {
+                        const d = JSON.parse(this.text);
+                        cafeina.activo = !!d.activo;
+                        cafeina.detalle = d.texto || "Desactivado";
+                        cafeina.restante = Number(d.restante || 0);
+                    } catch (e) {}
+                }
+            }
+        }
+        visible: activo
+        gestorAyuda: ayuda
+        tamIcono: 16
+        icono: derecha.g(0xF0176)
+        texto: (!derecha.compacto && restante > 0) ? Math.max(1, Math.ceil(restante / 60)) + "m" : ""
+        color: Paleta.aviso
+        ayuda: "Cafeína: " + detalle + "\nClic para desactivar · SUPER+ALT+K"
+        onClic: derecha.ejecutar("~/.config/hypr/scripts/cafeina.sh off")
+    }
 
     // ── Modo juego ───────────────────────────────────────────────────────
     Modulo {

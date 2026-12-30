@@ -29,6 +29,9 @@ Scope {
     property int intentos: 0
     property bool saliendo: false        // animación de salida antes de soltar el bloqueo
     property bool bloqMayus: false
+    property string distribucion: "latam"
+    property bool mostrarClave: false
+    property int versionAvatar: 0
     property int longitudClave: 0        // aprendida; 0 = aún no se sabe (usa Enter)
     property bool autoEnvio: true        // se apaga tras un envío automático fallido
     property bool ultimoFueAuto: false
@@ -66,7 +69,7 @@ Scope {
     function bloquear() {
         if (sesion.locked || capturando) return;
         clave = ""; error = false; comprobando = false; saliendo = false; intentos = 0;
-        autoEnvio = true;
+        autoEnvio = true; mostrarClave = false; versionAvatar++;
         archivoLongitud.reload();        // por si cambiaste la longitud desde el último bloqueo
         capturas = {};
         if (EstiloPanel.movimiento && dirCapturas !== "" && !EstadoEscritorio.privacidad && !EstadoEscritorio.capturaPrivada) {
@@ -109,18 +112,24 @@ Scope {
     Timer {
         id: soltar; interval: 350
         onTriggered: {
-            sesion.locked = false; bloqueo.saliendo = false; bloqueo.clave = "";
+            sesion.locked = false; bloqueo.saliendo = false; bloqueo.clave = ""; bloqueo.mostrarClave = false;
             bloqueo.capturas = {};
             if (bloqueo.dirCapturas !== "")
                 Quickshell.execDetached(["sh", "-c", 'rm -f "$1"/bloqueo-*.ppm', "sh", bloqueo.dirCapturas]);
         }
     }
 
+    // ── Acciones de energía desde la pantalla de bloqueo ────────────────
+    function suspender() { Quickshell.execDetached(["systemctl", "suspend"]); }
+    function reiniciar() { Quickshell.execDetached(["systemctl", "reboot"]); }
+    function apagar()    { Quickshell.execDetached(["systemctl", "poweroff"]); }
+
     // ── Comprobar la contraseña con PAM ─────────────────────────────────
     function enviar(auto) {
         if (clave === "" || comprobando) return;   // Enter vacío no cuenta como intento
         ultimoFueAuto = auto === true;
         longitudEnviada = clave.length;
+        mostrarClave = false;
         comprobando = true;
         error = false;
         pam.start();
@@ -147,14 +156,28 @@ Scope {
     }
     Timer { id: borrarError; interval: 2500; onTriggered: bloqueo.error = false }
 
-    // ── Bloq Mayús (se mira al bloquear y cada vez que se pulsa la tecla) ─
+    // ── Bloq Mayús y distribución real de teclado ────────────────────────
+    function acortarMapa(nombre) {
+        const s = String(nombre || "").trim();
+        if (!s) return "latam";
+        if (/latin american/i.test(s)) return "latam";
+        if (/english.*us/i.test(s)) return "us";
+        if (/english.*uk|british/i.test(s)) return "gb";
+        if (/spanish/i.test(s)) return "es";
+        return s.split(/[\s(]/)[0].toLowerCase().slice(0, 8);
+    }
     function leerMayus() { lectorMayus.running = true; }
     Process {
         id: lectorMayus
         command: ["hyprctl", "devices", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { bloqueo.bloqMayus = JSON.parse(this.text).keyboards.some(k => k.capsLock); } catch (e) {}
+                try {
+                    const ks = JSON.parse(this.text).keyboards || [];
+                    bloqueo.bloqMayus = ks.some(k => k.capsLock);
+                    const principal = ks.find(k => k.main) ?? ks.find(k => !!k.active_keymap);
+                    if (principal?.active_keymap) bloqueo.distribucion = bloqueo.acortarMapa(principal.active_keymap);
+                } catch (e) {}
             }
         }
     }

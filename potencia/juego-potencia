@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # juego-potencia: más vatios para el procesador (ryzenadj) y GPU DPM (amdgpu) SOLO mientras se cumplan:
-#   1. hay un juego abierto  (gamemode o escritorio crean /run/user/<uid>/juego-activo)
+#   1. hay un juego abierto (/run/user/<uid>/juego-activo) o el perfil ACPI está en «performance»
 #   2. el cargador está enchufado
 #   3. la temperatura (Tctl) está por debajo de CORTE
 # Si falla cualquiera, vuelve a los límites de fábrica y a GPU DPM previo en ≤ 2 s. Tras un corte por calor
@@ -11,7 +11,7 @@
 #   juego-potencia fabrica                   vuelve ya a los límites de fábrica y GPU previa
 #   juego-potencia estado                    qué está pasando (no necesita root)
 #   juego-potencia limites                   imprime límites efectivos tras validar /etc/default/juego-potencia
-#   juego-potencia decidir JUEGO AC TEMP CORTADO   lógica pura (para las pruebas)
+#   juego-potencia decidir JUEGO AC TEMP CORTADO [PERFIL_PERF]   lógica pura (para las pruebas)
 set -u
 
 # ── Límites por defecto (Ryzen 5 7520U: 15 W de fábrica) ───────────────
@@ -67,17 +67,20 @@ cargar_config() {
 
 # Lógica pura: imprime «ACCIÓN CORTADO» (ACCIÓN = subir | fabrica)
 decidir() {
-    local juego=$1 ac=$2 temp=$3 cortado=$4
+    local juego=$1 ac=$2 temp=$3 cortado=$4 perfil_perf=${5:-0}
     if (( temp >= CORTE )); then cortado=1
     elif (( cortado == 1 && temp < REANUDAR )); then cortado=0
     fi
-    if (( juego == 1 && ac == 1 && cortado == 0 )); then echo "subir $cortado"; else echo "fabrica $cortado"; fi
+    if (( (juego == 1 || perfil_perf == 1) && ac == 1 && cortado == 0 )); then echo "subir $cortado"; else echo "fabrica $cortado"; fi
 }
 
 hay_juego() {
     local f
     for f in /run/user/*/juego-activo; do [ -e "$f" ] && return 0; done
     return 1
+}
+en_rendimiento() {
+    [ "$(cat "$PLATAFORMA_SYS" 2>/dev/null)" = performance ]
 }
 con_cargador() {  # sin cargador detectable → como si no hubiera (lo seguro)
     local d
@@ -230,7 +233,9 @@ servicio() {
             echo "Límites de fábrica (mW mW mW °C): $(cat "$FABRICA")"
             echo "Límites objetivo (mW mW mW °C): $STAPM $SLOW $FAST $TCTL (corte=$CORTE reanudar=$REANUDAR)"
         else
-            echo "ryzenadj no puede leer los límites de este procesador: continúo solo con GPU DPM"
+            local err_ryzen
+            err_ryzen=$(ryzenadj -i 2>&1 | head -n 1 || true)
+            echo "ryzenadj no puede leer los límites de este procesador${err_ryzen:+ ($err_ryzen)}: continúo solo con GPU DPM"
         fi
     else
         echo "No es un $MODELO o falta ryzenadj: continúo solo con GPU DPM"
@@ -248,12 +253,13 @@ servicio() {
     fi
 
     trap 'aplicar_fabrica; escribir_estado fabrica 0 0 "$(temperatura)" 0 "$ryzen_estado" "$gpu_gest"; exit 0' TERM INT
-    local cortado=0 actual=fabrica vueltas=0 juego ac temp accion
+    local cortado=0 actual=fabrica vueltas=0 juego perfil_perf ac temp accion
     while :; do
         juego=0; hay_juego && juego=1
+        perfil_perf=0; en_rendimiento && perfil_perf=1
         ac=0; con_cargador && ac=1
         temp=$(temperatura)
-        read -r accion cortado < <(decidir "$juego" "$ac" "$temp" "$cortado")
+        read -r accion cortado < <(decidir "$juego" "$ac" "$temp" "$cortado" "$perfil_perf")
         if [ "$accion" != "$actual" ] || { [ "$accion" = subir ] && (( vueltas % 10 == 0 )); }; then
             if [ "$accion" = subir ]; then
                 # En la transición fábrica → subir, leer límites del EC (ya en platform_profile=performance)
@@ -262,7 +268,7 @@ servicio() {
             else
                 aplicar_fabrica
             fi
-            [ "$accion" != "$actual" ] && echo "$actual → $accion (juego=$juego cargador=$ac ${temp}°C corte=$cortado)"
+            [ "$accion" != "$actual" ] && echo "$actual → $accion (juego=$juego perfil_perf=$perfil_perf cargador=$ac ${temp}°C corte=$cortado)"
             actual=$accion
         fi
         escribir_estado "$actual" "$juego" "$ac" "$temp" "$cortado" "$ryzen_estado" "$gpu_gest"
@@ -277,5 +283,5 @@ case "${1:-}" in
     estado)   cat "$ESTADO" 2>/dev/null || echo "juego-potencia no está en marcha" ;;
     limites)  cargar_config; echo "$STAPM $SLOW $FAST $TCTL $CORTE $REANUDAR" ;;
     decidir)  cargar_config; shift; decidir "$@" ;;
-    *) echo "uso: $0 servicio|fabrica|estado|limites|decidir JUEGO AC TEMP CORTADO" >&2; exit 2 ;;
+    *) echo "uso: $0 servicio|fabrica|estado|limites|decidir JUEGO AC TEMP CORTADO [PERFIL_PERF]" >&2; exit 2 ;;
 esac

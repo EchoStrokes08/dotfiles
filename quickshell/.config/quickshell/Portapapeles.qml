@@ -1,5 +1,5 @@
-// Historial del portapapeles (SUPER+SHIFT+V), sobre cliphist.
-//   escribe para filtrar · ↑↓ · Enter copia · Supr borra la entrada · las imágenes se ven en miniatura
+// Historial del portapapeles (SUPER+SHIFT+V), sobre cliphist, con favoritos fijos persistentes.
+//   escribe para filtrar · ↑↓ · Enter copia · Ctrl+P fija/desfija · Supr borra · las imágenes se ven en miniatura
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
@@ -13,10 +13,50 @@ Superpuesta {
     anchoTarjeta: 600
 
     property var entradas: []       // [{ id, texto, imagen }]
+    property var fijos: []          // [texto, ...] (máx. 25, persistente)
     readonly property string cacheMinis: Quickshell.env("HOME") + "/.cache/quickshell/cliphist"
+    readonly property string dirEstado: Quickshell.env("HOME") + "/.local/state/quickshell"
+    readonly property string rutaFijos: dirEstado + "/portapapeles-fijos.json"
     property int version: 0         // sube cuando hay miniaturas nuevas (para recargarlas)
 
-    onAbriendose: { confirmarBorrado = false; buscador.text = ""; lista.currentIndex = 0; leer.running = true; buscador.forceActiveFocus(); }
+    FileView {
+        id: archivoFijos
+        path: pp.rutaFijos
+        printErrors: false
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(text());
+                pp.fijos = Array.isArray(parsed) ? parsed.filter(x => typeof x === "string" && x.length > 0).slice(0, 25) : [];
+            } catch (e) { pp.fijos = []; }
+        }
+    }
+    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", dirEstado])
+
+    function guardarFijos() {
+        const payload = JSON.stringify(fijos.slice(0, 25));
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && tmp=$(mktemp "$2.XXXXXX") && printf "%s" "$3" > "$tmp" && chmod 600 "$tmp" && mv -f "$tmp" "$2"',
+                                 "sh", dirEstado, rutaFijos, payload]);
+    }
+    function estaFijo(e) { return !!e && !e.imagen && (e.fijo === true || fijos.includes(e.texto)); }
+    function alternarFijo(e) {
+        if (!e || e.imagen) return;
+        const txt = e.texto;
+        if (fijos.includes(txt)) {
+            fijos = fijos.filter(x => x !== txt);
+        } else {
+            fijos = [txt, ...fijos.filter(x => x !== txt)].slice(0, 25);
+        }
+        guardarFijos();
+    }
+
+    onAbriendose: {
+        confirmarBorrado = false;
+        buscador.text = "";
+        lista.currentIndex = 0;
+        archivoFijos.reload();
+        leer.running = true;
+        buscador.forceActiveFocus();
+    }
 
     // «Borrar todo» vacía el historial: el primer clic pide confirmar y la petición caduca sola a los 4 s
     property bool confirmarBorrado: false
@@ -35,12 +75,16 @@ Superpuesta {
                     const tab = l.indexOf("\t");
                     if (tab < 0) continue;
                     const texto = l.slice(tab + 1);
-                    res.push({ id: l.slice(0, tab), texto: texto, imagen: /^\[\[ binary data .* (png|jpe?g|webp|bmp|gif)/i.test(texto) });
+                    res.push({ id: l.slice(0, tab), texto: texto, imagen: /^\[\[ binary data .* (png|jpe?g|webp|bmp|gif)/i.test(texto), fijo: false });
                 }
                 pp.entradas = res;
                 // miniaturas de las imágenes que aún no tengan (en segundo plano)
-                const ids = res.filter(e => e.imagen).map(e => e.id).join(" ");
-                if (ids) { minis.command = ["sh", "-c", `mkdir -p ${pp.cacheMinis}; for i in ${ids}; do f=${pp.cacheMinis}/$i; [ -s "$f" ] || cliphist decode "$i" > "$f"; done`]; minis.running = true; }
+                const ids = res.filter(e => e.imagen && /^\d+$/.test(e.id)).map(e => e.id).join(" ");
+                if (ids) {
+                    minis.command = ["sh", "-c", 'mkdir -p "$1"; dir="$1"; shift; for i in "$@"; do f="$dir/$i"; [ -s "$f" ] || cliphist decode "$i" > "$f"; done',
+                                     "sh", pp.cacheMinis, ...res.filter(e => e.imagen && /^\d+$/.test(e.id)).map(e => e.id)];
+                    minis.running = true;
+                }
             }
         }
     }
@@ -48,7 +92,15 @@ Superpuesta {
 
     readonly property var filtradas: {
         const q = buscador.text.toLowerCase();
-        return q === "" ? entradas : entradas.filter(e => !e.imagen && e.texto.toLowerCase().includes(q));
+        const itemsFijos = fijos
+            .map((t, i) => ({ id: "fijo:" + i, texto: t, imagen: false, fijo: true }))
+            .filter(e => q === "" || e.texto.toLowerCase().includes(q));
+        const setFijos = new Set(fijos);
+        const resto = entradas.filter(e => {
+            if (!e.imagen && setFijos.has(e.texto)) return false;
+            return q === "" || (!e.imagen && e.texto.toLowerCase().includes(q));
+        });
+        return itemsFijos.concat(resto);
     }
 
     function clase(t) {
@@ -62,12 +114,22 @@ Superpuesta {
     }
     function copiar(e) {
         if (!e) return;
-        sh(`cliphist decode ${e.id} | wl-copy`);
+        if (e.fijo) {
+            Quickshell.execDetached(["sh", "-c", 'printf "%s" "$1" | wl-copy', "sh", e.texto]);
+        } else if (/^\d+$/.test(String(e.id))) {
+            Quickshell.execDetached(["sh", "-c", 'cliphist decode "$1" | wl-copy', "sh", String(e.id)]);
+        }
         abierto = false;
     }
     function borrar(e) {
         if (!e) return;
-        sh(`cliphist list | awk -F'\\t' '$1 == "${e.id}"' | cliphist delete`);
+        if (e.fijo) {
+            alternarFijo(e);
+            return;
+        }
+        if (/^\d+$/.test(String(e.id))) {
+            Quickshell.execDetached(["sh", "-c", 'cliphist list | awk -F"\\t" -v id="$1" "$1 == id" | cliphist delete', "sh", String(e.id)]);
+        }
         entradas = entradas.filter(x => x.id !== e.id);
     }
 
@@ -99,16 +161,25 @@ Superpuesta {
                     Keys.onDownPressed: lista.incrementCurrentIndex()
                     Keys.onUpPressed: lista.decrementCurrentIndex()
                     Keys.onTabPressed: lista.incrementCurrentIndex()
+                    Keys.onPressed: (e) => {
+                        if (e.key === Qt.Key_P && (e.modifiers & Qt.ControlModifier)) {
+                            e.accepted = true;
+                            pp.alternarFijo(pp.filtradas[lista.currentIndex]);
+                        }
+                    }
                     Keys.onDeletePressed: (e) => {
                         if (text === "" || cursorPosition === text.length) pp.borrar(pp.filtradas[lista.currentIndex]);
                         else e.accepted = false;
                     }
                 }
-                BotonCompacto {   // borrar todo: dos clics (el primero pide confirmar)
+                BotonCompacto {   // borrar todo: dos clics (conserva los favoritos fijos)
                     implicitHeight: 28
                     text: pp.confirmarBorrado ? "¿Borrar todo?" : "Borrar todo"
                     confirmando: pp.confirmarBorrado
                     focusPolicy: Qt.NoFocus
+                    ToolTip.visible: hovered && pp.fijos.length > 0
+                    ToolTip.delay: 400
+                    ToolTip.text: "Conserva tus favoritos fijados"
                     onClicked: {
                         if (!pp.confirmarBorrado) { pp.confirmarBorrado = true; return; }
                         pp.confirmarBorrado = false;
@@ -136,6 +207,7 @@ Superpuesta {
                 required property var modelData
                 required property int index
                 readonly property bool actual: lista.currentIndex === index
+                readonly property bool fijo: pp.estaFijo(modelData)
                 readonly property var clase: modelData.imagen ? ({}) : pp.clase(modelData.texto)
                 readonly property string dominio: (String(modelData.texto).trim().match(/^(?:https?:\/\/)?(?:www\.)?([^\/\s?#]+)/i) ?? [])[1] ?? ""
                 readonly property bool esEnlace: !modelData.imagen && clase.tinte === Paleta.acento2 && dominio !== ""
@@ -211,6 +283,7 @@ Superpuesta {
                             Layout.fillWidth: true
                             visible: fila.modelData.imagen || fila.esEnlace
                             text: fila.modelData.imagen ? "Imagen" : fila.dominio
+                            textFormat: Text.PlainText
                             color: fila.actual ? Paleta.texto : EstiloPanel.secundario
                             elide: Text.ElideRight
                             font { family: Paleta.fuente; pixelSize: 13; bold: true }
@@ -220,6 +293,7 @@ Superpuesta {
                             text: fila.modelData.imagen
                                   ? (fila.modelData.texto.match(/(\d+x\d+)/)?.[1] ?? "").replace("x", " × ") + " px"
                                   : fila.modelData.texto.replace(/\s+/g, " ").trim()
+                            textFormat: Text.PlainText
                             color: fila.modelData.imagen || fila.esEnlace ? EstiloPanel.tenue
                                  : fila.actual ? Paleta.texto : EstiloPanel.secundario
                             elide: Text.ElideRight
@@ -227,8 +301,31 @@ Superpuesta {
                             font { family: fila.clase.color ? Paleta.mono : Paleta.fuente; pixelSize: fila.modelData.imagen || fila.esEnlace ? 11 : 12 }
                         }
                     }
+                    // Fijar / desfijar como favorito (solo texto)
+                    Rectangle {
+                        visible: !fila.modelData.imagen && (fila.fijo || zonaFila.containsMouse || zonaFijo.containsMouse || zonaBorrar.containsMouse)
+                        implicitWidth: 28; implicitHeight: 28; radius: height / 2
+                        color: zonaFijo.containsMouse ? Qt.alpha(Paleta.acento, .18) : "transparent"
+                        border { width: 1; color: zonaFijo.containsMouse ? Qt.alpha(Paleta.acento, .45) : "transparent" }
+                        Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                        Text {
+                            anchors.centerIn: parent
+                            text: fila.fijo ? "★" : "☆"
+                            color: fila.fijo || zonaFijo.containsMouse ? Paleta.acento : Paleta.gris
+                            font { family: Paleta.fuente; pixelSize: 14 }
+                        }
+                        MouseArea {
+                            id: zonaFijo
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: pp.alternarFijo(fila.modelData)
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: fila.fijo ? "Quitar de favoritos" : "Fijar como favorito"
+                    }
                     Rectangle {   // borrar esta entrada
-                        visible: zonaFila.containsMouse || zonaBorrar.containsMouse
+                        visible: zonaFila.containsMouse || zonaBorrar.containsMouse || zonaFijo.containsMouse
                         implicitWidth: 28; implicitHeight: 28; radius: height / 2
                         color: zonaBorrar.containsMouse ? Qt.alpha(Paleta.peligro, .18) : "transparent"
                         border { width: 1; color: zonaBorrar.containsMouse ? Qt.alpha(Paleta.peligro, .5) : "transparent" }
@@ -258,13 +355,13 @@ Superpuesta {
         Text {
             Layout.alignment: Qt.AlignHCenter
             visible: pp.filtradas.length === 0
-            text: pp.entradas.length === 0 ? "El portapapeles está vacío" : "Nada coincide"
+            text: pp.entradas.length === 0 && pp.fijos.length === 0 ? "El portapapeles está vacío" : "Nada coincide"
             color: Paleta.gris
             font { family: Paleta.fuente; pixelSize: 12; italic: true }
         }
         PieAtajos {
             Layout.alignment: Qt.AlignHCenter
-            atajos: [["↵", "copiar"], ["Supr", "borrar"], ["Esc", "cerrar"]]
+            atajos: [["↵", "copiar"], ["Ctrl+P", "fijar"], ["Supr", "borrar"], ["Esc", "cerrar"]]
         }
     }
 }
