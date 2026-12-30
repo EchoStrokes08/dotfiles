@@ -70,6 +70,13 @@ class Salud(unittest.TestCase):
             self.assertEqual(r["estado"], "aviso")
             self.assertIn("ryzenadj no disponible", r["detalle"])
 
+            est.write_text("ryzenadj=no_disponible\ngpu_gestionada=1\nperfil_plataforma=balanced\nepp=balance_performance\n")
+            fake_uname = type("U", (), {"release": "7.3.11-arch1-2"})()
+            with patch.object(salud, "Path", fake_path), patch.object(salud.os, "uname", return_value=fake_uname):
+                r2 = salud.potencia_kernel()
+            self.assertEqual(r2["estado"], "ok")
+            self.assertIn("GPU DPM", r2["detalle"])
+
 
 class Respaldo(unittest.TestCase):
     def test_ejecuta_script_github(self):

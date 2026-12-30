@@ -2,8 +2,9 @@
 *.bak-*
 *.bak
 
-# Caché de Python
+# Caché de Python y bytecode de Zsh
 __pycache__/
+*.zwc
 
 # Estado generado por el tema (matugen); stow lo deja dentro del repo
 gtk/.local/state/

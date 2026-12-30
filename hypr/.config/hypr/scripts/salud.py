@@ -281,9 +281,14 @@ def potencia_kernel():
     opt = HOME / "dotfiles/instalar/optimizar-sistema.sh"
     accion = {"texto": "Optimizar", "cmd": terminal(str(opt))} if opt.exists() else None
     ryzen = datos.get("ryzenadj", "")
+    gpu_gestionada = datos.get("gpu_gestionada", "")
     perfil = datos.get("perfil_plataforma", "n/d")
     epp = datos.get("epp", "n/d")
     if ryzen == "no_disponible":
+        if gpu_gestionada == "1" and "lts" not in rel:
+            return c("potencia_kernel", "Kernel y potencia", "ok", f"{rel} · {perfil}",
+                     f"Kernel {rel} · GPU DPM y ACPI {perfil} activos (EPP: {epp}; esta CPU no expone ryzen_smu).",
+                     None, "f04c5")
         extra = " Arranca con el kernel principal (linux) para habilitar ryzen_smu." if "lts" in rel else " Revisa dkms status / ryzen_smu."
         return c("potencia_kernel", "Kernel y potencia", "aviso", rel,
                  f"ryzenadj no disponible en este kernel.{extra} Perfil: {perfil} · EPP: {epp}.", accion, "f04c5")

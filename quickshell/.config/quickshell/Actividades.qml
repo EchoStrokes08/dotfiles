@@ -17,7 +17,29 @@ import Quickshell.Io
 Singleton {
     id: ac
     property real ahora: Date.now()
-    Timer { interval: 1000; repeat: true; running: true; onTriggered: ac.ahora = Date.now() }
+    property bool eventoCercano: false
+    readonly property bool activoVistazo: ac.grabacion !== null || ac.descargas.length > 0 || ac.paquetes !== ""
+    readonly property int intervaloVistazo: ac.activoVistazo ? 2000 : (EstadoEscritorio.datos.juego_activo === "true" ? 10000 : 5000)
+    // Solo actualiza cada segundo cuando hay una cuenta/actividad temporal activa en pantalla
+    Timer {
+        interval: 1000; repeat: true
+        running: ac.grabacion !== null || ac.temporizador !== null || ac.cronometro !== 0 || Reunion.activa || ac.eventoCercano
+        onTriggered: ac.ahora = Date.now()
+    }
+    Timer {
+        interval: 30000; repeat: true; running: true; triggeredOnStart: true
+        onTriggered: {
+            ac.ahora = Date.now();
+            ac.eventoCercano = ac.proximoEvento(ac.ahora) !== null;
+        }
+    }
+    Connections {
+        target: Eventos
+        function onListaChanged() {
+            ac.ahora = Date.now();
+            ac.eventoCercano = ac.proximoEvento(ac.ahora) !== null;
+        }
+    }
 
     // ── Detectadas (un vistazo cada 2 s, barato) ────────────────────────
     property var grabacion: null         // { modo, inicio }
@@ -37,12 +59,13 @@ Singleton {
                 const gp = (g ?? "").trim().split(/\s+/);
                 ac.grabacion = gp[0] ? { modo: gp[0], inicio: Number(gp[gp.length - 1] || 0) * 1000 || Date.now() } : null;
                 const nuevos = {}, lista = [];
+                const pasoSeg = ac.activoVistazo ? 2 : 5;
                 for (const l of (d ?? "").split("\n")) {
                     const i = l.indexOf("\t");
                     if (i < 0) continue;
                     const bytes = Number(l.slice(0, i)), nombre = l.slice(i + 1).replace(/\.(crdownload|part)$/, "");
                     nuevos[nombre] = bytes;
-                    lista.push({ nombre: nombre, bytes: bytes, velocidad: Math.max(0, (bytes - (ac.tamanos[nombre] ?? bytes)) / 2) });
+                    lista.push({ nombre: nombre, bytes: bytes, velocidad: Math.max(0, (bytes - (ac.tamanos[nombre] ?? bytes)) / pasoSeg) });
                 }
                 ac.tamanos = nuevos; ac.descargas = lista;
                 const m = (pq ?? "").match(/\] (upgraded|installed|removed) (\S+)/);
@@ -51,7 +74,7 @@ Singleton {
             }
         }
     }
-    Timer { interval: 2000; repeat: true; running: true; triggeredOnStart: true; onTriggered: if (!vistazo.running) vistazo.running = true }
+    Timer { interval: ac.intervaloVistazo; repeat: true; running: true; triggeredOnStart: true; onTriggered: if (!vistazo.running) vistazo.running = true }
 
     // ── Temporizador y cronómetro ───────────────────────────────────────
     property var temporizador: null      // { fin, total, nombre }

@@ -27,5 +27,8 @@ Singleton {
         }
         onLoadFailed: cam.listo = true      // sin webcam UVC: nunca hay nada que enseñar
     }
-    Timer { interval: 2000; repeat: true; running: true; onTriggered: contador.reload() }
+    Timer {
+        interval: cam.enUso ? 2000 : (EstadoEscritorio.datos.juego_activo === "true" ? 10000 : 4000)
+        repeat: true; running: true; onTriggered: contador.reload()
+    }
 }

@@ -303,11 +303,17 @@ EOF
 # ── 5. Red (BBR), DNS sin LLMNR, hosts, Wi-Fi MT7921, NVMe y UFW ───────
 paso "5. Red (BBR), DNS sin LLMNR, hosts, Wi-Fi MT7921, NVMe y silencio UFW"
 escribir /etc/sysctl.d/99-orion-rendimiento.conf <<'EOF'
-# Optimizaciones de red, inotify y caché VFS para ORION.
+# Optimizaciones de red (BBR + buffers amplios + MTU probing), inotify y caché VFS para ORION.
 # Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 net.ipv4.tcp_fastopen = 3
+net.ipv4.tcp_mtu_probing = 1
+net.core.rmem_max = 16777216
+net.core.wmem_max = 16777216
+net.ipv4.tcp_rmem = 4096 131072 16777216
+net.ipv4.tcp_wmem = 4096 65536 16777216
+net.core.netdev_max_backlog = 4096
 fs.inotify.max_user_watches = 524288
 fs.inotify.max_user_instances = 1024
 vm.vfs_cache_pressure = 50
@@ -316,7 +322,27 @@ vm.watermark_boost_factor = 0
 vm.watermark_scale_factor = 125
 vm.page-cluster = 0
 EOF
-run sudo sysctl --system >/dev/null && ok "sysctl aplicado (BBR, inotify, vfs_cache_pressure=50, zram)"
+
+escribir /etc/sysctl.d/99-orion-seguridad.conf <<'EOF'
+# Endurecimiento básico del kernel y red para portátil (ORION).
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+kernel.kptr_restrict = 1
+kernel.dmesg_restrict = 1
+kernel.yama.ptrace_scope = 1
+net.ipv4.tcp_syncookies = 1
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.default.rp_filter = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv6.conf.default.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.default.send_redirects = 0
+fs.protected_hardlinks = 1
+fs.protected_symlinks = 1
+fs.suid_dumpable = 0
+EOF
+run sudo sysctl --system >/dev/null && ok "sysctl aplicado (BBR, buffers 16M, seguridad kernel, zram)"
 
 # Desactiva LLMNR (cierra puerto 5355) en systemd-resolved
 RES_CONF=/etc/systemd/resolved.conf.d/dns-cifrado.conf
@@ -374,6 +400,120 @@ escribir /etc/NetworkManager/conf.d/wifi-rendimiento.conf <<'EOF'
 wifi.powersave = 2
 EOF
 run sudo nmcli general reload conf 2>/dev/null || true
+
+# Bluetooth: reconexión rápida, experimental (batería en dispositivos BLE) y auto-enable
+if [ -r /etc/bluetooth/main.conf ]; then
+    BT_RESULT=$(python3 - <<'PY'
+from pathlib import Path
+import re
+
+path = Path("/etc/bluetooth/main.conf")
+text = path.read_text()
+orig = text
+
+desired = {
+    "General": {
+        "FastConnectable": "true",
+        "Experimental": "true",
+    },
+    "Policy": {
+        "AutoEnable": "true",
+        "ReconnectAttempts": "7",
+    },
+}
+
+def set_in_section(content, section, key, val):
+    lines = content.splitlines(keepends=True)
+    header_pat = re.compile(rf'^\s*\[{re.escape(section)}\]\s*$')
+    any_sec_pat = re.compile(r'^\s*\[[^\]]+\]\s*$')
+    key_pat = re.compile(rf'^\s*#?\s*{re.escape(key)}\s*=')
+    start = None
+    end = len(lines)
+    for i, line in enumerate(lines):
+        if start is None:
+            if header_pat.match(line):
+                start = i
+        elif any_sec_pat.match(line):
+            end = i
+            break
+    new_line = f"{key} = {val}\n"
+    if start is None:
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines.extend([f"\n[{section}]\n", new_line])
+        return "".join(lines)
+    for i in range(start + 1, end):
+        if key_pat.match(lines[i]):
+            if lines[i].strip() == f"{key} = {val}":
+                return content
+            lines[i] = new_line
+            return "".join(lines)
+    lines.insert(start + 1, new_line)
+    return "".join(lines)
+
+for sec, items in desired.items():
+    for k, v in items.items():
+        text = set_in_section(text, sec, k, v)
+
+if text == orig:
+    print("OK")
+else:
+    print("CAMBIO")
+PY
+)
+    if [ "$BT_RESULT" = "CAMBIO" ]; then
+        if [ "$SIMULAR" = 1 ]; then
+            printf '  %s[simular]%s actualizar /etc/bluetooth/main.conf (FastConnectable=true, Experimental=true, AutoEnable=true, ReconnectAttempts=7)\n' "$B" "$R"
+        else
+            [ -f /etc/bluetooth/main.conf.bak-orion ] || sudo cp /etc/bluetooth/main.conf /etc/bluetooth/main.conf.bak-orion
+            sudo python3 - <<'PY'
+from pathlib import Path
+import re
+
+path = Path("/etc/bluetooth/main.conf")
+text = path.read_text()
+desired = {
+    "General": {"FastConnectable": "true", "Experimental": "true"},
+    "Policy": {"AutoEnable": "true", "ReconnectAttempts": "7"},
+}
+def set_in_section(content, section, key, val):
+    lines = content.splitlines(keepends=True)
+    header_pat = re.compile(rf'^\s*\[{re.escape(section)}\]\s*$')
+    any_sec_pat = re.compile(r'^\s*\[[^\]]+\]\s*$')
+    key_pat = re.compile(rf'^\s*#?\s*{re.escape(key)}\s*=')
+    start = None
+    end = len(lines)
+    for i, line in enumerate(lines):
+        if start is None:
+            if header_pat.match(line):
+                start = i
+        elif any_sec_pat.match(line):
+            end = i
+            break
+    new_line = f"{key} = {val}\n"
+    if start is None:
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines.extend([f"\n[{section}]\n", new_line])
+        return "".join(lines)
+    for i in range(start + 1, end):
+        if key_pat.match(lines[i]):
+            lines[i] = new_line
+            return "".join(lines)
+    lines.insert(start + 1, new_line)
+    return "".join(lines)
+for sec, items in desired.items():
+    for k, v in items.items():
+        text = set_in_section(text, sec, k, v)
+path.write_text(text)
+PY
+            sudo systemctl restart bluetooth.service 2>/dev/null || true
+            ok "/etc/bluetooth/main.conf optimizado y bluetooth reiniciado"
+        fi
+    else
+        ok "/etc/bluetooth/main.conf ya optimizado"
+    fi
+fi
 
 # Silenciar spam normal de UFW (multicast IPv6 Syncthing e IGMP del router)
 UFW_CAMBIO=0
@@ -566,6 +706,11 @@ if [ "$LIMPIAR" = 1 ]; then
     [ "$FS_RAIZ" = "ext4" ] && CANDIDATOS+=(grub-btrfs snapper snap-pac)
     if grep -q "AuthenticAMD" /proc/cpuinfo 2>/dev/null; then
         CANDIDATOS+=(intel-ucode)
+    fi
+    # Mendocino (Ryzen 5 7520U: family 23 / 0x17, model 160 / 0xA0) no es soportado por ryzen_smu
+    if grep -qE '^cpu family[[:space:]]*:[[:space:]]*23$' /proc/cpuinfo 2>/dev/null \
+       && grep -qE '^model[[:space:]]*:[[:space:]]*160$' /proc/cpuinfo 2>/dev/null; then
+        CANDIDATOS+=(ryzen_smu-dkms-git)
     fi
 
     mapfile -t DEBUG_PKGS < <(pacman -Qq 2>/dev/null | grep -E -- '-debug$' || true)

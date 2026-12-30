@@ -24,13 +24,23 @@ export BAT_THEME=ansi         # bat usa los 16 colores de kitty → sigue al tem
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"   # páginas man con colores
 export MANROFFOPT="-c"
 
-# ── 2. Completado (cacheado: reconstruye zcompdump solo cada 24 h) ────────
+# ── 2. Completado (cacheado y compilado a bytecode .zwc) ─────────────────
+_zcomp() {
+  local f=$1
+  [[ -r $f && -w ${f:h} ]] || return 0
+  if [[ ! -s ${f}.zwc || $f -nt ${f}.zwc ]]; then
+    zcompile "$f" 2>/dev/null || true
+  fi
+}
+_zcomp "${${(%):-%x}:A}"
+
 autoload -Uz compinit
 if [[ ! -f ~/.cache/zcompdump || -n ~/.cache/zcompdump(#qNmh+24) ]]; then
   compinit -d ~/.cache/zcompdump
 else
   compinit -C -d ~/.cache/zcompdump
 fi
+_zcomp ~/.cache/zcompdump
 
 # Helper: cachear salida de `<tool> init zsh` y regenerar solo si el binario cambia
 _zsh_init_cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh-init
@@ -41,6 +51,9 @@ _cache_init() {
   if [[ ! -s $cache || $commands[$bin] -nt $cache ]]; then
     mkdir -p "$_zsh_init_cache"
     "$@" >| "$cache" 2>/dev/null || { rm -f "$cache"; return 1; }
+    _zcomp "$cache"
+  else
+    _zcomp "$cache"
   fi
   source "$cache"
 }
@@ -60,10 +73,11 @@ plugin() {
     print -P "%F{3}zsh:%f instalando $nombre…"
     git clone --depth 1 -q https://github.com/$repo $ZPLUGINS/$nombre || return
   fi
+  _zcomp "$ZPLUGINS/$nombre/$nombre.plugin.zsh"
   source $ZPLUGINS/$nombre/$nombre.plugin.zsh
 }
 # Actualizar todos los plugins: escribe  zplug-actualizar
-zplug-actualizar() { for d in $ZPLUGINS/*(/); do print "→ ${d:t}"; git -C $d pull -q; done }
+zplug-actualizar() { for d in $ZPLUGINS/*(/); do print "→ ${d:t}"; git -C $d pull -q; _zcomp "$d/${d:t}.plugin.zsh"; done }
 
 plugin Aloxaf/fzf-tab                           # Tab abre un menú fzf (va justo tras compinit)
 plugin zsh-users/zsh-autosuggestions            # sugerencia gris del historial; → la acepta
@@ -72,6 +86,8 @@ plugin zsh-users/zsh-history-substring-search   # ↑/↓ buscan lo que ya escri
 
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
+ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
 
 # ── 4. fzf y zoxide ─────────────────────────────────────────────────────
 # Colores con números ANSI (0-15): fzf toma los de kitty, igual que bat.
@@ -108,6 +124,7 @@ alias dns-cifrado='~/.config/hypr/scripts/dns-cifrado.sh'   # on · off (Wi-Fi c
 alias opera-sync='~/.config/hypr/scripts/opera-gx.py --sincronizar'   # deja el tema del sistema listo en Opera sin cerrarlo (se ve al próximo arranque)
 alias opera-reset='~/.config/hypr/scripts/opera-gx.py --reiniciar'    # reaplica el tema ya mismo: reinicia Opera restaurando la sesión
 alias orion-bench='~/.config/hypr/scripts/orion-bench.sh'
+alias orion-salud='python3 ~/.config/hypr/scripts/salud.py resumen'
 alias orion-optimizar='~/dotfiles/instalar/optimizar-sistema.sh'
 
 # y: abre yazi (gestor de archivos) y al salir con q te deja en la carpeta donde estabas
