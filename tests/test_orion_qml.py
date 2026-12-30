@@ -254,7 +254,7 @@ printf '%s\n' '{"ok":true,"estado":{"disponible":true,"activo":true},"error":""}
         ModoTeclado.recibir("reset");
         prueba.comprobar(!ModoTeclado.activo, "salida del modo");
         ModoTeclado.recibir("lanzar");
-        prueba.comprobar(ModoTeclado.ayuda.includes("F navegador"), "ayuda de lanzar");
+        prueba.comprobar(ModoTeclado.ayuda.includes("O Opera GX"), "ayuda de lanzar");
         console.log("ORION_OK"); Qt.quit();
     } }
 ''')

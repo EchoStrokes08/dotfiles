@@ -157,7 +157,7 @@ hl.layer_rule({ name = "anim-notificaciones", match = { namespace = "^quickshell
 hl.layer_rule({ name = "anim-escritorio",     match = { namespace = "^quickshell-escritorio$" },     animation = "fade" })
 hl.layer_rule({
     name    = "anim-quickshell-propias",
-    match   = { namespace = "^quickshell-(lanzador|centro|wallpapers|portapapeles|menu|chuleta|vista|osd|ia|nota|brujula|agente|movil|mesa|flujo|conmutador)$" },
+    match   = { namespace = "^quickshell-(lanzador|centro|wallpapers|portapapeles|menu|chuleta|vista|osd|ia|nota|brujula|agente|movil|mesa|flujo|conmutador|ayuda-super)$" },
     no_anim = true,
 })
 hl.layer_rule({ name = "anim-lanzamiento", match = { namespace = "^quickshell-lanzamiento$" }, no_anim = true })   -- sale justo del icono

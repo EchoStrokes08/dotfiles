@@ -50,7 +50,7 @@ Superpuesta {
                 ? celdas.slice(1).map((c, i) => c && c !== "—" ? `${cabeceras[i + 1]}: ${limpio(c)}` : "").filter(x => x).join("  ·  ")
                 : limpio(celdas[1] ?? "");
             const tecla = limpio(celdas[0]);
-            grupo.filas.push({ tecla: tecla.replace(/^★\s*/, ""), texto: texto, esencial: tecla.startsWith("★") });
+            grupo.filas.push({ tecla: tecla.replace(/^★\s*/, ""), texto: texto, esencial: tecla.startsWith("★"), grupo: grupo.titulo });
         }
         grupos = res.filter(g => g.filas.length > 0);
     }

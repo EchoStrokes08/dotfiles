@@ -169,6 +169,13 @@ def lanzar_suelto(args):
                          stdin=nulo, stdout=nulo, stderr=nulo, start_new_session=True)
 
 
+def limpiar_locks():
+    """Borra SingletonLock/Socket/Cookie huérfanos (p. ej. tras reinicio, caída o cambio de hostname).
+    Solo debe llamarse cuando no hay ningún proceso de Opera vivo (not abierto())."""
+    for nombre in ("SingletonLock", "SingletonSocket", "SingletonCookie"):
+        (PERFIL / nombre).unlink(missing_ok=True)
+
+
 def lock_huerfano():
     """SingletonLock apunta a HOST-PID; es huérfano si ese PID ya no existe. Opera no arranca si
     queda un lock vivo de otra instancia, y al cerrarse a veces tarda en soltarlo o lo deja colgado."""
@@ -207,8 +214,7 @@ def cerrar_limpio(espera=10.0):
         time.sleep(0.2)
     if abierto():
         return False
-    if lock_huerfano():   # Opera salió pero dejó el lock colgado: quitarlo para que el nuevo arranque
-        (PERFIL / "SingletonLock").unlink(missing_ok=True)
+    limpiar_locks()   # Opera ya salió: limpiar lock/socket/cookie colgados para que el nuevo arranque
     return True
 
 
@@ -250,6 +256,7 @@ def main(args):
     if "--reiniciar" in args:
         return reiniciar()
     if not abierto():   # con Opera abierto solo se le pasan las direcciones (no tocar su mod en marcha)
+        limpiar_locks()
         generar()
         activar()
     lanzar(args)

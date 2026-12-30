@@ -1,0 +1,8 @@
+[Unit]
+Description=Asegurar configuración de descarga máxima en Steam y Heroic al iniciar sesión
+
+[Timer]
+OnStartupSec=45
+
+[Install]
+WantedBy=timers.target

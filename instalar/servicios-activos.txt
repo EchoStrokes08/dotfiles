@@ -2,6 +2,8 @@
 [sistema]
 NetworkManager-dispatcher.service
 NetworkManager.service
+ananicy-cpp.service
+apparmor.service
 bluetooth.service
 earlyoom.service
 fstrim.timer
@@ -14,7 +16,9 @@ paccache.timer
 power-profiles-daemon.service
 reflector.timer
 remote-fs.target
+scx_loader.service
 sddm.service
+smartd.service
 systemd-factory-reset.socket
 systemd-pcrextend.socket
 systemd-resolved-monitor.socket
@@ -33,6 +37,8 @@ ufw.service
 agente-modelos.timer
 buds-tray.service
 gnome-keyring-daemon.socket
+orion-descargas.path
+orion-descargas.timer
 p11-kit-server.socket
 pipewire-pulse.socket
 pipewire.socket

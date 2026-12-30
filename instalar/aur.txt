@@ -2,7 +2,6 @@
 bibata-cursor-theme-bin
 opera-gx
 papirus-folders
-ryzen_smu-dkms-git
 ryzenadj
 spicetify-cli
 vesktop-bin

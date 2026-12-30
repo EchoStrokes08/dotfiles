@@ -157,6 +157,57 @@ class ModOpera(unittest.TestCase):
                 self.assertTrue(og.cerrar_limpio(espera=0.1))
             self.assertFalse(lock.exists())   # se borró el lock colgado
 
+    def test_limpiar_locks_borra_singleton_colgados(self):
+        with tempfile.TemporaryDirectory() as d:
+            perfil = Path(d)
+            archivos = [perfil / n for n in ('SingletonLock', 'SingletonSocket', 'SingletonCookie')]
+            archivos[0].symlink_to('orion-3485')
+            archivos[1].symlink_to('/tmp/org.chromium.Chromium.inexistente/SingletonSocket')
+            archivos[2].symlink_to('4153883608699165911')
+            with patch.object(og, 'PERFIL', perfil):
+                og.limpiar_locks()
+            for a in archivos:
+                self.assertFalse(a.exists())
+                self.assertFalse(a.is_symlink())
+
+    def test_main_limpia_locks_con_opera_cerrado_incluso_otro_host(self):
+        with tempfile.TemporaryDirectory() as d:
+            perfil = Path(d)
+            lock = perfil / 'SingletonLock'
+            sock = perfil / 'SingletonSocket'
+            cookie = perfil / 'SingletonCookie'
+            lock.symlink_to('orion-3485')
+            sock.symlink_to('/tmp/inexistente')
+            cookie.symlink_to('123')
+            with patch.object(og, 'PERFIL', perfil), \
+                 patch.object(og, 'abierto', return_value=False), \
+                 patch.object(og, 'generar') as generar, \
+                 patch.object(og, 'activar') as activar, \
+                 patch.object(og, 'lanzar') as lanzar:
+                og.main([])
+            for a in (lock, sock, cookie):
+                self.assertFalse(a.exists())
+                self.assertFalse(a.is_symlink())
+            generar.assert_called_once()
+            activar.assert_called_once()
+            lanzar.assert_called_once_with([])
+
+    def test_main_no_toca_locks_con_opera_abierto(self):
+        with tempfile.TemporaryDirectory() as d:
+            perfil = Path(d)
+            lock = perfil / 'SingletonLock'
+            lock.symlink_to('oscar-999')
+            with patch.object(og, 'PERFIL', perfil), \
+                 patch.object(og, 'abierto', return_value=True), \
+                 patch.object(og, 'generar') as generar, \
+                 patch.object(og, 'activar') as activar, \
+                 patch.object(og, 'lanzar') as lanzar:
+                og.main(['https://example.com'])
+            self.assertTrue(lock.is_symlink())
+            generar.assert_not_called()
+            activar.assert_not_called()
+            lanzar.assert_called_once_with(['https://example.com'])
+
 
 if __name__ == '__main__':
     unittest.main()

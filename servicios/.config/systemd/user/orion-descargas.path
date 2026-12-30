@@ -1,0 +1,13 @@
+[Unit]
+Description=Vigilar cambios en la configuración de Steam y Heroic
+
+[Path]
+# Solo PathChanged (nunca PathExists) y el script es idempotente: sin bucles.
+PathChanged=%h/.local/share/Steam/steam_dev.cfg
+PathChanged=%h/.local/share/Steam/config/config.vdf
+PathChanged=%h/.config/heroic/config.json
+PathChanged=%h/.var/app/com.heroicgameslauncher.hgl/config/heroic/config.json
+Unit=orion-descargas.service
+
+[Install]
+WantedBy=default.target

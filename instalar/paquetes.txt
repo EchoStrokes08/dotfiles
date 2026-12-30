@@ -2,7 +2,9 @@
 7zip
 adw-gtk-theme
 amd-ucode
+ananicy-cpp
 android-tools
+apparmor
 arch-audit
 atuin
 awww
@@ -20,6 +22,7 @@ calf
 cava
 cliphist
 code
+discord
 duf
 earlyoom
 easyeffects
@@ -56,7 +59,6 @@ hyprsunset
 imv
 informant
 inotify-tools
-intel-ucode
 jq
 kdeconnect
 kitty
@@ -65,6 +67,7 @@ lib32-vulkan-radeon
 libadwaita
 libinput-tools
 libqalculate
+libva-utils
 linux
 linux-firmware
 linux-headers
@@ -85,6 +88,7 @@ noto-fonts-cjk
 npm
 ntfs-3g
 ntfsprogs
+nvme-cli
 nwg-look
 ollama
 opencode
@@ -110,13 +114,19 @@ qt6-wayland
 quickshell
 radeontop
 rbw
+realtime-privileges
+rebuild-detector
 reflector
 restic
 rsync
+rtkit
 satty
 scrcpy
+scx-scheds
+scx-tools
 sddm
 slurp
+smartmontools
 sof-firmware
 starship
 steam

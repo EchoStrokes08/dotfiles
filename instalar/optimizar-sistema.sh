@@ -309,6 +309,7 @@ net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 net.ipv4.tcp_fastopen = 3
 net.ipv4.tcp_mtu_probing = 1
+net.ipv4.tcp_slow_start_after_idle = 0
 net.core.rmem_max = 16777216
 net.core.wmem_max = 16777216
 net.ipv4.tcp_rmem = 4096 131072 16777216
@@ -702,7 +703,7 @@ EOF
 # ── 8. Limpieza quirúrgica (solo con --limpiar) ─────────────────────────
 if [ "$LIMPIAR" = 1 ]; then
     paso "8. Limpieza quirúrgica y retirada de respaldo USB heredado"
-    CANDIDATOS=(wlogout hyprshot keyd discord)
+    CANDIDATOS=(wlogout hyprshot keyd)
     [ "$FS_RAIZ" = "ext4" ] && CANDIDATOS+=(grub-btrfs snapper snap-pac)
     if grep -q "AuthenticAMD" /proc/cpuinfo 2>/dev/null; then
         CANDIDATOS+=(intel-ucode)
