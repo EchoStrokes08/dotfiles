@@ -5,7 +5,7 @@
 
 using Json = QJsonObject;
 
-static QColor fondo("#14171b"), panel("#20252b"), texto("#edf0f5"), tenue("#aab3c0"), acento("#ffb68e");
+static QColor fondo("#121519"), panel("#191d24"), texto("#edf0f5"), tenue("#9aa4b2"), acento("#f59e2d");
 static QColor mezcla(QColor a, QColor b, double t) {
     return QColor::fromRgbF(a.redF()*(1-t)+b.redF()*t, a.greenF()*(1-t)+b.greenF()*t, a.blueF()*(1-t)+b.blueF()*t);
 }
@@ -512,7 +512,7 @@ public:
         for (auto *b : findChildren<QPushButton*>()) {
             if (iconos.contains(b->text())) {b->setIcon(QIcon::fromTheme(iconos.value(b->text())));b->setText(" "+b->text());}
         }
-        setStyleSheet(QStringLiteral("QWidget{background:%1;color:%2;} QLabel#sec{color:%3;} QLabel#marca{color:%4;font-size:28px;} QWidget#cabecera{background:%5;} QWidget#cabecera QLabel{background:transparent;} QPushButton,QComboBox{padding:6px 11px;border:1px solid %6;border-radius:7px;background:%5;} QPushButton:hover,QComboBox:hover{border-color:%3;} QPushButton:focus,QComboBox:focus{border-color:%4;} QPushButton:checked,QPushButton#primario{background:%4;color:%7;} QPushButton:disabled{color:%6;border-color:%6;} QLineEdit,QTextEdit,QListWidget{padding:8px;border:1px solid %6;border-radius:6px;} QListWidget::item:selected{background:%6;}").arg(fondo.name(),texto.name(),tenue.name(),acento.name(),panel.name(),mezcla(panel,texto,.19).name(),acento.lightnessF()>.5?"#101419":"#ffffff"));
+        setStyleSheet(QStringLiteral("QWidget{background:%1;color:%2;} QLabel#sec{color:%3;} QLabel#marca{color:%4;font-size:28px;} QWidget#cabecera{background:%5;} QWidget#cabecera QLabel{background:transparent;} QPushButton,QComboBox{padding:7px 12px;border:1px solid %6;border-radius:10px;background:%5;} QPushButton:hover,QComboBox:hover{border-color:%3;} QPushButton:focus,QComboBox:focus{border-color:%4;} QPushButton:checked,QPushButton#primario{background:%4;color:%7;border-color:%4;} QPushButton:disabled{color:%6;border-color:%6;} QLineEdit,QTextEdit,QListWidget{padding:8px;border:1px solid %6;border-radius:10px;background:%5;} QListWidget::item:selected{background:%6;border-radius:8px;}").arg(fondo.name(),texto.name(),tenue.name(),acento.name(),panel.name(),mezcla(panel,texto,.16).name(),acento.lightnessF()>.5?"#121519":"#ffffff"));
         guardado.setSingleShot(true);guardado.setInterval(260);connect(&guardado,&QTimer::timeout,this,[this]{guardar();});
         vista->recibir=[this](auto *m,auto p){importar(m,p);};vista->modificado=[this]{cambios();};
         connect(&escena,&QGraphicsScene::selectionChanged,this,[this]{if(!cargando){for(auto *c:tarjetas())if(!c->isSelected()&&c->dibujar){c->dibujar=false;c->setCursor(Qt::OpenHandCursor);}actualizar();}});

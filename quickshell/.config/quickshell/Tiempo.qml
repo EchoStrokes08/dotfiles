@@ -35,6 +35,7 @@ ColumnLayout {
     FileView {
         id: archivo
         path: Quickshell.env("HOME") + "/.local/state/tiempo-pantalla/" + tiempo.hoy() + ".json"
+        printErrors: false
         onLoaded: {
             let datos = {};
             try { datos = JSON.parse(text()); } catch (e) {}

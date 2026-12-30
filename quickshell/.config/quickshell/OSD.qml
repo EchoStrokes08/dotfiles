@@ -154,17 +154,14 @@ Scope {
 
                 Rectangle {
                     id: medallon
-                    implicitWidth: 40; implicitHeight: 40; radius: height / 2
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.alpha(osd.apagado ? Paleta.gris : Qt.lighter(osd.tono, 1.15), .38) }
-                        GradientStop { position: 1; color: Qt.alpha(osd.tono, .12) }
-                    }
-                    border { width: 1; color: Qt.alpha(osd.tono, .45) }
+                    implicitWidth: 36; implicitHeight: 36; radius: height / 2
+                    color: osd.apagado ? EstiloPanel.rellenoActivo : Qt.alpha(osd.tono, .16)
+                    border { width: 1; color: osd.apagado ? EstiloPanel.borde : Qt.alpha(osd.tono, .30) }
                     RectangularShadow {
                         anchors.fill: parent; z: -1
                         visible: EstiloPanel.profundidad && !osd.apagado
-                        radius: parent.radius; blur: 16
-                        color: Qt.alpha(osd.tono, .25 + .35 * medallon.brillo)
+                        radius: parent.radius; blur: 14
+                        color: Qt.alpha(osd.tono, .20 + .28 * medallon.brillo)
                     }
                     // latido: crece un poco y vuelve con rebote; el halo destella a la vez
                     property real brillo: 0
@@ -172,7 +169,7 @@ Scope {
                     ParallelAnimation {
                         id: latidoIcono
                         SequentialAnimation {
-                            NumberAnimation { target: medallon; property: "scale"; to: 1.1; duration: 70; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: medallon; property: "scale"; to: 1.08; duration: 70; easing.type: Easing.OutCubic }
                             NumberAnimation { target: medallon; property: "scale"; to: 1; duration: EstiloPanel.lento; easing.type: Easing.OutBack }
                         }
                         SequentialAnimation {
@@ -183,65 +180,35 @@ Scope {
                     Text {
                         anchors.centerIn: parent
                         text: osd.icono
-                        color: osd.apagado ? Paleta.gris : Qt.lighter(osd.tono, 1.2)
+                        color: osd.apagado ? Paleta.gris : osd.tono
                         font { family: Paleta.fuente; pixelSize: 20 }
                     }
                 }
 
-                // Barra (volumen / brillo)
+                // Barra (volumen / brillo) limpia y refinada
                 Rectangle {
                     visible: osd.valor >= 0
-                    implicitWidth: 230
-                    implicitHeight: 10
+                    implicitWidth: 220
+                    implicitHeight: 8
                     radius: height / 2
                     color: EstiloPanel.rellenoActivo
-                    border { width: 1; color: EstiloPanel.relleno }
                     RectangularShadow {
                         width: barraOsd.width; height: parent.height
                         visible: EstiloPanel.profundidad && !osd.apagado
-                        radius: 4; blur: 14; spread: -1
-                        color: Qt.alpha(osd.tono, .45)
-                    }
-                    Repeater {   // marcas al 25, 50 y 75 %
-                        model: [.25, .5, .75]
-                        Rectangle {
-                            required property real modelData
-                            x: parent.width * modelData; y: 3
-                            width: 1; height: parent.height - 6
-                            color: Qt.alpha(Paleta.texto, .18)
-                        }
+                        radius: height / 2; blur: 10; spread: -1
+                        color: Qt.alpha(osd.tono, .35)
                     }
                     Rectangle {
                         id: barraOsd
                         height: parent.height
-                        radius: 4
+                        radius: height / 2
                         width: Math.max(height, parent.width * Math.max(0, Math.min(1, osd.valor)))
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: Qt.alpha(osd.tono, .55) }
-                            GradientStop { position: 1; color: osd.apagado ? Paleta.gris : Qt.lighter(osd.tono, 1.12) }
+                            GradientStop { position: 0; color: Qt.alpha(osd.tono, .70) }
+                            GradientStop { position: 1; color: osd.apagado ? Paleta.gris : osd.tono }
                         }
                         Behavior on width { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
-                    }
-                    Item {   // punta luminosa: un punto de luz en el extremo de la barra
-                        visible: !osd.apagado
-                        width: 14; height: 14
-                        x: barraOsd.width - width / 2 - 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        RectangularShadow {
-                            anchors.fill: parent
-                            visible: EstiloPanel.profundidad
-                            radius: width / 2; blur: 12; spread: 1
-                            color: Qt.alpha(osd.tono, .9)
-                        }
-                        Rectangle {
-                            anchors.fill: parent; radius: width / 2
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: Qt.lighter(osd.tono, 1.6) }
-                                GradientStop { position: 1; color: Qt.lighter(osd.tono, 1.15) }
-                            }
-                            border { width: 1; color: Qt.alpha("white", .5) }
-                        }
                     }
                 }
                 Text {

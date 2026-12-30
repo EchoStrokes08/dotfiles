@@ -28,7 +28,7 @@ class Limpiar(HTMLParser):
             url=at.get('href','')
             if urlparse(url).scheme in ('http','https','mailto'):
                 extra=' href="'+html.escape(url,quote=True)+'"'
-        if tag=='table':extra=' border="1" cellspacing="0" cellpadding="6"'
+        if tag=='table':extra=' cellspacing="0" cellpadding="8"'
         self.salida.append('<'+tag+extra+'>')
     def handle_endtag(self,tag):
         if tag in self.tags and tag not in {'br','hr'}:self.salida.append('</'+tag+'>')
@@ -93,8 +93,24 @@ def renderizar(texto, color='#edf0f5', ancho=800, cache=None):
                 representadas+=1
             resultado=resultado.replace(f['clave'],etiqueta)
     luminoso=sum(int(color[i:i+2],16) for i in (1,3,5))<384
-    enlace='#315f99' if luminoso else '#9abcf1'
-    estilo='<style>a {color:'+enlace+';} p {margin-top:6px; margin-bottom:8px;} h1,h2,h3 {margin-top:14px; margin-bottom:8px;} pre,code {font-family:monospace;} pre {white-space:pre-wrap;} table {border-collapse:collapse;}</style>'
+    enlace='#2378b8' if luminoso else '#7ac8f2'
+    borde='rgba(31,37,46,0.14)' if luminoso else 'rgba(237,240,245,0.14)'
+    fondo_codigo='rgba(31,37,46,0.06)' if luminoso else 'rgba(237,240,245,0.07)'
+    fondo_th='rgba(31,37,46,0.08)' if luminoso else 'rgba(237,240,245,0.09)'
+    acento='#c46818' if luminoso else '#f59e2d'
+    estilo=(
+        '<style>'
+        f'a {{color:{enlace}; text-decoration:none;}}'
+        'p {margin-top:6px; margin-bottom:8px; line-height:1.4;}'
+        'h1,h2,h3 {margin-top:14px; margin-bottom:6px;}'
+        f'code {{font-family:"JetBrainsMono Nerd Font", monospace; background-color:{fondo_codigo}; padding:1px 4px;}}'
+        f'pre {{font-family:"JetBrainsMono Nerd Font", monospace; white-space:pre-wrap; background-color:{fondo_codigo}; padding:10px; border-left:3px solid {acento};}}'
+        f'blockquote {{margin-left:0; padding-left:12px; border-left:3px solid {acento}; color:{color};}}'
+        f'table {{border-collapse:collapse; margin-top:8px; margin-bottom:8px; width:100%; border-bottom:1px solid {borde};}}'
+        f'th {{background-color:{fondo_th}; text-align:left; font-weight:600; border-bottom:1px solid {borde}; padding:6px 10px;}}'
+        f'td {{border-bottom:1px solid {borde}; padding:6px 10px;}}'
+        '</style>'
+    )
     return {'html':estilo+resultado,'formulas':representadas,'avisos':list(dict.fromkeys(errores))}
 
 

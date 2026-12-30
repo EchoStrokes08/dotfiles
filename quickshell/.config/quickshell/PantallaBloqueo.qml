@@ -1,7 +1,9 @@
 // Una superficie por monitor. Bloqueo.qml comparte la entrada y coordina la sesión.
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import Quickshell.Services.UPower
@@ -83,7 +85,7 @@ WlSessionLockSurface {
             Row {
                 id: cifras
                 readonly property int tam: escena.width < 400 ? 62 : escena.compacto ? 104 : 150
-                spacing: 4
+                spacing: 2
                 Accessible.name: Qt.formatTime(reloj.date, "HH:mm")
 
                 Repeater {
@@ -92,10 +94,18 @@ WlSessionLockSurface {
                         required property string modelData
                         required property int index
                         text: modelData
-                        color: index === 0 ? escena.claro : index === 1 ? escena.tenue : escena.reflejo
+                        color: index === 0 ? escena.claro
+                            : index === 1 ? Qt.alpha(escena.claro, .48)
+                            : Qt.alpha(escena.claro, .90)
                         topPadding: -Math.round(cifras.tam * .18)
                         bottomPadding: -Math.round(cifras.tam * .15)
-                        font { family: Paleta.fuente; pixelSize: cifras.tam; weight: Font.Bold; letterSpacing: -3 }
+                        font {
+                            family: Paleta.fuente
+                            pixelSize: cifras.tam
+                            weight: index === 0 ? Font.DemiBold : Font.Light
+                            letterSpacing: -3
+                            features: { "tnum": 1 }
+                        }
                     }
                 }
             }
@@ -106,17 +116,17 @@ WlSessionLockSurface {
                 text: fecha.charAt(0).toUpperCase() + fecha.slice(1)
                 color: escena.claro
                 elide: Text.ElideRight
-                font { family: Paleta.fuente; pixelSize: escena.compacto ? 16 : 20; weight: Font.DemiBold }
+                font { family: Paleta.fuente; pixelSize: escena.compacto ? 16 : 20; weight: Font.Medium }
             }
 
             Rectangle {
-                implicitWidth: 80
+                implicitWidth: 56
                 implicitHeight: 2
                 radius: EstiloPanel.rPunto
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: escena.luz }
-                    GradientStop { position: 1; color: escena.reflejo }
+                    GradientStop { position: 1; color: "transparent" }
                 }
             }
 
@@ -130,7 +140,7 @@ WlSessionLockSurface {
                 FondoPanel {
                     anchors.fill: parent
                     radio: EstiloPanel.rPanel
-                    opacidad: 1
+                    opacidad: 0.94
                 }
                 ColumnLayout {
                     id: formulario
@@ -146,11 +156,16 @@ WlSessionLockSurface {
                             implicitWidth: escena.compacto ? 36 : 48
                             implicitHeight: implicitWidth
                             readonly property string usuario: Quickshell.env("USER") || "?"
+                            FileView {
+                                id: hayCara
+                                path: Quickshell.env("HOME") + "/.face"
+                                printErrors: false
+                            }
                             Rectangle {
                                 anchors.fill: parent
                                 radius: height / 2
-                                color: EstiloPanel.seleccionado
-                                border { width: 1; color: EstiloPanel.bordeSeleccion }
+                                color: EstiloPanel.elevada
+                                border { width: 1; color: EstiloPanel.bordeFuerte }
                             }
                             MarcoFondo {
                                 anchors { fill: parent; margins: 2 }
@@ -158,7 +173,7 @@ WlSessionLockSurface {
                                 Image {
                                     id: foto
                                     anchors.fill: parent
-                                    source: "file://" + Quickshell.env("HOME") + "/.face"
+                                    source: hayCara.loaded ? "file://" + Quickshell.env("HOME") + "/.face" : ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     sourceSize { width: 96; height: 96 }
@@ -221,11 +236,23 @@ WlSessionLockSurface {
                             }
                         }
 
+                        RectangularShadow {
+                            anchors.fill: parent
+                            visible: EstiloPanel.profundidad && (superficie.estado.error || superficie.estado.comprobando || superficie.estado.clave.length > 0)
+                            radius: EstiloPanel.rControl
+                            blur: 16; spread: -3
+                            color: Qt.alpha(campo.tono, .24)
+                        }
                         Rectangle {
                             anchors.fill: parent
                             radius: EstiloPanel.rControl
-                            color: EstiloPanel.elevada
-                            border { width: entrada.activeFocus ? 2 : 1; color: campo.tono }
+                            color: EstiloPanel.fondoClaro ? EstiloPanel.elevada : Qt.alpha(Paleta.fondo, .55)
+                            border {
+                                width: 1
+                                color: (superficie.estado.error || superficie.estado.comprobando || superficie.estado.clave.length > 0)
+                                    ? Qt.alpha(campo.tono, .65) : EstiloPanel.bordeFuerte
+                            }
+                            Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
                         }
 
                         RowLayout {
@@ -267,9 +294,24 @@ WlSessionLockSurface {
                                 font { family: Paleta.fuente; pixelSize: 14 }
                                 elide: Text.ElideRight
                             }
-                            Tecla {
+                            Rectangle {
                                 visible: !superficie.estado.comprobando && campo.width >= 172
-                                texto: "↵"
+                                implicitWidth: 32; implicitHeight: 32
+                                radius: height / 2
+                                readonly property bool listo: superficie.estado.clave.length > 0
+                                color: listo ? Paleta.acento : EstiloPanel.rellenoActivo
+                                Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "↵"
+                                    color: parent.listo ? Paleta.sobreAcento : EstiloPanel.tenue
+                                    font { family: Paleta.mono; pixelSize: 14; weight: Font.Bold }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: parent.listo ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: if (parent.listo) superficie.estado.enviar()
+                                }
                             }
                         }
 
@@ -307,50 +349,70 @@ WlSessionLockSurface {
         RowLayout {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                 leftMargin: escena.margen; rightMargin: escena.margen; bottomMargin: escena.compacto ? 12 : 32 }
-            spacing: 16
+            spacing: 8
             visible: escena.height >= 360
 
-            RowLayout {
+            Rectangle {
                 readonly property var bat: UPower.displayDevice
                 readonly property int pct: Math.round(bat ? (bat.percentage > 1 ? bat.percentage : bat.percentage * 100) : 0)
                 visible: bat?.isLaptopBattery ?? false
-                spacing: 8
-                Glifo { text: String.fromCodePoint(0xF0079); alto: 20; color: escena.luz; font.pixelSize: 14 }
-                Text {
-                    text: parent.pct + " %"
-                    color: escena.claro
-                    font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold }
+                implicitWidth: filaBat.implicitWidth + 24; implicitHeight: 32; radius: height / 2
+                color: Qt.alpha("black", .32)
+                border { width: 1; color: Qt.alpha("white", .12) }
+                RowLayout {
+                    id: filaBat
+                    anchors.centerIn: parent
+                    spacing: 8
+                    Glifo { text: String.fromCodePoint(0xF0079); alto: 20; color: escena.luz; font.pixelSize: 14 }
+                    Text {
+                        text: parent.parent.pct + " %"
+                        color: escena.claro
+                        font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold; features: { "tnum": 1 } }
+                    }
                 }
             }
-            RowLayout {
-                spacing: 8
-                Glifo { text: String.fromCodePoint(0xF030C); alto: 20; color: escena.reflejo; font.pixelSize: 14 }
-                Text {
-                    text: "latam"
-                    color: escena.claro
-                    font { family: Paleta.fuente; pixelSize: 12 }
+            Rectangle {
+                implicitWidth: filaTec.implicitWidth + 24; implicitHeight: 32; radius: height / 2
+                color: Qt.alpha("black", .32)
+                border { width: 1; color: Qt.alpha("white", .12) }
+                RowLayout {
+                    id: filaTec
+                    anchors.centerIn: parent
+                    spacing: 8
+                    Glifo { text: String.fromCodePoint(0xF030C); alto: 20; color: escena.reflejo; font.pixelSize: 14 }
+                    Text {
+                        text: "latam"
+                        color: escena.claro
+                        font { family: Paleta.fuente; pixelSize: 12 }
+                    }
                 }
             }
             Item { Layout.fillWidth: true }
-            RowLayout {
+            Rectangle {
                 id: musica
                 readonly property var j: Mpris.players.values.find(p => p.isPlaying) ?? null
-                readonly property real ancho: Math.min(380, escena.width * .55, pista.implicitWidth + 24)
+                readonly property real ancho: Math.min(380, escena.width * .55, pista.implicitWidth + 48)
                 visible: !!j && escena.height >= 440
                 Layout.preferredWidth: ancho
                 Layout.maximumWidth: ancho
                 Layout.minimumWidth: 0
-                spacing: 8
-                Glifo { text: String.fromCodePoint(0xF075A); alto: 20; color: escena.reflejo; font.pixelSize: 14 }
-                Text {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    id: pista
-                    text: [musica.j?.trackArtist, musica.j?.trackTitle].filter(Boolean).join(" · ")
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    color: escena.claro
-                    font { family: Paleta.fuente; pixelSize: 12 }
+                implicitHeight: 32; radius: height / 2
+                color: Qt.alpha("black", .32)
+                border { width: 1; color: Qt.alpha("white", .12) }
+                RowLayout {
+                    anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                    spacing: 8
+                    Glifo { text: String.fromCodePoint(0xF075A); alto: 20; color: escena.reflejo; font.pixelSize: 14 }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        id: pista
+                        text: [musica.j?.trackArtist, musica.j?.trackTitle].filter(Boolean).join(" · ")
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: escena.claro
+                        font { family: Paleta.fuente; pixelSize: 12 }
+                    }
                 }
             }
         }

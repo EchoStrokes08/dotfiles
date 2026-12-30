@@ -30,11 +30,13 @@ ColumnLayout {
         Text {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: cal.mes.toLocaleDateString(Qt.locale("es_ES"), "MMMM yyyy")
-            color: Paleta.acento
-            font { family: Paleta.fuente; pixelSize: 14; bold: true }
+            readonly property string mesTexto: cal.mes.toLocaleDateString(Qt.locale("es_ES"), "MMMM yyyy")
+            text: mesTexto.charAt(0).toUpperCase() + mesTexto.slice(1)
+            color: Paleta.texto
+            font { family: Paleta.fuente; pixelSize: 14; weight: Font.DemiBold }
             MouseArea {   // clic = volver a hoy
                 anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
                 onClicked: { cal.desfase = 0; cal.elegido = new Date(cal.hoy.getFullYear(), cal.hoy.getMonth(), cal.hoy.getDate()); }
             }
         }
@@ -96,7 +98,7 @@ ColumnLayout {
                 color: esHoy ? "transparent"
                      : esElegido ? EstiloPanel.seleccionado
                      : zonaDia.containsMouse && dia > 0 ? EstiloPanel.rellenoActivo : "transparent"
-                border { width: esElegido && !esHoy ? 1 : 0; color: Qt.alpha(Paleta.acento, .8) }
+                border { width: esElegido && !esHoy ? 1 : 0; color: EstiloPanel.bordeSeleccion }
                 Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
 
                 RectangularShadow {   // halo: fuerte en hoy, suave en el elegido

@@ -99,16 +99,25 @@ def disco():
     return c("disco", "Disco (SMART)", "info", "—", "No se pudo leer el SMART por UDisks.", glifo="f02ca")
 
 
+def fs_raiz():
+    """Sistema de archivos montado en / (btrfs, ext4…)."""
+    return sh(["findmnt", "-no", "FSTYPE", "/"]) or "ext4"
+
+
 def espacio():
     total, usado, libre = shutil.disk_usage("/")
     pct = usado * 100 // total
     estado = "ok" if pct < 85 else "aviso" if pct < 95 else "mal"
+    fs = fs_raiz()
+    nota = "Btrfs comprimido: el uso real es menor." if fs == "btrfs" else f"{fs} · TRIM semanal."
     accion = {"texto": "Ver qué ocupa", "cmd": ["kitty", "--class", "kitty-salud", "-e", "sh", "-c", "command -v gdu >/dev/null && gdu ~ || du -xh --max-depth=1 ~ | sort -h; read -r _"]}
     return c("espacio", "Espacio libre", estado, f"{libre / 2**30:.0f} GiB libres",
-             f"{pct} % usado de {total / 2**30:.0f} GiB (Btrfs comprimido: el uso real es menor).", accion, "f02ca")
+             f"{pct} % usado de {total / 2**30:.0f} GiB ({nota})", accion, "f02ca")
 
 
 def scrub():
+    if fs_raiz() != "btrfs":
+        return None
     salida = sh(["systemctl", "show", "btrfs-scrub@-.service", "-p", "Result", "-p", "ExecMainExitTimestamp"]) + "\n" + \
         sh(["systemctl", "show", "btrfs-scrub@-.timer", "-p", "LastTriggerUSec"])
     p = dict(l.split("=", 1) for l in salida.splitlines() if "=" in l)
@@ -126,6 +135,8 @@ def scrub():
 
 
 def snapshots():
+    if fs_raiz() != "btrfs":
+        return None
     salida = sh(["snapper", "-c", "root", "--csvout", "list", "--columns", "number,type,pre-number,date,description"], 10)
     filas = [l.split(",", 4) for l in salida.splitlines()[1:] if l.count(",") >= 4]
     if not filas:
@@ -206,7 +217,8 @@ def servicios():
 
 
 def actualizaciones():
-    texto = sh(["qs", "ipc", "call", "actualizaciones", "estado"], 3)
+    crudo = sh(["qs", "ipc", "call", "actualizaciones", "estado"], 3)
+    texto = crudo.splitlines()[-1] if crudo else ""
     d = dict(x.split("=", 1) for x in texto.split() if "=" in x)
     try:
         aur, noticias, vuln = (int(d.get(k, 0)) for k in ("aur", "noticias", "vulnerables"))
@@ -252,20 +264,112 @@ def memoria():
              f"{info['MemAvailable'] // 1024} MiB disponibles · swap en uso: {swap} MiB (zram primero).", glifo="f035b")
 
 
+def potencia_kernel():
+    rel = os.uname().release
+    estado_path = Path("/run/juego-potencia.estado")
+    datos = {}
+    if estado_path.exists():
+        try:
+            for l in estado_path.read_text().splitlines():
+                if "=" in l:
+                    k, v = l.split("=", 1)
+                    datos[k.strip()] = v.strip()
+        except OSError:
+            pass
+    opt = HOME / "dotfiles/instalar/optimizar-sistema.sh"
+    accion = {"texto": "Optimizar", "cmd": terminal(str(opt))} if opt.exists() else None
+    ryzen = datos.get("ryzenadj", "")
+    perfil = datos.get("perfil_plataforma", "n/d")
+    epp = datos.get("epp", "n/d")
+    if ryzen == "no_disponible":
+        extra = " Arranca con el kernel principal (linux) para habilitar ryzen_smu." if "lts" in rel else " Revisa dkms status / ryzen_smu."
+        return c("potencia_kernel", "Kernel y potencia", "aviso", rel,
+                 f"ryzenadj no disponible en este kernel.{extra} Perfil: {perfil} · EPP: {epp}.", accion, "f04c5")
+    estado = "ok"
+    valor = f"{rel} · {perfil}"
+    detalle = f"Kernel activo {rel}. Plataforma: {perfil} · EPP: {epp}." + (f" ryzenadj: {ryzen}." if ryzen else "")
+    return c("potencia_kernel", "Kernel y potencia", estado, valor, detalle, None, "f04c5")
+
+
+def graficos():
+    for card in sorted(Path("/sys/class/drm").glob("card[0-9]*")):
+        vt = card / "device/mem_info_vram_total"
+        vu = card / "device/mem_info_vram_used"
+        gu = card / "device/mem_info_gtt_used"
+        if not (vt.exists() and vu.exists()):
+            continue
+        try:
+            total = int(vt.read_text().strip())
+            usada = int(vu.read_text().strip())
+            gtt = int(gu.read_text().strip()) if gu.exists() else 0
+        except (OSError, ValueError):
+            continue
+        if total <= 0:
+            continue
+        pct = usada * 100 // total
+        estado = "mal" if pct >= 95 else "aviso" if pct >= 85 else "ok"
+        nota = " La VRAM dedicada está casi llena; el exceso desborda a RAM (GTT)." if pct >= 85 else " Memoria gráfica en rango saludable."
+        return c("graficos", "Gráficos (VRAM)", estado, f"{usada // 2**20} / {total // 2**20} MiB",
+                 f"{pct} % de VRAM dedicada en uso · GTT compartida: {gtt // 2**20} MiB.{nota}", glifo="f08b6")
+    return None
+
+
+def caidas():
+    try:
+        r = subprocess.run(["coredumpctl", "list", "--since=-24h", "--no-pager", "--no-legend"],
+                           capture_output=True, text=True, timeout=6)
+        lineas = [l for l in r.stdout.splitlines() if l.strip()] if r.returncode == 0 else []
+    except (OSError, subprocess.SubprocessError):
+        return None
+    n = len(lineas)
+    if n == 0:
+        return c("caidas", "Caídas (24 h)", "ok", "0 caídas", "Ningún proceso ha dejado volcado de memoria en 24 h.", glifo="f05e0")
+    conteo = {}
+    for l in lineas:
+        partes = [p for p in l.split() if p.startswith("/")]
+        exe = Path(partes[-1]).name if partes else "desconocido"
+        conteo[exe] = conteo.get(exe, 0) + 1
+    top, top_n = max(conteo.items(), key=lambda x: x[1])
+    estado = "mal" if n >= 10 else "aviso" if n >= 3 else "info"
+    return c("caidas", "Caídas (24 h)", estado, f"{n} volcados",
+             f"Principal: {top} ({top_n} veces). Revisa los registros para detener el bucle.",
+             {"texto": "Ver caídas", "cmd": terminal("coredumpctl list --since=-24h --no-pager | tail -30")}, "f0026")
+
+
+def arranque():
+    salida = sh(["systemd-analyze", "time"], 5)
+    if not salida:
+        return None
+    m_tot = re.search(r"=\s*([\d.]+)(ms|s)\b", salida)
+    m_usr = re.search(r"([\d.]+)(ms|s)\s*\(userspace\)", salida)
+    if not m_tot:
+        return None
+    tot_s = float(m_tot.group(1)) / (1000 if m_tot.group(2) == "ms" else 1)
+    usr_s = float(m_usr.group(1)) / (1000 if m_usr.group(2) == "ms" else 1) if m_usr else 0.0
+    estado = "ok" if tot_s < 12 and usr_s < 5 else "aviso"
+    detalle = f"Total {tot_s:.2f} s · userspace {usr_s:.2f} s."
+    if estado == "aviso":
+        detalle += " Revisa `systemd-analyze critical-chain` o ejecuta optimizar-sistema.sh."
+    return c("arranque", "Tiempo de arranque", estado, f"{tot_s:.1f} s", detalle,
+             {"texto": "Ver cadena", "cmd": terminal("systemd-analyze critical-chain; echo; systemd-analyze blame | head -15")}, "f051b")
+
+
 def escritorio():
     errores = sh(["hyprctl", "configerrors"], 3).strip()
-    grub = sh(["systemctl", "is-active", "grub-btrfsd"], 3)
     malos = []
     if errores:
         malos.append("errores en la configuración de Hyprland")
-    if grub != "active":
-        malos.append("grub-btrfsd parado (los snapshots nuevos no salen en GRUB)")
+    if fs_raiz() == "btrfs":
+        grub = sh(["systemctl", "is-active", "grub-btrfsd"], 3)
+        if grub != "active":
+            malos.append("grub-btrfsd parado (los snapshots nuevos no salen en GRUB)")
+    nota = "Hyprland sin errores de configuración" + ("; GRUB recibe los snapshots." if fs_raiz() == "btrfs" else ".")
     return c("escritorio", "Escritorio y arranque", "aviso" if malos else "ok", "revisar" if malos else "bien",
-             ("; ".join(malos) + ".") if malos else "Hyprland sin errores de configuración; GRUB recibe los snapshots.",
+             ("; ".join(malos) + ".") if malos else nota,
              {"texto": "Ver errores", "cmd": terminal("hyprctl configerrors")} if errores else None, "f0379")
 
 
-COMPROBACIONES = [respaldo, disco, espacio, snapshots, actualizaciones, servicios, temperatura, bateria, memoria, scrub, usb, pacnew, escritorio]
+COMPROBACIONES = [respaldo, disco, espacio, snapshots, actualizaciones, servicios, caidas, potencia_kernel, graficos, arranque, temperatura, bateria, memoria, scrub, usb, pacnew, escritorio]
 
 
 def todo():
@@ -274,7 +378,9 @@ def todo():
         res = []
         for f, fut in [(f, ex.submit(f)) for f in COMPROBACIONES]:
             try:
-                res.append(fut.result(timeout=20))
+                item = fut.result(timeout=20)
+                if item is not None:
+                    res.append(item)
             except Exception as e:   # una comprobación rota no tumba el panel
                 res.append(c(f.__name__, f.__name__.capitalize(), "info", "—", f"No se pudo comprobar ({type(e).__name__})."))
     res.sort(key=lambda x: ORDEN[x["estado"]])

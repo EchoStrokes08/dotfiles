@@ -96,6 +96,7 @@ paso_paquetes() {
     done < <(lista paquetes.txt)
     [ ${#faltan[@]} -eq 0 ] || aviso "No existen en los repos (¿renombrados?): ${faltan[*]}"
     run sudo pacman -S --needed --noconfirm "${pk[@]}" && ok "${#pk[@]} paquetes de pacman"
+    command -v informant >/dev/null && run sudo informant read --all >/dev/null 2>&1 || true
 }
 
 # ── 3. AUR con yay ──────────────────────────────────────────────────────

@@ -25,11 +25,11 @@ Item {
 
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Math.min(parent.height, contenido.height + escena.margen * 2 + parent.height * .18)
+        height: Math.min(parent.height, contenido.height + escena.margen * 2 + parent.height * .20)
         gradient: Gradient {
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: .42; color: Qt.alpha("black", .59) }
-            GradientStop { position: 1; color: Qt.alpha("black", .82) }
+            GradientStop { position: .45; color: Qt.alpha("black", .52) }
+            GradientStop { position: 1; color: Qt.alpha("black", .80) }
         }
     }
 
@@ -52,11 +52,9 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Glifo {
-                    text: String.fromCodePoint(escena.hora >= 6 && escena.hora < 18 ? 0xF0599 : 0xF0594)
+                Rectangle {
+                    implicitWidth: 6; implicitHeight: 6; radius: height / 2
                     color: escena.luz
-                    alto: 20
-                    font.pixelSize: 16
                 }
                 Text {
                     Layout.preferredWidth: implicitWidth
@@ -64,7 +62,7 @@ Item {
                     text: escena.fecha.charAt(0).toUpperCase() + escena.fecha.slice(1)
                     elide: Text.ElideRight
                     color: escena.claro
-                    font { family: Paleta.fuente; pixelSize: escena.compacto ? 14 : 20; weight: Font.DemiBold }
+                    font { family: Paleta.fuente; pixelSize: escena.compacto ? 14 : 16; weight: Font.DemiBold }
                 }
                 Text {
                     Layout.fillWidth: true
@@ -79,7 +77,7 @@ Item {
             }
 
             Row {
-                spacing: 4
+                spacing: 2
                 Accessible.name: Qt.formatTime(escena.ahora, "HH:mm")
                 readonly property int cifra: escena.width < 420 ? 44 : escena.compacto ? 62 : escena.width >= 1440 ? 150 : 104
 
@@ -89,8 +87,16 @@ Item {
                         required property string modelData
                         required property int index
                         text: modelData
-                        color: index === 0 ? escena.claro : index === 1 ? escena.tenue : escena.reflejo
-                        font { family: Paleta.fuente; pixelSize: parent.cifra; weight: Font.Bold; letterSpacing: -2 }
+                        color: index === 0 ? escena.claro
+                            : index === 1 ? Qt.alpha(escena.claro, .48)
+                            : Qt.alpha(escena.claro, .90)
+                        font {
+                            family: Paleta.fuente
+                            pixelSize: parent.cifra
+                            weight: index === 0 ? Font.DemiBold : Font.Light
+                            letterSpacing: -2
+                            features: { "tnum": 1 }
+                        }
                         topPadding: -Math.round(font.pixelSize * .17)
                         bottomPadding: -Math.round(font.pixelSize * .15)
                     }
@@ -98,13 +104,13 @@ Item {
             }
 
             Rectangle {
-                implicitWidth: 80
+                implicitWidth: 56
                 implicitHeight: 2
                 radius: EstiloPanel.rPunto
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: escena.luz }
-                    GradientStop { position: 1; color: escena.reflejo }
+                    GradientStop { position: 1; color: "transparent" }
                 }
             }
 
@@ -118,7 +124,7 @@ Item {
                 Text {
                     text: escena.clima?.grados ?? ""
                     color: escena.claro
-                    font { family: Paleta.fuente; pixelSize: 16; bold: true }
+                    font { family: Paleta.fuente; pixelSize: 16; bold: true; features: { "tnum": 1 } }
                 }
                 Text {
                     Layout.fillWidth: true
@@ -130,27 +136,41 @@ Item {
                 }
             }
 
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.maximumWidth: 460
                 Layout.topMargin: 12
                 visible: escena.height >= 480 && !!escena.frase?.[0]
-                text: escena.frase ? "«" + escena.frase[0] + "»" : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.WordWrap
-                maximumLineCount: 3
-                elide: Text.ElideRight
-                color: escena.claro
-                font { family: Paleta.fuente; pixelSize: 16; italic: true }
-            }
-            Text {
-                Layout.fillWidth: true
-                visible: escena.height >= 480 && !!escena.frase?.[1]
-                text: escena.frase?.[1] ?? ""
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                color: escena.tenue
-                font { family: Paleta.fuente; pixelSize: 12 }
+                spacing: 12
+                Rectangle {
+                    Layout.fillHeight: true
+                    implicitWidth: 2
+                    radius: 4
+                    color: Qt.alpha(escena.luz, .7)
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Text {
+                        Layout.fillWidth: true
+                        text: escena.frase ? "«" + escena.frase[0] + "»" : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                        color: escena.claro
+                        font { family: Paleta.fuente; pixelSize: 14; italic: true }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: !!escena.frase?.[1]
+                        text: escena.frase?.[1] ?? ""
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: escena.tenue
+                        font { family: Paleta.fuente; pixelSize: 12 }
+                    }
+                }
             }
         }
 
@@ -165,7 +185,7 @@ Item {
             FondoPanel {
                 anchors.fill: parent
                 radio: EstiloPanel.rTarjeta
-                opacidad: 1
+                opacidad: 0.93
             }
 
             ColumnLayout {
@@ -173,12 +193,7 @@ Item {
                 anchors { left: parent.left; top: parent.top; right: parent.right; margins: 16 }
                 spacing: 12
 
-                Text {
-                    Layout.fillWidth: true
-                    text: "Lo próximo"
-                    color: Paleta.texto
-                    font { family: Paleta.fuente; pixelSize: 16; weight: Font.DemiBold }
-                }
+                Etiqueta { text: "LO PRÓXIMO" }
 
                 Repeater {
                     model: escena.agenda.slice(0, escena.compacto ? escena.height < 480 ? 1 : 2 : 4)
@@ -189,13 +204,12 @@ Item {
                         spacing: 12
 
                         Rectangle {
-                            implicitWidth: 32; implicitHeight: 32
+                            implicitWidth: 34; implicitHeight: 34
                             radius: EstiloPanel.rChip
-                            color: EstiloPanel.elevada
-                            border { width: 1; color: EstiloPanel.bordeFuerte }
+                            color: Qt.alpha(index === 0 ? Paleta.acento : Paleta.acento2, .12)
                             Glifo {
                                 anchors.centerIn: parent
-                                alto: 32
+                                alto: 34
                                 text: String.fromCodePoint(modelData.icono)
                                 color: index === 0 ? Paleta.acento : Paleta.acento2
                                 font.pixelSize: 16

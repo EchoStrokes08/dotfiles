@@ -175,11 +175,11 @@ Superpuesta {
         RowLayout {
             Layout.fillWidth: true; spacing: 12
             Rectangle {
-                implicitWidth: 40; implicitHeight: 40; radius: 12
-                color: EstiloPanel.elevada
-                border { width: 1; color: EstiloPanel.bordeSeleccion }
+                implicitWidth: 40; implicitHeight: 40; radius: EstiloPanel.rControl
+                color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .11 : .13)
+                border { width: 1; color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .24 : .28) }
                 Text {
-                    anchors.centerIn: parent; text: br.g("f018b"); color: Paleta.texto
+                    anchors.centerIn: parent; text: br.g("f018b"); color: Paleta.acento
                     font { family: Paleta.fuente; pixelSize: 20 }
                     rotation: br.abierto ? 0 : -40
                     Behavior on rotation { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
@@ -210,21 +210,27 @@ Superpuesta {
                     }
                 }
             }
-            BotonCompacto { Layout.fillWidth: false; text: "󰅖"; Accessible.name: "Cerrar"; onClicked: br.abierto = false; implicitWidth: 38; implicitHeight: 38; leftPadding: 0; rightPadding: 0; acento: Paleta.peligro; background: FondoBoton { tinte: Paleta.peligro; encima: parent.hovered; foco: parent.activeFocus; radio: 19 } }
+            BotonCompacto {
+                Layout.fillWidth: false; text: "󰅖"; Accessible.name: "Cerrar"; onClicked: br.abierto = false
+                implicitWidth: 34; implicitHeight: 34; leftPadding: 0; rightPadding: 0; acento: Paleta.peligro
+                background: Rectangle {
+                    radius: width / 2
+                    color: parent.hovered ? Qt.alpha(Paleta.peligro, .16) : EstiloPanel.relleno
+                    border { width: parent.activeFocus ? 2 : 1; color: parent.activeFocus ? Paleta.acento : parent.hovered ? Qt.alpha(Paleta.peligro, .38) : EstiloPanel.borde }
+                    Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                }
+            }
         }
 
-        // ── pestañas (con indicador que se desliza) ──────────────────────
+        // ── pestañas segmentadas (coherentes con NavegacionPanel) ───────
         Item {
             id: pestanas
-            Layout.fillWidth: true; implicitHeight: 46
+            Layout.fillWidth: true; implicitHeight: 44
             focus: true
             Keys.onTabPressed: (event) => event.accepted = false
             Rectangle {
-                anchors.fill: parent; radius: 16
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.alpha(Paleta.fondo, .45) }
-                    GradientStop { position: 1; color: EstiloPanel.relleno }
-                }
+                anchors.fill: parent; radius: EstiloPanel.rTarjeta
+                color: Qt.alpha(Paleta.fondo, EstiloPanel.fondoClaro ? .06 : .48)
                 border { width: 1; color: EstiloPanel.borde }
             }
             Item {
@@ -234,10 +240,25 @@ Superpuesta {
                 Behavior on x { NumberAnimation { duration: EstiloPanel.lento; easing.type: Easing.OutCubic } }
                 RectangularShadow {
                     anchors.fill: parent; visible: EstiloPanel.profundidad
-                    radius: 12; offset.y: 4; blur: 18; spread: -6
-                    color: Qt.alpha("black", .28)
+                    radius: EstiloPanel.rControl; offset.y: 2; blur: 10; spread: -4
+                    color: EstiloPanel.sombraSuave
                 }
-                FondoSeleccion { anchors.fill: parent }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: EstiloPanel.rControl
+                    color: EstiloPanel.elevada
+                    border { width: 1; color: Qt.alpha(Paleta.acento, .32) }
+                }
+                Rectangle {
+                    visible: EstiloPanel.profundidad
+                    x: 8; y: 1; width: Math.max(0, parent.width - 16); height: 1
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "transparent" }
+                        GradientStop { position: .5; color: EstiloPanel.brilloSuperior }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                }
             }
             Row {
                 anchors { fill: parent; margins: 4 }
@@ -285,8 +306,8 @@ Superpuesta {
                     required property var modelData
                     readonly property bool actual: br.pagina === modelData[0]
                     implicitWidth: ts.implicitWidth + 24; implicitHeight: 30; radius: height / 2
-                    color: actual ? Qt.alpha(Paleta.acento, .18) : zs.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
-                    border { width: 1; color: actual ? Qt.alpha(Paleta.acento, .5) : EstiloPanel.borde }
+                    color: actual ? EstiloPanel.seleccionado : zs.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
+                    border { width: 1; color: actual ? EstiloPanel.bordeSeleccion : EstiloPanel.borde }
                     Text { id: ts; anchors.centerIn: parent; text: seccion.modelData[1]; color: seccion.actual ? Paleta.texto : EstiloPanel.tenue
                            font { family: Paleta.fuente; pixelSize: 12; bold: seccion.actual } }
                     MouseArea { id: zs; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: br.pagina = seccion.modelData[0] }

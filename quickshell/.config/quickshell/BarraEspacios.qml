@@ -62,14 +62,24 @@ Item {
         RectangularShadow {
             anchors.fill: parent
             visible: EstiloPanel.profundidad
-            radius: 12; offset.y: 2; blur: 12; spread: -3
-            color: Qt.alpha(Paleta.acento, .25)
+            radius: 12; offset.y: 2; blur: 10; spread: -4
+            color: Qt.alpha(Paleta.acento, .18)
         }
         Rectangle {
             anchors.fill: parent
             radius: 12
             color: EstiloPanel.seleccionado
             border { width: 1; color: EstiloPanel.bordeSeleccion }
+            Rectangle {
+                visible: EstiloPanel.profundidad
+                x: 8; y: 1; width: Math.max(0, parent.width - 16); height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: .5; color: EstiloPanel.brilloSuperior }
+                    GradientStop { position: 1; color: "transparent" }
+                }
+            }
         }
     }
 
@@ -104,20 +114,18 @@ Item {
                 }
                 Text {
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: boton.ocupado && !boton.modelData.active ? -2 : 0
                     text: boton.modelData.id
                     color: boton.modelData.urgent ? Paleta.peligro
                          : boton.modelData.active ? Paleta.texto
-                         : boton.ocupado ? EstiloPanel.secundario : Qt.alpha(Paleta.gris, .9)
-                    font { family: Paleta.fuente; pixelSize: 13; weight: boton.modelData.active ? Font.Bold : Font.DemiBold }
+                         : boton.ocupado ? EstiloPanel.secundario : Qt.alpha(Paleta.gris, .85)
+                    font { family: Paleta.fuente; pixelSize: 13; weight: boton.modelData.active ? Font.Bold : Font.DemiBold; features: { "tnum": 1 } }
                     Behavior on color { ColorAnimation { duration: EstiloPanel.normal } }
-                    Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: EstiloPanel.rapido } }
                 }
-                // punto: tiene ventanas (urgente: rojo, con un halo que late hasta que vas)
+                // Indicador de espacio ocupado: trazo mínimo de 6×2 (sin mover la línea base del número); urgente = punto pulsante
                 Item {
                     visible: boton.ocupado && !boton.modelData.active
-                    anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: 8 }
-                    width: 4; height: 4
+                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 4 }
+                    width: boton.modelData.urgent ? 4 : 6; height: boton.modelData.urgent ? 4 : 2
                     property real latido: 0
                     SequentialAnimation on latido {
                         running: boton.modelData.urgent && EstiloPanel.movimiento
@@ -133,7 +141,7 @@ Item {
                     }
                     Rectangle {
                         anchors.fill: parent; radius: height / 2
-                        color: boton.modelData.urgent ? Paleta.peligro : Qt.alpha(Paleta.acento, .8)
+                        color: boton.modelData.urgent ? Paleta.peligro : Qt.alpha(Paleta.acento, .75)
                     }
                 }
                 MouseArea {

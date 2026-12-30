@@ -1,6 +1,6 @@
 [Unit]
-Description=Más potencia al procesador solo jugando, con cargador y sin pasarse de temperatura
-After=multi-user.target
+Description=Más potencia al procesador y GPU DPM solo jugando, con cargador y sin pasarse de temperatura
+After=multi-user.target power-profiles-daemon.service
 
 [Service]
 ExecStart=/usr/local/bin/juego-potencia servicio

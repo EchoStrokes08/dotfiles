@@ -1,19 +1,19 @@
 /* Colores: paleta activa (Ayu o wallpaper) — ver ~/.config/hypr/scripts/tema.sh
  * Los colores Ayu originales están en ~/.config/tema/ayu/gtk3.css */
-@import url("file:///home/oscar/.local/state/tema/gtk3.css");
+@import url("file:///home/orion/.local/state/tema/gtk3.css");
 
-/* ── ORION · formas (23-11-2026) ──────────────────────────────────────────────
- * Solo forma y tinte: los colores salen de la paleta importada arriba.
- * Selecciones con tinte del acento y marca, no bloque sólido (igual que los paneles de Quickshell). */
+/* ── ORION · Obsidian Atelier (GTK3) ───────────────────────────────────────────
+ * Solo forma y jerarquía tonal: los colores salen de la paleta importada arriba.
+ * Selección neutra elevada con marca lateral del acento (igual que Quickshell). */
 
 /* Lateral (Thunar, diálogos): filas redondeadas con aire y marca del acento */
 placessidebar row, .sidebar row {
     border-radius: 10px;
-    margin: 1px 6px;
-    padding: 2px 6px;
+    margin: 2px 6px;
+    padding: 3px 8px;
 }
 placessidebar row:selected, .sidebar row:selected {
-    background-color: alpha(@accent_bg_color, 0.16);
+    background-color: mix(@view_bg_color, @accent_bg_color, 0.12);
     color: @window_fg_color;
     box-shadow: inset 3px 0 0 0 @accent_bg_color;
 }
@@ -21,47 +21,61 @@ placessidebar row:hover:not(:selected), .sidebar row:hover:not(:selected) {
     background-color: alpha(@window_fg_color, 0.06);
 }
 
-/* Vistas de archivos y listas: selección tintada y redondeada */
+/* Vistas de archivos y listas: selección neutra elevada y redondeada */
 .view:selected, iconview:selected, treeview.view:selected, flowboxchild:selected {
-    background-color: alpha(@accent_bg_color, 0.24);
+    background-color: @theme_selected_bg_color;
     color: @view_fg_color;
     border-radius: 8px;
 }
-.view:selected:focus, iconview:selected:focus { background-color: alpha(@accent_bg_color, 0.32); }
+.view:selected:focus, iconview:selected:focus {
+    background-color: mix(@theme_selected_bg_color, @accent_bg_color, 0.14);
+}
 rubberband, .rubberband {
-    background-color: alpha(@accent_bg_color, 0.14);
-    border: 1px solid alpha(@accent_bg_color, 0.8);
-    border-radius: 6px;
+    background-color: alpha(@accent_bg_color, 0.12);
+    border: 1px solid alpha(@accent_bg_color, 0.55);
+    border-radius: 8px;
 }
 
-/* Campos y botones: cápsulas suaves */
-entry { border-radius: 12px; }
-button { border-radius: 10px; }
+/* Campos y botones: bordes suaves coherentes con rControl (12px) */
+entry {
+    border-radius: 12px;
+    border-color: alpha(@window_fg_color, 0.12);
+}
+entry:focus {
+    border-color: alpha(@accent_bg_color, 0.65);
+}
+button {
+    border-radius: 10px;
+}
 
-/* Menús y desplegables: tarjetas redondeadas con elementos que flotan */
+/* Menús y desplegables: tarjetas de cristal redondeadas */
 menu, .menu, .context-menu, popover.menu contents {
-    border-radius: 14px;
+    border-radius: 16px;
     padding: 6px;
+    border: 1px solid alpha(@window_fg_color, 0.12);
 }
 menu menuitem, .menu menuitem, .context-menu menuitem {
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 6px 10px;
-    margin: 0 2px;
+    margin: 1px 2px;
 }
 menu menuitem:hover, .menu menuitem:hover {
-    background-color: alpha(@accent_bg_color, 0.20);
+    background-color: mix(@popover_bg_color, @accent_bg_color, 0.14);
     color: @window_fg_color;
 }
 menubar { padding: 2px 6px; }
 menubar > menuitem { border-radius: 8px; padding: 4px 10px; }
-tooltip, tooltip.background { border-radius: 10px; }
+tooltip, tooltip.background {
+    border-radius: 12px;
+    border: 1px solid alpha(@window_fg_color, 0.12);
+}
 
-/* Barras de desplazamiento finas que crecen al acercarse */
+/* Barras de desplazamiento finas */
 scrollbar slider {
     border-radius: 99px;
     min-width: 6px;
     min-height: 6px;
-    background-color: alpha(@window_fg_color, 0.25);
+    background-color: alpha(@window_fg_color, 0.20);
 }
-scrollbar slider:hover { background-color: alpha(@window_fg_color, 0.40); }
+scrollbar slider:hover { background-color: alpha(@window_fg_color, 0.36); }
 scrollbar slider:active { background-color: @accent_bg_color; }

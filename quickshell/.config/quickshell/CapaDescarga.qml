@@ -84,25 +84,24 @@ PanelWindow {
     visible: false
     color: "transparent"
     anchors.top: true
-    implicitWidth: 440
-    implicitHeight: 180
+    implicitWidth: 488
+    implicitHeight: 236
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-descarga"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region { item: tarjeta }
 
-    Rectangle {
+    Item {
         id: tarjeta
-        width: parent.width - 16; height: 120
+        width: parent.width - 64; height: 120
         anchors.horizontalCenter: parent.horizontalCenter
         y: 46 + (1 - c.p) * -40
         opacity: Math.min(1, c.p * 1.6)
-        scale: .7 + .3 * c.p
+        scale: .72 + .28 * c.p
         transformOrigin: Item.Top
-        radius: EstiloPanel.rPanel
-        color: EstiloPanel.superficie
-        border { width: 1; color: EstiloPanel.borde }
+
+        FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: c.tono }
 
         MouseArea { id: zona; anchors.fill: parent; hoverEnabled: true }
 
@@ -188,10 +187,16 @@ PanelWindow {
         signal pulsado()
         width: filaB.implicitWidth + 24; height: 32
         radius: height / 2
-        color: principal ? Qt.alpha(Paleta.acento, zonaB.containsMouse ? .3 : .2)
-                         : zonaB.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
-        border { width: 1; color: principal ? Qt.alpha(Paleta.acento, .45) : EstiloPanel.borde }
+        color: principal
+            ? (zonaB.containsMouse ? EstiloPanel.seleccionadoEncima : EstiloPanel.seleccionado)
+            : zonaB.containsMouse ? EstiloPanel.elevada : EstiloPanel.superficie
+        border {
+            width: 1
+            color: principal ? Qt.alpha(Paleta.acento, zonaB.containsMouse ? .62 : .46)
+                : zonaB.containsMouse ? EstiloPanel.bordeFuerte : EstiloPanel.borde
+        }
         Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+        Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
         Row {
             id: filaB
             anchors.centerIn: parent
@@ -199,7 +204,7 @@ PanelWindow {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: String.fromCodePoint(b.glifo)
-                color: b.principal ? Paleta.acento : Paleta.texto
+                color: b.principal ? Paleta.acento : EstiloPanel.secundario
                 font { family: Paleta.mono; pixelSize: 13 }
             }
             Text {

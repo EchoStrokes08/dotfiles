@@ -31,11 +31,44 @@ class Salud(unittest.TestCase):
         self.assertEqual(salud.resumen(d), "2 cosas que revisar: b, d")
 
     def test_umbrales(self):
-        with patch.object(salud.shutil, "disk_usage", lambda p: (100 * 2**30, 96 * 2**30, 4 * 2**30)):
-            self.assertEqual(salud.espacio()["estado"], "mal")
+        with patch.object(salud.shutil, "disk_usage", lambda p: (100 * 2**30, 96 * 2**30, 4 * 2**30)), \
+                patch.object(salud, "fs_raiz", lambda: "ext4"):
+            r = salud.espacio()
+            self.assertEqual(r["estado"], "mal")
+            self.assertIn("ext4", r["detalle"])
         with patch.object(salud, "sh", lambda a, timeout=6: "\n".join(["usb 1-1: device descriptor read/64, error -71"] * 3)):
             self.assertEqual(salud.usb()["valor"], "3 errores")
         self.assertEqual(salud.hace(86400 + 5), "hace 1 día")
+
+    def test_btrfs_omitido_en_ext4(self):
+        with patch.object(salud, "fs_raiz", lambda: "ext4"):
+            self.assertIsNone(salud.scrub())
+            self.assertIsNone(salud.snapshots())
+            with patch.object(salud, "COMPROBACIONES", [salud.scrub, salud.snapshots, lambda: salud.c("ok", "OK", "ok", "", "")]):
+                d = salud.todo()
+            self.assertEqual([x["id"] for x in d["comprobaciones"]], ["ok"])
+
+    def test_arranque_graficos_caidas_y_potencia(self):
+        with patch.object(salud, "sh", lambda a, timeout=5: "Startup finished in 3.0s (kernel) + 6.816s (userspace) = 18.764s"):
+            r = salud.arranque()
+            self.assertEqual(r["estado"], "aviso")
+            self.assertIn("18.8 s", r["valor"])
+        with patch.object(salud.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout="\n".join([
+            "Wed 2026-12-30 12:00:00 -05 1 1000 1000 SIGSEGV present /usr/lib/hyprpolkitagent/hyprpolkitagent 2M"
+        ] * 4))):
+            r = salud.caidas()
+            self.assertEqual(r["estado"], "aviso")
+            self.assertIn("hyprpolkitagent", r["detalle"])
+        with tempfile.TemporaryDirectory() as t:
+            est = Path(t) / "juego-potencia.estado"
+            est.write_text("ryzenadj=no_disponible\nperfil_plataforma=balanced\nepp=balance_performance\n")
+            orig_path = salud.Path
+            def fake_path(p):
+                return est if p == "/run/juego-potencia.estado" else orig_path(p)
+            with patch.object(salud, "Path", fake_path):
+                r = salud.potencia_kernel()
+            self.assertEqual(r["estado"], "aviso")
+            self.assertIn("ryzenadj no disponible", r["detalle"])
 
 
 class Respaldo(unittest.TestCase):

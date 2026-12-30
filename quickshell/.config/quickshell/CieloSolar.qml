@@ -7,23 +7,16 @@
 // Encima del wallpaper (y de FondoVivo/Panorama), debajo de todo lo demás; se ve en el escritorio
 // vacío, en los huecos y a través del blur de las ventanas. Solo en perfil Cristal; los clics atraviesan.
 //   PreferenciasUI.cieloSolar · qs ipc call cielo simular 18:00 · qs ipc call cielo timelapse
+// Alojado en CapaFondo.qml (un solo PanelWindow por pantalla).
 import QtQuick
-import Quickshell
-import Quickshell.Wayland
 
-PanelWindow {
+Item {
     id: v
+    required property var screen
     readonly property bool activo: EstiloPanel.efectos && PreferenciasUI.cieloSolar
     readonly property int suavizado: Sol.rapido ? 0 : 30000
-    // Siempre mapeada (ver Barra.qml): se apaga solo el contenido
-    contentItem.visible: lienzo.opacity > 0 && (Sol.oro + Sol.ocaso + Sol.azul + Sol.noche) > .01
-    color: "transparent"
-    anchors { top: true; bottom: true; left: true; right: true }
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Background
-    WlrLayershell.namespace: "quickshell-cielo"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    mask: Region {}
+    readonly property bool necesario: lienzo.opacity > 0 && (Sol.oro + Sol.ocaso + Sol.azul + Sol.noche) > .01
+    visible: necesario
 
     // Las fuerzas, suavizadas (de minuto en minuto, sin saltos)
     property real oro: Sol.oro

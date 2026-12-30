@@ -13,31 +13,31 @@ TextField {
     Accessible.name: placeholderText
     color: Paleta.texto
     placeholderTextColor: EstiloPanel.tenue
-    selectionColor: Qt.alpha(tinte, .35)
+    selectionColor: Qt.alpha(tinte, .32)
     selectedTextColor: Paleta.texto
     font { family: EstiloPanel.fuente; pixelSize: 13 }
     background: Item {
-        // anillo de foco que "brilla" alrededor del campo
+        // Anillo de foco ambiental suave
         RectangularShadow {
             anchors.fill: parent
             visible: EstiloPanel.profundidad
             opacity: campo.activeFocus ? 1 : 0
-            radius: 12
-            blur: 16; spread: -3
-            color: Qt.alpha(campo.tinte, .35)
+            radius: EstiloPanel.rControl
+            blur: 14; spread: -3
+            color: Qt.alpha(campo.tinte, .22)
             Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido } }
         }
         Rectangle {
             anchors.fill: parent
-            radius: 12
-            // hundido: más oscuro arriba, como un hueco en el cristal
-            gradient: Gradient {
-                GradientStop { position: 0; color: Qt.alpha(Paleta.fondo, campo.activeFocus ? .55 : .42) }
-                GradientStop { position: 1; color: Qt.alpha(Paleta.texto, campo.activeFocus ? .06 : .035) }
-            }
-            border.width: campo.activeFocus ? 1.5 : 1
-            border.color: campo.activeFocus ? Qt.alpha(campo.tinte, .85) : campo.hovered ? EstiloPanel.bordeFuerte : EstiloPanel.bordeFuerte
+            radius: EstiloPanel.rControl
+            color: EstiloPanel.fondoClaro
+                ? (campo.activeFocus ? EstiloPanel.elevada : Qt.alpha("black", .035))
+                : Qt.alpha(Paleta.fondo, campo.activeFocus ? .62 : .46)
+            border.width: 1
+            border.color: campo.activeFocus ? Qt.alpha(campo.tinte, .65)
+                : campo.hovered ? EstiloPanel.bordeFuerte : EstiloPanel.borde
             Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
+            Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
         }
     }
 }

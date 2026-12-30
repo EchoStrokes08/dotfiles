@@ -13,14 +13,14 @@ $directory$git_branch$git_state$git_status$python$nodejs$rust$golang$lua$cmd_dur
 ${env_var.HOST_MIN}$jobs$status$character"""
 
 [palettes.ayu]
-naranja  = "#E6B450"
-amarillo = "#FFB454"
-menta    = "#95E6CB"
-morado   = "#D2A6FF"
-azul     = "#59C2FF"
-verde    = "#AAD94C"
-rojo     = "#F07178"
-gris     = "#626A73"
+naranja  = "#F59E2D"
+amarillo = "#ECC54F"
+menta    = "#68D3C1"
+morado   = "#C79BFF"
+azul     = "#4EB4EB"
+verde    = "#A9CF54"
+rojo     = "#FF555C"
+gris     = "#9AA4B2"
 
 [directory]
 style = "italic menta"

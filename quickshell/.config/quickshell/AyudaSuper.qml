@@ -62,21 +62,19 @@ Scope {
         anchors.bottom: true
         margins.bottom: 56
         exclusionMode: ExclusionMode.Ignore
-        implicitWidth: tarjeta.width + 48
-        implicitHeight: tarjeta.height + 48
+        implicitWidth: tarjeta.width + 96
+        implicitHeight: tarjeta.height + 96
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell-ayuda-super"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region {}
 
-        Rectangle {
+        Item {
             id: tarjeta
             anchors.centerIn: parent
             width: Math.min(880, columna.implicitWidth + 48)
             height: columna.implicitHeight + 48
-            radius: EstiloPanel.rPanel
-            color: Paleta.fondo
-            border { width: 1; color: EstiloPanel.bordeFuerte }
+            FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel }
             ColumnLayout {
                 id: columna
                 anchors { fill: parent; margins: 24 }

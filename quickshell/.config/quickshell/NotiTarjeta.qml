@@ -62,8 +62,8 @@ Rectangle {
             x: -50; y: -50; width: 170; height: 170
             source: imagen
             blurEnabled: true; blur: 1; blurMax: 64
-            saturation: .6; brightness: .1
-            opacity: (EstiloPanel.fondoClaro ? .22 : .30) + (zona.containsMouse ? .1 : 0)
+            saturation: .45; brightness: .08
+            opacity: (EstiloPanel.fondoClaro ? .16 : .20) + (zona.containsMouse ? .08 : 0)
             Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido } }
         }
     }
@@ -157,12 +157,15 @@ Rectangle {
                     color: Paleta.gris
                     font { family: Paleta.fuente; pixelSize: 11 }
                 }
-                // Cerrar
+                // Cerrar (aparece suavemente al pasar el ratón o enfocar)
                 BotonCompacto {
+                    id: btnCerrar
                     text: "×"
                     Accessible.name: "Descartar aviso"
-                    implicitWidth: 30; implicitHeight: 30
+                    implicitWidth: 28; implicitHeight: 28
                     leftPadding: 0; rightPadding: 0
+                    opacity: zona.containsMouse || btnCerrar.hovered || btnCerrar.activeFocus || tarjeta.activeFocus ? 1 : 0.35
+                    Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido } }
                     onClicked: tarjeta.noti.dismiss()
                 }
             }

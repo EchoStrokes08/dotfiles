@@ -1,30 +1,156 @@
 #!/usr/bin/env bash
-# Lo llama gamemode (~/.config/gamemode.ini) al empezar y al terminar un juego.
-#   inicio      → perfil de energía «performance», GPU a reloj máximo (si estás en el grupo gamemode),
-#                 aviso para juego-potencia (más vatios al procesador, ver ~/dotfiles/potencia),
-#                 Spotify congelado (no, si está sonando), EasyEffects en bypass y, si WhatsApp (ZapZap) está
-#                 abierto, un aviso pregunta qué hacer con él: pausarlo, cerrarlo o dejarlo (sin respuesta en
-#                 45 s se queda abierto; nunca se toca sin preguntar)
-#   fin         → todo como estaba (o ahorro de energía si sigues con batería)
-#   descongelar → devuelve las apps congeladas sin salir del juego (p. ej. para contestar un WhatsApp)
+# Lo llama gamemode (~/.config/gamemode.ini) y escritorio.lua al empezar y al terminar un juego.
+#   inicio [origen]  → perfil de energía «performance», GPU a reloj máximo (vía juego-potencia o fallback),
+#                      split_lock_mitigate=0 (si no lo gestiona sysctl), inhibición de inactividad (hypridle),
+#                      prioridad CPU/IO en juegos sin gamemoderun, Syncthing y Spotify congelados,
+#                      EasyEffects en bypass y pregunta no bloqueante sobre WhatsApp (ZapZap)
+#   fin [origen]     → restaura todo (o ahorro de energía si sigues con batería)
+#   descongelar      → devuelve las apps y servicios congelados sin salir del juego
+#   priorizar        → aplica renice/ionice a las ventanas de juego activas detectadas por Hyprland
+#   diagnostico      → informe completo del rendimiento en juegos (--resumen: una línea)
 umask 077
 run="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-[ -d "$run" ] && [ -w "$run" ] || { echo "No hay directorio de sesión disponible" >&2; exit 1; }
 estado="$run/juego-energia.perfil"
 congeladas="$run/juego-congeladas"
-origen="${2:-gamemode}"
-case "$origen" in gamemode|escritorio) ;; *) echo "Origen de juego desconocido" >&2; exit 2 ;; esac
-exec 9>"$run/juego-energia.lock"
-flock -w 8 9 || exit 1
+inhibidor="$run/juego-inhibidor.pid"
+pregunta="$run/juego-pregunta"
+split_lock_estado="$run/juego-energia.split_lock"
+potencia_estado="${JUEGO_POTENCIA_ESTADO:-/run/juego-potencia.estado}"
+power_supply_dir="${POWER_SUPPLY_DIR:-/sys/class/power_supply}"
 gpu=""
 for d in /sys/class/drm/card[0-9]*; do
     [ -e "$d/device/power_dpm_force_performance_level" ] && { gpu="${d##*card}"; break; }
 done
+
+leer_kv() {  # leer_kv ARCHIVO CLAVE
+    [ -r "$1" ] || return 1
+    awk -F= -v k="$2" '$1 == k { print substr($0, length(k) + 2); exit }' "$1"
+}
+
+frec_activa() {  # frec_activa ARCHIVO_PP_DPM
+    [ -r "$1" ] || { echo "n/d"; return; }
+    awk '/\*/ { print $2; exit }' "$1"
+}
+
+diagnostico() {
+    local modo="${1:-completo}"
+    local perfil plataforma drv gov epp boost
+    local gpu_nivel sclk mclk fclk
+    local pot_estado="no instalado" pot_accion="" pot_temp="" pot_corte="" pot_ryzen="" pot_gpu=""
+    local gm_svc="inactivo" gm_grp="no"
+    local ds="n/d" tear="n/d" vrr="n/d"
+    local split_lock="n/d" max_map="n/d" ntsync="ausente"
+    local gs="no instalado" gs_cap="no"
+    local faltan=()
+
+    perfil=$(powerprofilesctl get 2>/dev/null || echo "n/d")
+    plataforma=$(cat /sys/firmware/acpi/platform_profile 2>/dev/null || echo "n/d")
+    drv=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver 2>/dev/null || echo "n/d")
+    gov=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo "n/d")
+    epp=$(cat /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference 2>/dev/null || echo "n/d")
+    boost=$(cat /sys/devices/system/cpu/cpufreq/boost 2>/dev/null || echo "n/d")
+
+    if [ -n "$gpu" ]; then
+        local gdev="/sys/class/drm/card$gpu/device"
+        gpu_nivel=$(cat "$gdev/power_dpm_force_performance_level" 2>/dev/null || echo "n/d")
+        sclk=$(frec_activa "$gdev/pp_dpm_sclk")
+        mclk=$(frec_activa "$gdev/pp_dpm_mclk")
+        fclk=$(frec_activa "$gdev/pp_dpm_fclk")
+    else
+        gpu_nivel="n/d"; sclk="n/d"; mclk="n/d"; fclk="n/d"
+    fi
+
+    if [ -r "$potencia_estado" ]; then
+        pot_accion=$(leer_kv "$potencia_estado" accion)
+        pot_temp=$(leer_kv "$potencia_estado" temperatura)
+        pot_corte=$(leer_kv "$potencia_estado" corte_por_calor)
+        pot_ryzen=$(leer_kv "$potencia_estado" ryzenadj)
+        pot_gpu=$(leer_kv "$potencia_estado" gpu_gestionada)
+        pot_estado="activo (${pot_accion:-?}, ${pot_temp:-?}°C, corte=${pot_corte:-?}, ryzenadj=${pot_ryzen:-?}, gpu=${pot_gpu:-?})"
+    elif systemctl list-unit-files juego-potencia.service >/dev/null 2>&1 \
+         && [ "$(systemctl is-active juego-potencia.service 2>/dev/null)" = active ]; then
+        pot_estado="activo (sin archivo de estado)"
+    else
+        faltan+=("servicio juego-potencia")
+    fi
+
+    if [ "$modo" = "--resumen" ]; then
+        ds=$(hyprctl getoption render:direct_scanout 2>/dev/null | awk '/^int:/ { print $2; exit }')
+        printf 'perfil=%s · gpu=%s · direct_scanout=%s · juego-potencia=%s\n' \
+            "$perfil" "$gpu_nivel" "${ds:-n/d}" "$pot_estado"
+        return 0
+    fi
+
+    if systemctl --user is-active --quiet gamemoded.service 2>/dev/null; then gm_svc="activo"; fi
+    if id -nG | grep -qw gamemode; then gm_grp="sí"; else faltan+=("usuario en grupo gamemode"); fi
+
+    if command -v hyprctl >/dev/null 2>&1; then
+        ds=$(hyprctl getoption render:direct_scanout 2>/dev/null | awk '/^int:/ { print $2; exit }')
+        tear=$(hyprctl getoption general:allow_tearing 2>/dev/null | awk '/^bool:/ { print $2; exit }')
+        vrr=$(hyprctl getoption misc:vrr 2>/dev/null | awk '/^int:/ { print $2; exit }')
+    fi
+
+    split_lock=$(cat /proc/sys/kernel/split_lock_mitigate 2>/dev/null || echo "n/d")
+    [ "$split_lock" = "0" ] || faltan+=("kernel.split_lock_mitigate=0")
+    max_map=$(cat /proc/sys/vm/max_map_count 2>/dev/null || echo "n/d")
+    if [ -e /dev/ntsync ]; then ntsync="disponible"; else faltan+=("módulo ntsync"); fi
+
+    if command -v gamescope >/dev/null 2>&1; then
+        gs=$(command -v gamescope)
+        if command -v getcap >/dev/null 2>&1 && getcap "$gs" 2>/dev/null | grep -q 'cap_sys_nice'; then
+            gs_cap="sí"
+        else
+            faltan+=("cap_sys_nice en gamescope")
+        fi
+    else
+        faltan+=("gamescope")
+    fi
+
+    echo "DIAGNÓSTICO DE RENDIMIENTO EN JUEGOS"
+    echo "Energía:       perfil=$perfil · plataforma=$plataforma"
+    echo "CPU:           driver=$drv · governor=$gov · epp=$epp · boost=$boost"
+    echo "GPU (card${gpu:-?}):   nivel=$gpu_nivel · sclk=$sclk · mclk=$mclk · fclk=$fclk"
+    echo "juego-potencia: $pot_estado"
+    echo "GameMode:      servicio=$gm_svc · grupo gamemode=$gm_grp"
+    echo "Hyprland:      direct_scanout=${ds:-n/d} · allow_tearing=${tear:-n/d} · vrr=${vrr:-n/d}"
+    echo "Kernel:        split_lock_mitigate=$split_lock · vm.max_map_count=$max_map · ntsync=$ntsync"
+    echo "Gamescope:     $gs · cap_sys_nice=$gs_cap"
+    if (( ${#faltan[@]} > 0 )); then
+        echo
+        echo "Ajustes de sistema pendientes: ${faltan[*]}"
+        echo "Aplícalos con:  ~/dotfiles/potencia/instalar.sh"
+    else
+        echo
+        echo "Todos los ajustes de sistema están activos."
+    fi
+}
+
+if [ "${1:-}" = diagnostico ]; then
+    diagnostico "${2:-completo}"
+    exit 0
+fi
+
+[ -d "$run" ] && [ -w "$run" ] || { echo "No hay directorio de sesión disponible" >&2; exit 1; }
+origen="${2:-gamemode}"
+case "$origen" in gamemode|escritorio) ;; *) echo "Origen de juego desconocido" >&2; exit 2 ;; esac
+exec 9>"$run/juego-energia.lock"
+flock -w 8 9 || exit 1
+
+potencia_gestiona_gpu() {
+    [ -r "$potencia_estado" ] && grep -qx 'gpu_gestionada=1' "$potencia_estado" 2>/dev/null || return 1
+    if [ -n "${JUEGO_POTENCIA_ESTADO:-}" ]; then return 0; fi
+    systemctl is-active --quiet juego-potencia.service 2>/dev/null && return 0
+    local mtime ahora
+    mtime=$(stat -c %Y "$potencia_estado" 2>/dev/null) || return 1
+    ahora=$(date +%s)
+    (( ahora - mtime <= 15 ))
+}
 gpu_nivel() {  # sin el grupo, pkexec pediría contraseña en mitad del juego: mejor no tocar
     [ -n "$gpu" ] && id -nG | grep -qw gamemode && timeout 2 pkexec /usr/lib/gamemode/gpuclockctl "$gpu" set "$1" >/dev/null 2>&1
 }
 gpu_inicio() {
     [ -n "$gpu" ] || return 0
+    if potencia_gestiona_gpu; then return 0; fi
     local previo
     previo=$(cat "/sys/class/drm/card$gpu/device/power_dpm_force_performance_level" 2>/dev/null)
     case "$previo" in
@@ -33,6 +159,10 @@ gpu_inicio() {
     esac
 }
 gpu_fin() {
+    if potencia_gestiona_gpu; then
+        rm -f "$run/juego-energia.gpu"
+        return 0
+    fi
     local dispositivo previo
     if read -r dispositivo previo < "$run/juego-energia.gpu" 2>/dev/null; then
         # Si cambió la numeración del dispositivo no se modifica otra tarjeta.
@@ -40,17 +170,78 @@ gpu_fin() {
         rm -f "$run/juego-energia.gpu"
     fi
 }
+split_lock_inicio() {
+    if potencia_gestiona_gpu; then return 0; fi
+    [ -r /proc/sys/kernel/split_lock_mitigate ] || return 0
+    id -nG | grep -qw gamemode && [ -x /usr/lib/gamemode/procsysctl ] || return 0
+    local previo
+    previo=$(cat /proc/sys/kernel/split_lock_mitigate 2>/dev/null)
+    if [ "$previo" = "1" ]; then
+        if timeout 2 pkexec /usr/lib/gamemode/procsysctl split_lock_mitigate 0 >/dev/null 2>&1; then
+            printf '%s\n' "$previo" > "$split_lock_estado"
+        fi
+    fi
+}
+split_lock_fin() {
+    local previo
+    if read -r previo < "$split_lock_estado" 2>/dev/null; then
+        if id -nG | grep -qw gamemode && [ -x /usr/lib/gamemode/procsysctl ]; then
+            timeout 2 pkexec /usr/lib/gamemode/procsysctl split_lock_mitigate "$previo" >/dev/null 2>&1
+        fi
+        rm -f "$split_lock_estado"
+    fi
+}
 con_bateria() {
-    for f in /sys/class/power_supply/{ADP0,ADP1,AC,AC0,ACAD}/online; do
-        [ -r "$f" ] && { [ "$(cat "$f")" = 0 ]; return; }
+    local hay_mains=0 d
+    for d in "$power_supply_dir"/*; do
+        [ -r "$d/type" ] && [ "$(cat "$d/type" 2>/dev/null)" = Mains ] || continue
+        hay_mains=1
+        [ "$(cat "$d/online" 2>/dev/null)" = 1 ] && return 1
     done
-    return 1
+    (( hay_mains == 1 ))
+}
+inhibir_inicio() {
+    command -v systemd-inhibit >/dev/null 2>&1 || return 0
+    inhibir_fin
+    systemd-inhibit --what=idle --who="Modo juego" --why="Juego activo" --mode=block \
+        sleep infinity 9>&- </dev/null >/dev/null 2>&1 &
+    printf '%s\n' "$!" > "$inhibidor"
+}
+inhibir_fin() {
+    local pid
+    if read -r pid < "$inhibidor" 2>/dev/null && [[ $pid =~ ^[0-9]+$ ]]; then
+        kill "$pid" 2>/dev/null
+    fi
+    rm -f "$inhibidor"
+}
+priorizar_juegos() {
+    local hypr_estado="$run/hypr-escritorio-${HYPRLAND_INSTANCE_SIGNATURE:-}.state"
+    local ventanas pids pid
+    [ -r "$hypr_estado" ] || return 0
+    ventanas=$(leer_kv "$hypr_estado" juego_ventanas)
+    [ -n "$ventanas" ] || return 0
+    command -v hyprctl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 || return 0
+    pids=$(hyprctl -j clients 2>/dev/null | python3 -c '
+import json, sys
+addrs = {a for a in sys.argv[1].split(",") if a}
+vistos = set()
+for w in json.load(sys.stdin):
+    addr = str(w.get("address", ""))
+    pid = w.get("pid")
+    if addr in addrs and isinstance(pid, int) and pid > 0 and pid not in vistos:
+        vistos.add(pid)
+        print(pid)
+' "$ventanas" 2>/dev/null) || return 0
+    for pid in $pids; do
+        command -v ionice >/dev/null 2>&1 && ionice -c 2 -n 0 -p "$pid" >/dev/null 2>&1
+        command -v renice >/dev/null 2>&1 && renice -n -10 -p "$pid" >/dev/null 2>&1
+    done
 }
 scopes() {  # cada app flatpak vive en su scope de systemd: congelarlo para todos sus procesos a la vez
     systemctl --user list-units --type=scope --state=running --no-legend --plain "$@" 2>/dev/null |
         while read -r u _; do echo "$u"; done
 }
-congelar() {  # $@ = scopes
+congelar() {  # $@ = unidades (scopes o services)
     local u
     for u in "$@"; do systemctl --user freeze "$u" 2>/dev/null && echo "$u" >> "$congeladas"; done
 }
@@ -59,7 +250,11 @@ congelar_spotify() {  # si estás escuchando música, se respeta
     mapfile -t s < <(scopes 'app-flatpak-com.spotify.Client-*')
     congelar "${s[@]}"
 }
-pregunta="$run/juego-pregunta"
+congelar_syncthing() {
+    if systemctl --user is-active --quiet syncthing.service 2>/dev/null; then
+        congelar syncthing.service
+    fi
+}
 preguntar_whatsapp() {  # en segundo plano: el juego arranca sin esperar la respuesta
     local salida id accion pid i=0
     mapfile -t z < <(scopes 'app-flatpak-com.rtosta.zapzap-*')
@@ -107,12 +302,19 @@ easyeffects_bypass() {  # 1 = efectos apagados (el sonido sigue pasando), 2 = ef
 case "${1:-}" in
     inicio)
         touch "$run/juego-energia.$origen"
-        [ -e "$run/juego-activo" ] && exit 0
+        if [ -e "$run/juego-activo" ]; then
+            [ "$origen" = escritorio ] && priorizar_juegos
+            exit 0
+        fi
         previo=$(powerprofilesctl get 2>/dev/null)
         case "$previo" in performance|balanced|power-saver) printf '%s\n' "$previo" > "$estado" ;; esac
         powerprofilesctl set performance || echo "No se pudo activar el perfil de rendimiento" >&2
         touch "$run/juego-activo"
+        inhibir_inicio
         gpu_inicio
+        split_lock_inicio
+        [ "$origen" = escritorio ] && priorizar_juegos
+        congelar_syncthing
         congelar_spotify
         cancelar_pregunta
         preguntar_whatsapp 9>&- </dev/null >/dev/null 2>&1 &
@@ -126,11 +328,14 @@ case "${1:-}" in
         previo=$(cat "$estado" 2>/dev/null); rm -f "$estado" "$run/juego-activo"
         if con_bateria; then previo=power-saver; fi
         powerprofilesctl set "${previo:-balanced}"
+        inhibir_fin
         gpu_fin
+        split_lock_fin
         cancelar_pregunta
         descongelar
         easyeffects_bypass 2 ;;
     descongelar) descongelar ;;
-    *) echo "uso: $0 inicio|fin|descongelar" >&2; exit 2 ;;
+    priorizar)   priorizar_juegos ;;
+    *) echo "uso: $0 inicio|fin|descongelar|priorizar|diagnostico [--resumen]" >&2; exit 2 ;;
 esac
 exit 0

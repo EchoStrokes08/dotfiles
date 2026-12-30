@@ -21,20 +21,26 @@ hl.config({
         inactive_opacity   = base.decoration.inactive_opacity,
         fullscreen_opacity = 1.0,  -- en pantalla completa nada es transparente
 
-        -- Sombra amplia y suave, como la de los paneles de Quickshell
+        -- Sombra amplia y suave, equilibrada con los paneles de Quickshell
         shadow = {
             enabled      = true,
-            range        = 26,
+            range        = 30,
             render_power = 3,
         },
 
-        -- Blur fuerte: detrás de un panel no se debe poder leer nada. Con batería se apaga solo (politicas.lua).
+        -- Blur sedoso optimizado para Radeon 610M (512 MB UMA): 2 pasadas + new_optimizations.
         blur = {
-            enabled  = true,
-            size     = 8,
-            passes   = 3,
-            noise    = 0.02,     -- grano fino: evita bandas en los degradados
-            vibrancy = 0.1696,
+            enabled           = true,
+            size              = 9,
+            passes            = 2,
+            new_optimizations = true,
+            ignore_opacity    = true,
+            popups            = false,
+            noise             = 0.015,
+            contrast          = 0.98,
+            brightness        = 0.88,
+            vibrancy          = 0.24,
+            vibrancy_darkness = 0.1,
         },
     },
 
@@ -62,12 +68,12 @@ hl.config({
             enabled             = true,
             font_family         = "Adwaita Sans",
             font_size           = 12,
-            height              = 20,
+            height              = 24,
             gradients           = true,   -- pestañas rellenas de color (no solo una línea)
-            rounding            = 8,
-            gradient_rounding   = 8,
+            rounding            = 10,
+            gradient_rounding   = 10,
             indicator_height    = 0,      -- sin rayita extra: ya se ve por el relleno
-            gaps_in             = 3,
+            gaps_in             = 4,
             keep_upper_gap      = false,
             middle_click_close  = true,   -- clic central en una pestaña = cerrarla
         },
@@ -82,18 +88,18 @@ hl.config({
 -- borde activo y su resplandor los colores de la portada; borde_musica() vuelve a los del tema.
 local musica = nil
 local function colores()
-    local acento, acento2 = c.rgba("acento", "ff"), c.rgba("acento2", "ff")
-    local brillo = c.rgba("acento", "3d")
+    local acento, acento2 = c.rgba("acento", "dd"), c.rgba("acento2", "cc")
+    local brillo = c.rgba("acento", "2e")
     if musica then acento, acento2, brillo = musica[1], musica[2], musica[3] end
     hl.config({
         general = { col = {
             -- borde activo: degradado acento → acento2 en diagonal (gira una vez al enfocar: borderangle en
             -- animaciones.lua). El inactivo, casi invisible: la ventana activa se reconoce por su luz
             active_border   = { colors = { acento, acento2 }, angle = 45 },
-            inactive_border = c.rgba("texto", "14"),
+            inactive_border = c.rgba("texto", "12"),
         } },
-        -- La ventana activa proyecta un resplandor del acento; las demás, una sombra neutra
-        decoration = { shadow = { color = brillo, color_inactive = c.rgba("fondo", "66") } },
+        -- La ventana activa proyecta un resplandor suave del acento; las demás, una sombra neutra
+        decoration = { shadow = { color = brillo, color_inactive = c.rgba("fondo", "88") } },
         group = {
             col = {
                 -- borde de una ventana agrupada: acento2, para distinguirla de una normal (acento)

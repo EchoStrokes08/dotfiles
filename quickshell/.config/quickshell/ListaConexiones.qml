@@ -132,27 +132,40 @@ Item {
         width: parent.width
         spacing: 8
 
-        // Pestañas + interruptor de la radio
+        // Pestañas segmentadas + interruptor de la radio
         RowLayout {
             Layout.fillWidth: true
-            spacing: 4
-            Repeater {
-                model: [ { id: "wifi", icono: 0xF0928, nombre: "Wi-Fi" }, { id: "bluetooth", icono: 0xF00AF, nombre: "Bluetooth" } ]
-                Rectangle {
-                    required property var modelData
-                    readonly property bool activa: cx.pestana === modelData.id
-                    implicitWidth: filaPest.implicitWidth + 24; implicitHeight: 34; radius: 12
-                    color: activa ? Qt.alpha(Paleta.acento, 0.20) : Qt.alpha(Paleta.texto, zonaPest.containsMouse ? 0.08 : 0.04)
-                    Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
-                    Row {
-                        id: filaPest
-                        anchors.centerIn: parent
-                        spacing: 8
-                        Text { text: cx.g(modelData.icono); color: activa ? Paleta.acento : Paleta.gris; font { family: Paleta.fuente; pixelSize: 14 } }
-                        Text { text: modelData.nombre; color: activa ? Paleta.texto : Paleta.gris; font { family: Paleta.fuente; pixelSize: 12; bold: true } }
+            spacing: 8
+            Rectangle {
+                implicitWidth: filaPestanas.implicitWidth + 8
+                implicitHeight: 38
+                radius: EstiloPanel.rControl
+                color: Qt.alpha(Paleta.fondo, EstiloPanel.fondoClaro ? .06 : .48)
+                border { width: 1; color: EstiloPanel.borde }
+                Row {
+                    id: filaPestanas
+                    anchors.centerIn: parent
+                    spacing: 4
+                    Repeater {
+                        model: [ { id: "wifi", icono: 0xF0928, nombre: "Wi-Fi" }, { id: "bluetooth", icono: 0xF00AF, nombre: "Bluetooth" } ]
+                        Rectangle {
+                            required property var modelData
+                            readonly property bool activa: cx.pestana === modelData.id
+                            implicitWidth: filaPest.implicitWidth + 24; implicitHeight: 30; radius: EstiloPanel.rChip
+                            color: activa ? EstiloPanel.elevada : zonaPest.containsMouse ? EstiloPanel.relleno : "transparent"
+                            border { width: activa ? 1 : 0; color: Qt.alpha(Paleta.acento, .32) }
+                            Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                            Row {
+                                id: filaPest
+                                anchors.centerIn: parent
+                                spacing: 8
+                                Text { text: cx.g(modelData.icono); color: activa ? Paleta.acento : EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 14 } }
+                                Text { text: modelData.nombre; color: activa ? Paleta.texto : EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 12; weight: activa ? Font.DemiBold : Font.Medium } }
+                            }
+                            MouseArea { id: zonaPest; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: { cx.pestana = modelData.id; lista.forceActiveFocus(); } }
+                        }
                     }
-                    MouseArea { id: zonaPest; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                onClicked: { cx.pestana = modelData.id; lista.forceActiveFocus(); } }
                 }
             }
             Item { Layout.fillWidth: true }
@@ -189,12 +202,7 @@ Item {
             highlightMoveDuration: 120
             keyNavigationWraps: true
             focus: true
-            highlight: Rectangle {
-                radius: 12
-                color: Qt.alpha(Paleta.acento, 0.13)
-                Rectangle { width: 3; height: parent.height - 14; radius: 4; color: Paleta.acento
-                            anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter } }
-            }
+            highlight: FondoSeleccion { radius: EstiloPanel.rControl; marca: true }
             Keys.onTabPressed: cx.pestana = cx.pestana === "wifi" ? "bluetooth" : "wifi"
             Keys.onReturnPressed: cx.activar(cx.elementos[currentIndex])
             Keys.onEnterPressed: cx.activar(cx.elementos[currentIndex])
@@ -275,7 +283,7 @@ Item {
                         Text {
                             visible: fila.activo
                             text: cx.g(0xF012C)
-                            color: Paleta.acento
+                            color: Paleta.exito
                             font { family: Paleta.fuente; pixelSize: 14 }
                         }
                     }

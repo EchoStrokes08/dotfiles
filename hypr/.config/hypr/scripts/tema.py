@@ -96,8 +96,8 @@ def paleta(modo, variante, imagen, fijo=None):
 def renderizar(p, variante):
     claro = variante == "claro"
     roles = {"surface": p["fondo"], "on_surface": p["texto"], "outline": p["gris"],
-             "surface_container_lowest": "#ffffff" if claro else "#0d1014",
-             "surface_container": "#eceff3" if claro else "#1a1e24",
+             "surface_container_lowest": "#ffffff" if claro else "#0c0f13",
+             "surface_container": "#eef0f4" if claro else "#191d24",
              "surface_container_highest": p["seleccion"], "primary": p["acento"],
              "tertiary": p["acento2"], "secondary": p["acento2"], "secondary_fixed_dim": p["acento2"],
              "tertiary_fixed_dim": p["acento2"], "error": p["peligro"], "on_primary": p["sobreAcento"]}
@@ -124,6 +124,7 @@ def renderizar(p, variante):
     for nombre in ("gtk3.css", "gtk4.css"):
         t = archivos[nombre]
         t = t.replace("#b8cc52", p["exito"]).replace("#e6c446", p["aviso"])
+        t = t.replace("#a9cf54", p["exito"]).replace("#ecc54f", p["aviso"])
         for rol in ("accent", "destructive", "success", "warning", "error"):
             color = p[{"accent":"acento", "destructive":"peligro", "success":"exito", "warning":"aviso", "error":"peligro"}[rol]]
             encima = "#000000" if contraste(color,"#000000") >= contraste(color,"#ffffff") else "#ffffff"

@@ -81,8 +81,8 @@ PanelWindow {
     visible: false
     color: "transparent"
     anchors.top: true
-    implicitWidth: 440
-    implicitHeight: 276
+    implicitWidth: 488
+    implicitHeight: 332
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-audifonos"
@@ -92,18 +92,17 @@ PanelWindow {
     readonly property string iconos: Quickshell.env("HOME") + "/proyectos/redmi-buds/data/icons/"
     readonly property string respaldo: Quickshell.env("HOME") + "/.local/state/redmi-buds/waybar/"
 
-    Rectangle {
+    Item {
         id: tarjeta
-        width: parent.width - 16; height: 216
+        width: parent.width - 64; height: 216
         anchors.horizontalCenter: parent.horizontalCenter
         // cae desde la isla: empieza estrecha y arriba, crece hacia abajo
         y: 46 + (1 - c.p) * -40
         opacity: Math.min(1, c.p * 1.6)
-        scale: .7 + .3 * c.p
+        scale: .72 + .28 * c.p
         transformOrigin: Item.Top
-        radius: EstiloPanel.rPanel
-        color: EstiloPanel.superficie
-        border { width: 1; color: EstiloPanel.borde }
+
+        FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: Paleta.acento }
 
         MouseArea {
             id: zona

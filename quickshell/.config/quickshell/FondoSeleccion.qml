@@ -1,9 +1,6 @@
 // FondoSeleccion: el fondo de cualquier elemento elegido (pestaña activa, fila actual, botón destacado).
-// Superficie neutra y borde del acento. Con profundidad, la selección se ilumina:
-//   · halo exterior del acento (luz, no relleno: un tinte fuerte sobre fondo oscuro se vuelve marrón
-//     con acentos cálidos, ORION 5.3, docs/diseno.md)
-//   · velo de luz desde el borde izquierdo, muy tenue, que acompaña a la marca
-//   · marca lateral que brilla
+// Jerarquía tonal elevada con un susurro del acento, borde fino y halo ambiental suave (Obsidian Atelier).
+//   · marca: true añade la barra vertical de 3 px a la izquierda y un velo lateral muy sutil.
 import QtQuick
 import QtQuick.Effects
 
@@ -14,7 +11,7 @@ Rectangle {
     property color tinte: Paleta.acento
     radius: EstiloPanel.rControl
     color: encima ? EstiloPanel.seleccionadoEncima : EstiloPanel.seleccionado
-    border { width: 1; color: Qt.alpha(s.tinte, .8) }
+    border { width: 1; color: Qt.alpha(s.tinte, EstiloPanel.fondoClaro ? .44 : .38) }
     Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
 
     RectangularShadow {
@@ -22,42 +19,42 @@ Rectangle {
         z: -1
         visible: EstiloPanel.profundidad
         radius: s.radius
-        blur: 22
-        spread: -4
-        color: Qt.alpha(s.tinte, s.encima ? .30 : .22)
+        blur: 18
+        spread: -5
+        color: Qt.alpha(s.tinte, s.encima ? .18 : .12)
         Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
     }
-    Rectangle {   // velo de luz desde la izquierda
+    Rectangle {   // velo lateral muy sutil acompañando a la marca
         visible: EstiloPanel.profundidad && s.marca
         anchors { fill: parent; margins: 1 }
-        radius: s.radius - 1
+        radius: Math.max(0, s.radius - 1)
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0;   color: Qt.alpha(Qt.lighter(s.tinte, 1.25), .10) }
-            GradientStop { position: .45; color: "transparent" }
+            GradientStop { position: 0;   color: Qt.alpha(s.tinte, .06) }
+            GradientStop { position: .42; color: "transparent" }
         }
     }
-    Rectangle {   // filo de luz superior, como en los botones
+    Rectangle {   // filo especular superior delicado
         visible: EstiloPanel.profundidad
         x: s.radius * .7; y: 1
-        width: s.width - s.radius * 1.4; height: 1
+        width: Math.max(0, s.width - s.radius * 1.4); height: 1
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0;  color: "transparent" }
-            GradientStop { position: .5; color: Qt.alpha(Qt.lighter(s.tinte, 1.3), .45) }
+            GradientStop { position: .5; color: Qt.alpha(EstiloPanel.fondoClaro ? "white" : Qt.lighter(s.tinte, 1.25), EstiloPanel.fondoClaro ? .65 : .28) }
             GradientStop { position: 1;  color: "transparent" }
         }
     }
     Item {
         visible: s.marca
-        width: 3; height: parent.height - 20
+        width: 3; height: Math.max(0, parent.height - 20)
         anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
         RectangularShadow {
             anchors.fill: parent
             visible: EstiloPanel.profundidad
             radius: width / 2; blur: 8; spread: 0
-            color: Qt.alpha(s.tinte, .8)
+            color: Qt.alpha(s.tinte, .55)
         }
-        Rectangle { anchors.fill: parent; radius: EstiloPanel.rPunto; color: Qt.lighter(s.tinte, 1.08) }
+        Rectangle { anchors.fill: parent; radius: EstiloPanel.rPunto; color: s.tinte }
     }
 }

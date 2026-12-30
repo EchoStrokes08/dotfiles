@@ -89,10 +89,10 @@ Superpuesta {
         RowLayout {
             Layout.fillWidth: true; spacing: 12
             Rectangle {
-                implicitWidth: 40; implicitHeight: 40; radius: 12
-                color: EstiloPanel.elevada
-                border { width: 1; color: EstiloPanel.bordeSeleccion }
-                Text { anchors.centerIn: parent; text: mv.g("f011c"); color: Paleta.texto; font { family: Paleta.fuente; pixelSize: 20 } }
+                implicitWidth: 40; implicitHeight: 40; radius: EstiloPanel.rControl
+                color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .11 : .13)
+                border { width: 1; color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .24 : .28) }
+                Text { anchors.centerIn: parent; text: mv.g("f011c"); color: Paleta.acento; font { family: Paleta.fuente; pixelSize: 20 } }
             }
             ColumnLayout {
                 spacing: 0; Layout.fillWidth: true
@@ -112,7 +112,15 @@ Superpuesta {
                 texto: (mv.d?.bateria ?? 0) + "%"
                 etiqueta: mv.d?.cargando ? "carga" : ""
             }
-            BotonCompacto { text: "󰅖"; Accessible.name: "Cerrar"; implicitWidth: 38; implicitHeight: 38; leftPadding: 0; rightPadding: 0; onClicked: mv.abierto = false; background: FondoBoton { tinte: Paleta.peligro; encima: parent.hovered; foco: parent.activeFocus; radio: 19 } }
+            BotonCompacto {
+                text: "󰅖"; Accessible.name: "Cerrar"; implicitWidth: 34; implicitHeight: 34; leftPadding: 0; rightPadding: 0; onClicked: mv.abierto = false
+                background: Rectangle {
+                    radius: width / 2
+                    color: parent.hovered ? Qt.alpha(Paleta.peligro, .16) : EstiloPanel.relleno
+                    border { width: parent.activeFocus ? 2 : 1; color: parent.activeFocus ? Paleta.acento : parent.hovered ? Qt.alpha(Paleta.peligro, .38) : EstiloPanel.borde }
+                    Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                }
+            }
         }
 
         // ── responder (a una notificación del PC con respuesta en línea, o del móvil) ──

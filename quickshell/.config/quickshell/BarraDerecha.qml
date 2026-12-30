@@ -178,11 +178,11 @@ RowLayout {
 
         Rectangle {
             anchors.fill: parent
-            anchors.topMargin: 5; anchors.bottomMargin: 5
+            anchors.topMargin: 4; anchors.bottomMargin: 4
             radius: height / 2
-            // Una sola cápsula para las tres partes: se leen como un dispositivo (ORION 5.7)
+            // Una sola cápsula sutil sin borde duro para las tres partes (ORION 5.7)
             color: zonaBuds.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
-            border { width: 1; color: EstiloPanel.borde }
+            Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
         }
 
         RowLayout {
@@ -209,7 +209,7 @@ RowLayout {
                     }
                     Text {
                         text: modelData.text
-                        font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold }
+                        font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold; features: { "tnum": 1 } }
                         color: modelData.class.includes("low") || modelData.class.includes("critical") ? Paleta.peligro
                              : pieza.cargando ? Paleta.aviso
                              : modelData.class.includes("anc") ? Paleta.acento2
@@ -354,8 +354,8 @@ RowLayout {
              + "\nBotón «Conservar» en el centro de control"
         // Modo conservación de Lenovo (lo cambia el botón del centro de control; se lee cada 30 s)
         property bool conservacion: false
-        FileView { id: archivoConserv; path: "/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode"; blockLoading: true }
-        Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true
+        FileView { id: archivoConserv; path: "/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode"; printErrors: false; blockLoading: true }
+        Timer { interval: 60000; running: true; repeat: true; triggeredOnStart: true
                 onTriggered: { archivoConserv.reload(); bateria.conservacion = archivoConserv.text().trim() === "1"; } }
     }
 
@@ -371,7 +371,7 @@ RowLayout {
         onClic: derecha.ejecutar("qs ipc call notificaciones toggle")
     }
 
-    DivisorBarra { visible: cpuMod.visible || ramMod.visible || modoJuego.activo }
+    DivisorBarra { visible: cpuMod.visible || ramMod.visible || vramMod.visible || modoJuego.activo }
 
     // ── CPU y RAM (Sistema.qml): solo cuando van altas (aparecen > 85 %, se van < 70 %) ──
     Modulo {
@@ -397,6 +397,20 @@ RowLayout {
         texto: Math.round(Sistema.ram * 100) + "%"
         color: Sistema.ram > 0.85 ? Paleta.peligro : Paleta.aviso
         ayuda: Sistema.ramUsadaGiB.toFixed(1) + " GiB / " + Sistema.ramTotalGiB.toFixed(1) + " GiB"
+            + (Sistema.gpuVramTotalMiB > 0 ? `\nVRAM GPU: ${Sistema.gpuVramUsadaMiB} / ${Sistema.gpuVramTotalMiB} MiB` : "")
+        onClic: derecha.ejecutar("kitty -e btop")
+    }
+    Modulo {
+        id: vramMod
+        property bool alta: false
+        Timer { interval: 5000; running: Sistema.gpuVramTotalMiB > 0 && Sistema.gpuVram > .92 && !vramMod.alta; onTriggered: vramMod.alta = true }
+        Connections { target: Sistema; function onGpuVramChanged() { if (Sistema.gpuVram < .80) vramMod.alta = false; } }
+        visible: alta
+        gestorAyuda: ayuda
+        icono: derecha.g(0xF08B6)
+        texto: Math.round(Sistema.gpuVram * 100) + "%"
+        color: Sistema.gpuVram > 0.96 ? Paleta.peligro : Paleta.aviso
+        ayuda: `VRAM GPU: ${Sistema.gpuVramUsadaMiB} / ${Sistema.gpuVramTotalMiB} MiB\nGTT compartida: ${Sistema.gpuGttUsadaMiB} MiB`
         onClic: derecha.ejecutar("kitty -e btop")
     }
 

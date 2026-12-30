@@ -14,6 +14,7 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Widgets
 import Quickshell.Services.UPower
 
 PanelWindow {
@@ -255,13 +256,30 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: tarjeta.width; height: r.musica ? tarjeta.height + 16 : 0
                 visible: r.musica
-                Rectangle {
+                ClippingRectangle {
                     id: tarjeta
                     y: 16
                     width: Math.min(520, filaMusica.implicitWidth + 24); height: 80
-                    radius: 16
-                    color: Qt.alpha(Paleta.cieloNoche, .35)
-                    border.color: Qt.alpha(Paleta.sobreImagen, .1)
+                    radius: EstiloPanel.rTarjeta
+                    color: Qt.alpha(Paleta.cieloNoche, .48)
+                    border { width: 1; color: Qt.alpha(Paleta.sobreImagen, .14) }
+                    Image {
+                        id: haloCaratula
+                        anchors.fill: parent
+                        source: Isla.caratula
+                        fillMode: Image.PreserveAspectCrop
+                        sourceSize: Qt.size(96, 96)
+                        asynchronous: true
+                        visible: false
+                    }
+                    MultiEffect {
+                        anchors.fill: parent
+                        source: haloCaratula
+                        visible: EstiloPanel.profundidad && haloCaratula.status === Image.Ready
+                        blurEnabled: true; blur: 1; blurMax: 48
+                        saturation: .5
+                        opacity: .22
+                    }
                     Row {
                         id: filaMusica
                         anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 12 }
@@ -352,8 +370,8 @@ PanelWindow {
         property real progreso: -1
         width: filaChip.implicitWidth + 32; height: 36
         radius: height / 2
-        color: Qt.alpha(Paleta.cieloNoche, .35)
-        border.color: Qt.alpha(Paleta.sobreImagen, .1)
+        color: Qt.alpha(Paleta.cieloNoche, .42)
+        border { width: 1; color: Qt.alpha(Paleta.sobreImagen, .14) }
         Row {
             id: filaChip
             anchors.centerIn: parent

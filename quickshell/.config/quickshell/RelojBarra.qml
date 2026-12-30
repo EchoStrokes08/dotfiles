@@ -56,7 +56,8 @@ IslaBarra {
     Behavior on tinte { NumberAnimation { duration: EstiloPanel.normal } }
 
     Accessible.role: Accessible.Button
-    Accessible.name: modo === "musica" ? hora + ", sonando " + Isla.titulo + (Isla.artista ? " de " + Isla.artista : "")
+    Accessible.name: modo === "aviso" ? Isla.texto + (Isla.detalle ? ", " + Isla.detalle : "")
+                   : modo === "musica" ? hora + ", sonando " + Isla.titulo + (Isla.artista ? " de " + Isla.artista : "")
                    : hora + ", " + fechaCompleta + (conCita ? ", " + cita.titulo + ", " + cita.cuando : "")
     Accessible.onPressAction: reloj.pulsado()
 
@@ -92,11 +93,21 @@ IslaBarra {
         anchors { fill: parent; leftMargin: 4; rightMargin: 4 }
         clip: true
 
-        // ── Reposo: hora y fecha (o la cita cercana) ──
+        // ── Reposo: discreto punto luminoso, hora y fecha (o la cita cercana) ──
         IslaCapa {
             id: capaReposo
             activa: reloj.modo === "reposo"
-            Glifo { text: "󰥔"; color: Paleta.acento; font.pixelSize: 14 }
+            Item {
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: 6; implicitHeight: 6
+                RectangularShadow {
+                    anchors.fill: parent
+                    visible: EstiloPanel.profundidad
+                    radius: width / 2; blur: 8; spread: 0
+                    color: Qt.alpha(Paleta.acento, .55)
+                }
+                Rectangle { anchors.fill: parent; radius: height / 2; color: Paleta.acento }
+            }
             Text {
                 text: reloj.hora
                 color: Paleta.texto
@@ -105,7 +116,7 @@ IslaBarra {
             Rectangle {
                 visible: reloj.conFecha || reloj.conCita
                 implicitWidth: 1; implicitHeight: 12
-                color: EstiloPanel.bordeFuerte
+                color: EstiloPanel.borde
             }
             Text {
                 visible: reloj.conFecha
@@ -203,11 +214,11 @@ IslaBarra {
             }
         }
 
-        // ── Aviso: volumen, brillo, micro, mensajes ──
+        // ── Aviso: volumen, brillo, micro, mensajes y notificaciones ──
         IslaCapa {
             id: capaAviso
             activa: reloj.modo === "aviso"
-            spacing: 12
+            spacing: Isla.valor >= 0 ? 12 : 8
             IconImage {   // notificaciones: el icono de la app
                 visible: Isla.imagen !== ""
                 implicitSize: 18
@@ -254,14 +265,46 @@ IslaBarra {
                 color: Isla.apagado ? Paleta.gris : Paleta.texto
                 font { family: Paleta.fuente; pixelSize: 12; bold: true; features: { "tnum": 1 } }
             }
-            Text {
-                visible: Isla.valor < 0 && Isla.texto !== ""
-                Layout.maximumWidth: Math.max(80, Math.min(280, reloj.anchoDisponible - 80))
-                text: Isla.texto
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                color: Isla.apagado ? EstiloPanel.tenue : Paleta.texto
-                font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold }
+            RowLayout {
+                id: textoAviso
+                visible: Isla.valor < 0 && (Isla.texto !== "" || Isla.detalle !== "")
+                spacing: 4
+                readonly property real maxTotal: Math.max(100, Math.min(480, reloj.anchoDisponible - 92))
+                readonly property real maxTitulo: Isla.detalle !== "" ? Math.max(60, Math.min(180, maxTotal * 0.4)) : Math.min(320, maxTotal)
+                Text {
+                    id: tituloAviso
+                    visible: Isla.texto !== ""
+                    Layout.maximumWidth: textoAviso.maxTitulo
+                    text: Isla.texto
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Isla.apagado ? EstiloPanel.tenue : Paleta.texto
+                    font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold }
+                }
+                Text {
+                    visible: Isla.texto !== "" && Isla.detalle !== ""
+                    text: "—"
+                    textFormat: Text.PlainText
+                    color: EstiloPanel.tenue
+                    font { family: Paleta.fuente; pixelSize: 12 }
+                }
+                Text {
+                    id: detalleAviso
+                    visible: Isla.detalle !== ""
+                    Layout.maximumWidth: Math.max(60, textoAviso.maxTotal - (tituloAviso.visible ? Math.min(tituloAviso.implicitWidth, textoAviso.maxTitulo) + 20 : 0))
+                    text: Isla.detalle
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: EstiloPanel.secundario
+                    font { family: Paleta.fuente; pixelSize: 12 }
+                }
+                Text {
+                    visible: Isla.pendientes > 0
+                    text: "+" + Isla.pendientes
+                    textFormat: Text.PlainText
+                    color: Isla.tono
+                    font { family: Paleta.fuente; pixelSize: 11; bold: true; features: { "tnum": 1 } }
+                }
             }
         }
     }
@@ -285,28 +328,63 @@ IslaBarra {
         id: zona
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: (e) => {
+            if (e.button === Qt.RightButton) {
+                if (reloj.modo === "aviso" && Isla.notificacion) { Isla.cerrarAviso(); reloj.ayuda?.ocultar(); }
+                return;
+            }
             if (e.button === Qt.MiddleButton) { if (Isla.jugador?.canTogglePlaying) Isla.jugador.togglePlaying(); return; }
+            if (reloj.modo === "aviso" && Isla.notificacion) {
+                const n = Isla.notificacion;
+                const accion = (!reloj.privado && n && n.actions) ? Array.from(n.actions).find(a => a.identifier === "default") : null;
+                Isla.cerrarAviso();
+                reloj.ayuda?.ocultar();
+                if (accion) accion.invoke();
+                else {
+                    Origen.marcar(reloj, reloj.ventana?.screen?.name ?? "");
+                    Quickshell.execDetached(["qs", "ipc", "call", "notificaciones", "toggle"]);
+                }
+                return;
+            }
             mini.cerrar();
             Origen.marcar(reloj, reloj.ventana?.screen?.name ?? "");   // Brújula (o el menú) nace de la isla
             if (reloj.modo === "zen") { Quickshell.execDetached(["qs", "ipc", "call", "menu", "concentracion"]); return; }
             reloj.pulsado();
         }
-        onEntered: if (reloj.modo !== "musica") reloj.ayuda?.mostrar(reloj, reloj.fechaCompleta)
+        onEntered: {
+            if (reloj.modo === "aviso" && Isla.notificacion) {
+                Isla.pausar(true);
+                const d = Isla.detalle.length > 160 ? Isla.detalle.slice(0, 159) + "…" : Isla.detalle;
+                const txt = Isla.texto + (d ? "\n" + d : "");
+                if (txt) reloj.ayuda?.mostrar(reloj, txt);
+            } else if (reloj.modo !== "musica") {
+                reloj.ayuda?.mostrar(reloj, reloj.fechaCompleta);
+            }
+        }
         onPositionChanged: (m) => {
             const p = cancion.mapFromItem(zona, m.x, m.y);
             reloj.sobreCancion = reloj.modo === "musica" && p.x >= -4 && p.x <= cancion.width + 4;
         }
-        onExited: { reloj.sobreCancion = false; reloj.ayuda?.ocultar(); }
+        onExited: {
+            if (Isla.pausado) Isla.pausar(false);
+            reloj.sobreCancion = false;
+            reloj.ayuda?.ocultar();
+        }
     }
     // El minirreproductor sale al dejar el puntero sobre la canción y se va al salir de ella (y de él)
     property bool sobreCancion: false
     onSobreCancionChanged: { if (sobreCancion) { cerrarMini.stop(); abrirMini.restart(); } else { abrirMini.stop(); cerrarMini.restart(); } }
     Timer { id: abrirMini; interval: 350; onTriggered: if (reloj.modo === "musica" && reloj.sobreCancion) mini.abrir() }
     Timer { id: cerrarMini; interval: 300; onTriggered: if (!reloj.sobreCancion && !sobreMini.hovered) mini.cerrar() }
-    onModoChanged: if (modo !== "musica") mini.cerrar()
+    onModoChanged: {
+        if (modo !== "musica") mini.cerrar();
+        if (modo !== "aviso") {
+            if (Isla.pausado) Isla.pausar(false);
+            if (zona.containsMouse) reloj.ayuda?.ocultar();
+        }
+    }
 
     // ── Minirreproductor: la isla «se abre» hacia abajo ──
     PopupWindow {
@@ -334,7 +412,31 @@ IslaBarra {
             Behavior on scale { NumberAnimation { duration: EstiloPanel.lento; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
             Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido } }
 
-            FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: Paleta.acento }
+            FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: Paleta.acento; opacidad: 1 }
+            // Halo atmosférico difuminado de la carátula, recortado dentro de la tarjeta
+            ClippingRectangle {
+                anchors { fill: parent; margins: 1 }
+                radius: EstiloPanel.rPanel - 1
+                color: "transparent"
+                visible: EstiloPanel.profundidad && Isla.caratula !== "" && !reloj.privado
+                Image {
+                    id: fondoCaratula
+                    anchors.fill: parent
+                    source: Isla.caratula
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize: Qt.size(96, 96)
+                    asynchronous: true
+                    visible: false
+                }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: fondoCaratula
+                    visible: fondoCaratula.status === Image.Ready
+                    blurEnabled: true; blur: 1; blurMax: 48
+                    saturation: .45
+                    opacity: EstiloPanel.fondoClaro ? .12 : .16
+                }
+            }
 
             MouseArea {
                 anchors.fill: parent   // solo para que los clics no atraviesen la tarjeta

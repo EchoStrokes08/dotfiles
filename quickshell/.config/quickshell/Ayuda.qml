@@ -1,17 +1,16 @@
-// Ayuda: el tooltip de la barra. Una sola ventana emergente que se recoloca bajo el módulo
-// que tenga el ratón encima. Aparece tras una pausa corta para no parpadear al pasar de largo.
+// Ayuda: el tooltip de la barra en cristal óptico (Obsidian Atelier).
+// Una sola ventana emergente que se recoloca bajo el módulo que tenga el ratón encima.
 import QtQuick
 import Quickshell
 
 PopupWindow {
     id: ayuda
-    property var ventana: null       // la PanelWindow de la barra
+    property var ventana: null
     property string texto: ""
     property bool textoPlano: false
     property real centroX: 0
 
     function mostrar(item, txt) {
-        // coordenadas del módulo dentro de la ventana de la barra
         const p = item.mapToItem(null, item.width / 2, 0);
         centroX = p.x;
         texto = txt;
@@ -22,33 +21,25 @@ PopupWindow {
         visible = false;
     }
 
-    Timer { id: espera; interval: 450; onTriggered: ayuda.visible = true }
+    Timer { id: espera; interval: 420; onTriggered: ayuda.visible = true }
 
     anchor.window: ventana
-    // centrado bajo el módulo, sin salirse por la derecha
     anchor.rect.x: Math.max(4, Math.min(centroX - implicitWidth / 2, (ventana?.width ?? 0) - implicitWidth - 4))
-    anchor.rect.y: (ventana?.height ?? 34) + 6
-    implicitWidth: Math.min(Math.max(1, (ventana?.width ?? 460) - 8), etiqueta.implicitWidth + 28)
-    implicitHeight: etiqueta.implicitHeight + 18
+    anchor.rect.y: (ventana?.height ?? 34) + 4
+    implicitWidth: Math.min(Math.max(1, (ventana?.width ?? 460) - 8), etiqueta.implicitWidth + 48)
+    implicitHeight: etiqueta.implicitHeight + 32
     color: "transparent"
     visible: false
 
-    Rectangle {
-        anchors.fill: parent
-        radius: 12
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.tint(Paleta.fondo, Qt.alpha(Paleta.acento, .08)) }
-            GradientStop { position: 1; color: Paleta.fondo }
-        }
-        border { width: 1; color: Qt.alpha(Paleta.acento, 0.35) }
-        Rectangle {   // filo de luz
-            x: 10; y: 1; width: parent.width - 20; height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: .5; color: EstiloPanel.bordeFuerte }
-                GradientStop { position: 1; color: "transparent" }
-            }
+    Item {
+        anchors { fill: parent; leftMargin: 8; rightMargin: 8; topMargin: 2; bottomMargin: 12 }
+        opacity: ayuda.visible ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
+
+        FondoPanel {
+            anchors.fill: parent
+            radio: EstiloPanel.rControl
+            opacidad: 1
         }
         Text {
             id: etiqueta
@@ -58,7 +49,7 @@ PopupWindow {
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             color: Paleta.texto
-            lineHeight: 1.15
+            lineHeight: 1.2
             font { family: Paleta.fuente; pixelSize: 12 }
         }
     }

@@ -5,6 +5,7 @@
 // con la privacidad activa. Fondo desenfocado por Hyprland (reglas.lua). Solo en la pantalla con el foco.
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
@@ -108,21 +109,19 @@ PanelWindow {
                     angle: -carta.s * 48 * Math.min(carta.a, 1) * (1 - carta.k)
                 }
 
-                // Sombra de suelo bajo la elegida
-                Rectangle {
-                    anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: 16 }
-                    width: parent.width * .8; height: 24; radius: height / 2
-                    color: "black"
-                    opacity: carta.elegida ? .35 * (1 - c.crece) : 0
-                    visible: opacity > 0
-                    scale: 1.2
+                // Sombra real bajo la carta elegida
+                RectangularShadow {
+                    anchors.fill: parent
+                    visible: EstiloPanel.profundidad && carta.elegida
+                    radius: marco.radius; offset.y: 16; blur: 40; spread: -6
+                    color: Qt.alpha("black", .48 * (1 - c.crece))
                 }
                 ClippingRectangle {
                     id: marco
                     anchors.fill: parent
                     radius: 16 * (1 - carta.k) + 12 * carta.k
                     color: EstiloPanel.elevada
-                    border { width: carta.elegida ? 2 : 1; color: carta.elegida ? Qt.alpha(Paleta.acento, (1 - carta.k) * .9) : EstiloPanel.borde }
+                    border { width: carta.elegida ? 1.5 : 1; color: carta.elegida ? Qt.alpha(Paleta.acento, (1 - carta.k) * .65) : EstiloPanel.borde }
                     ScreencopyView {
                         anchors.fill: parent
                         captureSource: carta.cerca && !c.privado ? (carta.modelData.toplevel?.wayland ?? null) : null
@@ -171,10 +170,10 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 8
                 Rectangle {
-                    width: etiquetaEsp.implicitWidth + 24; height: 28; radius: height / 2
-                    color: EstiloPanel.relleno
-                    border { width: 1; color: EstiloPanel.borde }
-                    Text { id: etiquetaEsp; anchors.centerIn: parent; text: "Espacio " + (Conmutador.actual?.ws ?? ""); color: Paleta.texto; font { family: Paleta.fuente; pixelSize: 12 } }
+                    width: etiquetaEsp.implicitWidth + 24; height: 26; radius: height / 2
+                    color: EstiloPanel.elevada
+                    border { width: 1; color: EstiloPanel.bordeFuerte }
+                    Text { id: etiquetaEsp; anchors.centerIn: parent; text: "Espacio " + (Conmutador.actual?.ws ?? ""); color: Paleta.texto; font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold } }
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter

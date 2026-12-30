@@ -1,29 +1,69 @@
 #!/usr/bin/env bash
-# juego-potencia: más vatios para el procesador (ryzenadj) SOLO mientras se cumplan las tres cosas:
-#   1. hay un juego abierto  (gamemode crea /run/user/<uid>/juego-activo, ver hypr/scripts/juego-energia.sh)
+# juego-potencia: más vatios para el procesador (ryzenadj) y GPU DPM (amdgpu) SOLO mientras se cumplan:
+#   1. hay un juego abierto  (gamemode o escritorio crean /run/user/<uid>/juego-activo)
 #   2. el cargador está enchufado
 #   3. la temperatura (Tctl) está por debajo de CORTE
-# Si falla cualquiera, vuelve a los límites de fábrica en ≤ 2 s. Tras un corte por calor no vuelve a subir
-# hasta enfriar a REANUDAR. Además, mientras está subido, el propio procesador se frena a TCTL °C
-# (--tctl-temp): esa protección es del hardware y funciona aunque este script se colgara.
+# Si falla cualquiera, vuelve a los límites de fábrica y a GPU DPM previo en ≤ 2 s. Tras un corte por calor
+# no vuelve a subir hasta enfriar por debajo de REANUDAR. Además, mientras está subido, el propio procesador
+# se frena a TCTL °C (--tctl-temp): esa protección es del hardware y funciona aunque este script se colgara.
 #
-#   juego-potencia servicio   bucle del servicio (systemd, como root)
-#   juego-potencia fabrica    vuelve ya a los límites de fábrica
-#   juego-potencia estado     qué está pasando (no necesita root)
+#   juego-potencia servicio                  bucle del servicio (systemd, como root)
+#   juego-potencia fabrica                   vuelve ya a los límites de fábrica y GPU previa
+#   juego-potencia estado                    qué está pasando (no necesita root)
+#   juego-potencia limites                   imprime límites efectivos tras validar /etc/default/juego-potencia
 #   juego-potencia decidir JUEGO AC TEMP CORTADO   lógica pura (para las pruebas)
 set -u
 
-# ── Límites (7520U: 15 W de fábrica) ───────────────────────────────────
-STAPM=20000     # mW sostenidos
-SLOW=22000      # mW durante unos segundos
-FAST=25000      # mW en picos cortos
+# ── Límites por defecto (Ryzen 5 7520U: 15 W de fábrica) ───────────────
+STAPM=22000     # mW sostenidos
+SLOW=25000      # mW durante unos segundos
+FAST=28000      # mW en picos cortos
 TCTL=90         # °C: el procesador se frena solo a esta temperatura mientras está subido
 CORTE=85        # °C: por encima, vuelta a fábrica
 REANUDAR=78     # °C: tras un corte, no se vuelve a subir hasta bajar de aquí
-MODELO="Ryzen 5 7520U"   # en otro procesador no hace nada: estos números son para este
+MODELO="Ryzen 5 7520U"   # ryzenadj solo se aplica en este modelo
 
-ESTADO=/run/juego-potencia.estado
-FABRICA=/var/lib/juego-potencia/fabrica
+CONFIG="${JUEGO_POTENCIA_CONFIG:-/etc/default/juego-potencia}"
+ESTADO="${JUEGO_POTENCIA_ESTADO:-/run/juego-potencia.estado}"
+DIR_DATOS="${JUEGO_POTENCIA_DIR_DATOS:-/var/lib/juego-potencia}"
+FABRICA="$DIR_DATOS/fabrica"
+GPU_PREVIO="$DIR_DATOS/gpu-previo"
+BOOST_SYS=/sys/devices/system/cpu/cpufreq/boost
+PLATAFORMA_SYS=/sys/firmware/acpi/platform_profile
+EPP_SYS=/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference
+
+en_rango() {  # en_rango VALOR MIN MAX
+    [[ "${1:-}" =~ ^[0-9]+$ ]] && (( 10#$1 >= $2 && 10#$1 <= $3 ))
+}
+
+cargar_config() {
+    [ -r "$CONFIG" ] || return 0
+    local linea clave valor
+    local n_stapm=$STAPM n_slow=$SLOW n_fast=$FAST n_tctl=$TCTL n_corte=$CORTE n_reanudar=$REANUDAR
+    while IFS= read -r linea || [ -n "$linea" ]; do
+        linea=${linea%%#*}
+        linea=${linea//[[:space:]]/}
+        [ -n "$linea" ] || continue
+        [[ "$linea" == *=* ]] || continue
+        clave=${linea%%=*}
+        valor=${linea#*=}
+        case "$clave" in
+            STAPM)    en_rango "$valor" 15000 30000 && n_stapm=$(( 10#$valor )) || echo "Ignorando STAPM fuera de rango (15000..30000): $valor" >&2 ;;
+            SLOW)     en_rango "$valor" 15000 30000 && n_slow=$(( 10#$valor ))  || echo "Ignorando SLOW fuera de rango (15000..30000): $valor" >&2 ;;
+            FAST)     en_rango "$valor" 15000 30000 && n_fast=$(( 10#$valor ))  || echo "Ignorando FAST fuera de rango (15000..30000): $valor" >&2 ;;
+            TCTL)     en_rango "$valor" 75 95       && n_tctl=$(( 10#$valor ))  || echo "Ignorando TCTL fuera de rango (75..95): $valor" >&2 ;;
+            CORTE)    en_rango "$valor" 70 92       && n_corte=$(( 10#$valor )) || echo "Ignorando CORTE fuera de rango (70..92): $valor" >&2 ;;
+            REANUDAR) en_rango "$valor" 60 91       && n_reanudar=$(( 10#$valor )) || echo "Ignorando REANUDAR fuera de rango (60..91): $valor" >&2 ;;
+        esac
+    done < "$CONFIG"
+    if (( n_reanudar >= n_corte )); then
+        echo "REANUDAR ($n_reanudar) debe ser menor que CORTE ($n_corte); se conservan los límites térmicos por defecto" >&2
+        n_corte=$CORTE
+        n_reanudar=$REANUDAR
+    fi
+    STAPM=$n_stapm; SLOW=$n_slow; FAST=$n_fast
+    TCTL=$n_tctl; CORTE=$n_corte; REANUDAR=$n_reanudar
+}
 
 # Lógica pura: imprime «ACCIÓN CORTADO» (ACCIÓN = subir | fabrica)
 decidir() {
@@ -56,8 +96,65 @@ temperatura() {   # °C enteros de Tctl; si no se puede leer → 999 (lo seguro:
     echo 999
 }
 
-# Límites de fábrica: se leen una vez de ryzenadj -i (en W y °C) y se guardan en mW y °C
-leer_fabrica() {
+gpu_archivo() {
+    local d
+    for d in /sys/class/drm/card[0-9]*; do
+        if [ -e "$d/device/power_dpm_force_performance_level" ]; then
+            echo "$d/device/power_dpm_force_performance_level"
+            return 0
+        fi
+    done
+    return 1
+}
+
+gpu_nivel_actual() {
+    local f
+    f=$(gpu_archivo) || { echo "n/d"; return; }
+    cat "$f" 2>/dev/null || echo "n/d"
+}
+
+gpu_subir() {
+    local f previo
+    f=$(gpu_archivo) || return 1
+    [ -w "$f" ] || return 1
+    previo=$(cat "$f" 2>/dev/null)
+    if [ ! -s "$GPU_PREVIO" ]; then
+        case "$previo" in
+            auto|low|high|profile_standard|profile_min_sclk|profile_min_mclk|profile_peak)
+                mkdir -p "$DIR_DATOS" && printf '%s\n' "$previo" > "$GPU_PREVIO" ;;
+        esac
+    fi
+    if [ "$previo" != high ]; then
+        echo high > "$f" 2>/dev/null || return 1
+    fi
+    return 0
+}
+
+gpu_restaurar() {
+    local f previo="auto"
+    f=$(gpu_archivo) || { rm -f "$GPU_PREVIO"; return 1; }
+    if [ -s "$GPU_PREVIO" ]; then
+        previo=$(cat "$GPU_PREVIO" 2>/dev/null || echo "auto")
+    fi
+    case "$previo" in
+        auto|low|high|profile_standard|profile_min_sclk|profile_min_mclk|profile_peak) ;;
+        *) previo="auto" ;;
+    esac
+    if [ -w "$f" ]; then
+        echo "$previo" > "$f" 2>/dev/null || true
+    fi
+    rm -f "$GPU_PREVIO"
+}
+
+asegurar_boost() {
+    [ -w "$BOOST_SYS" ] || return 0
+    if [ "$(cat "$BOOST_SYS" 2>/dev/null)" = "0" ]; then
+        echo 1 > "$BOOST_SYS" 2>/dev/null || true
+    fi
+}
+
+# Límites de ryzenadj -i (en W y °C) convertidos a «stapm_mW slow_mW fast_mW tctl_C»
+leer_limites() {
     ryzenadj -i 2>/dev/null | awk -F'|' '
         function v(x) { gsub(/ /, "", x); return x }
         v($2) == "STAPMLIMIT"    { s = int(v($3) * 1000) }
@@ -69,43 +166,106 @@ leer_fabrica() {
 fabrica_guardada() {
     [ -s "$FABRICA" ] && cat "$FABRICA" && return
     local v
-    v=$(leer_fabrica) || return 1
-    mkdir -p "$(dirname "$FABRICA")" && echo "$v" > "$FABRICA" && echo "$v"
+    v=$(leer_limites) || return 1
+    mkdir -p "$DIR_DATOS" && echo "$v" > "$FABRICA" && echo "$v"
 }
 max() { (( $1 > $2 )) && echo "$1" || echo "$2"; }
 
 aplicar_fabrica() {
-    local s l f t
-    read -r s l f t < <(fabrica_guardada) || return 1
-    ryzenadj --stapm-limit="$s" --slow-limit="$l" --fast-limit="$f" --tctl-temp="$t" >/dev/null 2>&1
+    if [ -s "$FABRICA" ] && command -v ryzenadj >/dev/null 2>&1; then
+        local s l f t
+        if read -r s l f t < "$FABRICA"; then
+            ryzenadj --stapm-limit="$s" --slow-limit="$l" --fast-limit="$f" --tctl-temp="$t" >/dev/null 2>&1 || true
+        fi
+    fi
+    gpu_restaurar || true
 }
-aplicar_subido() {   # nunca por debajo de fábrica (por si el fabricante ya daba más)
+
+ec_s=0; ec_l=0; ec_f=0
+capturar_ec() {
     local s l f t
-    read -r s l f t < <(fabrica_guardada) || return 1
-    ryzenadj --stapm-limit="$(max "$STAPM" "$s")" --slow-limit="$(max "$SLOW" "$l")" \
-        --fast-limit="$(max "$FAST" "$f")" --tctl-temp="$TCTL" >/dev/null 2>&1
+    if read -r s l f t < <(leer_limites); then
+        ec_s=$s; ec_l=$l; ec_f=$f
+    else
+        ec_s=0; ec_l=0; ec_f=0
+    fi
+}
+
+aplicar_subido() {   # nunca por debajo de fábrica ni de lo que dé el EC en modo performance
+    local ryzen_ok=$1
+    asegurar_boost
+    if [ "$ryzen_ok" = "1" ]; then
+        local s l f t st sl fa
+        if read -r s l f t < <(fabrica_guardada); then
+            st=$(max "$(max "$STAPM" "$s")" "$ec_s")
+            sl=$(max "$(max "$SLOW" "$l")" "$ec_l")
+            fa=$(max "$(max "$FAST" "$f")" "$ec_f")
+            ryzenadj --stapm-limit="$st" --slow-limit="$sl" --fast-limit="$fa" --tctl-temp="$TCTL" >/dev/null 2>&1 || true
+            # Paso separado: algunas revisiones de SMU no implementan --max-performance
+            ryzenadj --max-performance >/dev/null 2>&1 || true
+        fi
+    fi
+    gpu_subir || true
+}
+
+escribir_estado() {  # escritura atómica legible por cualquier usuario
+    local accion=$1 juego=$2 ac=$3 temp=$4 cortado=$5 ryzen_estado=$6 gpu_gest=$7
+    local gpu_nivel plataforma epp tmp
+    gpu_nivel=$(gpu_nivel_actual)
+    plataforma=$(cat "$PLATAFORMA_SYS" 2>/dev/null || echo "n/d")
+    epp=$(cat "$EPP_SYS" 2>/dev/null || echo "n/d")
+    tmp=$(mktemp "$(dirname "$ESTADO")/.juego-potencia.XXXXXX") || return 1
+    printf 'accion=%s\njuego=%s\ncargador=%s\ntemperatura=%s\ncorte_por_calor=%s\nryzenadj=%s\ngpu_gestionada=%s\ngpu_nivel=%s\nperfil_plataforma=%s\nepp=%s\n' \
+        "$accion" "$juego" "$ac" "$temp" "$cortado" "$ryzen_estado" "$gpu_gest" "$gpu_nivel" "$plataforma" "$epp" > "$tmp"
+    chmod 644 "$tmp" && mv -f "$tmp" "$ESTADO"
 }
 
 servicio() {
-    grep -q "$MODELO" /proc/cpuinfo || { echo "No es un $MODELO: no hago nada"; exit 0; }
-    command -v ryzenadj >/dev/null || { echo "Falta ryzenadj"; exit 1; }
-    fabrica_guardada >/dev/null || { echo "ryzenadj no puede leer los límites de este procesador: no hago nada"; exit 1; }
-    echo "Límites de fábrica (mW mW mW °C): $(cat "$FABRICA")"
-    trap 'aplicar_fabrica; echo "accion=fabrica (servicio parado)" > "$ESTADO"; exit 0' TERM INT
+    cargar_config
+    local ryzen_ok=0 ryzen_estado="no_disponible" gpu_gest=0 gpu_f=""
+    if grep -q "$MODELO" /proc/cpuinfo && command -v ryzenadj >/dev/null 2>&1; then
+        if fabrica_guardada >/dev/null; then
+            ryzen_ok=1
+            ryzen_estado="activo"
+            echo "Límites de fábrica (mW mW mW °C): $(cat "$FABRICA")"
+            echo "Límites objetivo (mW mW mW °C): $STAPM $SLOW $FAST $TCTL (corte=$CORTE reanudar=$REANUDAR)"
+        else
+            echo "ryzenadj no puede leer los límites de este procesador: continúo solo con GPU DPM"
+        fi
+    else
+        echo "No es un $MODELO o falta ryzenadj: continúo solo con GPU DPM"
+    fi
+
+    if gpu_f=$(gpu_archivo) && [ -w "$gpu_f" ]; then
+        gpu_gest=1
+        echo "GPU DPM gestionada: $gpu_f"
+    fi
+
+    if (( ryzen_ok == 0 && gpu_gest == 0 )); then
+        escribir_estado fabrica 0 0 "$(temperatura)" 0 "$ryzen_estado" 0
+        echo "Sin control de ryzenadj ni de GPU DPM en este equipo: salgo sin error"
+        exit 0
+    fi
+
+    trap 'aplicar_fabrica; escribir_estado fabrica 0 0 "$(temperatura)" 0 "$ryzen_estado" "$gpu_gest"; exit 0' TERM INT
     local cortado=0 actual=fabrica vueltas=0 juego ac temp accion
     while :; do
         juego=0; hay_juego && juego=1
         ac=0; con_cargador && ac=1
         temp=$(temperatura)
         read -r accion cortado < <(decidir "$juego" "$ac" "$temp" "$cortado")
-        # Al cambiar se aplica ya; subido, se repite cada ~20 s (el firmware puede devolver sus límites)
         if [ "$accion" != "$actual" ] || { [ "$accion" = subir ] && (( vueltas % 10 == 0 )); }; then
-            if [ "$accion" = subir ]; then aplicar_subido; else aplicar_fabrica; fi
+            if [ "$accion" = subir ]; then
+                # En la transición fábrica → subir, leer límites del EC (ya en platform_profile=performance)
+                if [ "$actual" != subir ] && [ "$ryzen_ok" = "1" ]; then capturar_ec; fi
+                aplicar_subido "$ryzen_ok"
+            else
+                aplicar_fabrica
+            fi
             [ "$accion" != "$actual" ] && echo "$actual → $accion (juego=$juego cargador=$ac ${temp}°C corte=$cortado)"
             actual=$accion
         fi
-        printf 'accion=%s\njuego=%s\ncargador=%s\ntemperatura=%s\ncorte_por_calor=%s\n' \
-            "$actual" "$juego" "$ac" "$temp" "$cortado" > "$ESTADO"
+        escribir_estado "$actual" "$juego" "$ac" "$temp" "$cortado" "$ryzen_estado" "$gpu_gest"
         vueltas=$(( vueltas + 1 ))
         sleep 2 & wait $!
     done
@@ -113,8 +273,9 @@ servicio() {
 
 case "${1:-}" in
     servicio) servicio ;;
-    fabrica)  aplicar_fabrica ;;
+    fabrica)  cargar_config; aplicar_fabrica ;;
     estado)   cat "$ESTADO" 2>/dev/null || echo "juego-potencia no está en marcha" ;;
-    decidir)  shift; decidir "$@" ;;
-    *) echo "uso: $0 servicio|fabrica|estado|decidir JUEGO AC TEMP CORTADO" >&2; exit 2 ;;
+    limites)  cargar_config; echo "$STAPM $SLOW $FAST $TCTL $CORTE $REANUDAR" ;;
+    decidir)  cargar_config; shift; decidir "$@" ;;
+    *) echo "uso: $0 servicio|fabrica|estado|limites|decidir JUEGO AC TEMP CORTADO" >&2; exit 2 ;;
 esac

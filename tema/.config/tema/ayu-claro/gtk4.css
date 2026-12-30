@@ -1,43 +1,43 @@
-/* Ayu Light para apps GTK4 / libadwaita (Nautilus, ajustes de GNOME, etc.).
+/* Ayu Light · Obsidian Atelier para apps GTK4 / libadwaita.
  * libadwaita 1.6+ usa variables CSS en :root. Paleta: ~/.config/tema/<modo>/colores.css
  */
 :root {
-  --accent-bg-color: #fa8d3e;
+  --accent-bg-color: #c46818;
   --accent-fg-color: #ffffff;
-  --accent-color: #fa8d3e;
+  --accent-color: #c46818;
 
-  --destructive-bg-color: #e65050;
+  --destructive-bg-color: #c9383e;
   --destructive-fg-color: #ffffff;
-  --destructive-color: #e65050;
-  --success-bg-color: #86b300;
+  --destructive-color: #c9383e;
+  --success-bg-color: #4e7c10;
   --success-fg-color: #ffffff;
-  --success-color: #86b300;
-  --warning-bg-color: #f2ae49;
+  --success-color: #4e7c10;
+  --warning-bg-color: #9e6c0d;
   --warning-fg-color: #ffffff;
-  --warning-color: #f2ae49;
-  --error-bg-color: #e65050;
+  --warning-color: #9e6c0d;
+  --error-bg-color: #c9383e;
   --error-fg-color: #ffffff;
-  --error-color: #e65050;
+  --error-color: #c9383e;
 
-  --window-bg-color: #f8f9fa;
-  --window-fg-color: #5c6166;
+  --window-bg-color: #f5f6f8;
+  --window-fg-color: #1f252e;
   --view-bg-color: #ffffff;
-  --view-fg-color: #5c6166;
-  --headerbar-bg-color: #eef0f2;
-  --headerbar-fg-color: #5c6166;
-  --headerbar-border-color: #d8e3ee;
-  --headerbar-backdrop-color: #f8f9fa;
+  --view-fg-color: #1f252e;
+  --headerbar-bg-color: #eef0f4;
+  --headerbar-fg-color: #1f252e;
+  --headerbar-border-color: #dfe5ee;
+  --headerbar-backdrop-color: #f5f6f8;
   --sidebar-bg-color: #ffffff;
-  --sidebar-fg-color: #5c6166;
+  --sidebar-fg-color: #1f252e;
   --sidebar-backdrop-color: #ffffff;
-  --secondary-sidebar-bg-color: #f8f9fa;
-  --secondary-sidebar-fg-color: #5c6166;
-  --card-bg-color: #eef0f2;
-  --card-fg-color: #5c6166;
-  --dialog-bg-color: #eef0f2;
-  --dialog-fg-color: #5c6166;
-  --popover-bg-color: #eef0f2;
-  --popover-fg-color: #5c6166;
-  --thumbnail-bg-color: #eef0f2;
-  --thumbnail-fg-color: #5c6166;
+  --secondary-sidebar-bg-color: #f5f6f8;
+  --secondary-sidebar-fg-color: #1f252e;
+  --card-bg-color: #eef0f4;
+  --card-fg-color: #1f252e;
+  --dialog-bg-color: #eef0f4;
+  --dialog-fg-color: #1f252e;
+  --popover-bg-color: #eef0f4;
+  --popover-fg-color: #1f252e;
+  --thumbnail-bg-color: #eef0f4;
+  --thumbnail-fg-color: #1f252e;
 }

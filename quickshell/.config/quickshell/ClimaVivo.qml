@@ -5,16 +5,16 @@
 //   niebla                         bancos de bruma que cruzan despacio
 //   nubes                          sombras de nubes pasando sobre el paisaje
 // Como las estrellas de Escritorio.qml: solo con el espacio vacío, perfil Cristal y movimiento.
-// Debajo de los widgets del escritorio; los clics la atraviesan. Una por pantalla (shell.qml).
+// Debajo de los widgets del escritorio; los clics la atraviesan. Alojado en CapaEscritorio.qml.
 //   qs ipc call clima simular <tipo>   para verlo sin esperar al tiempo ("" vuelve al real)
 import QtQuick
 import QtQuick.Particles
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Wayland
 
-PanelWindow {
+Item {
     id: v
+    required property var screen
     readonly property var monitor: Hyprland.monitorFor(screen)
     readonly property bool vacio: (monitor?.activeWorkspace?.toplevels.values.length ?? 0) === 0
     readonly property string tipo: Clima.vivo
@@ -22,17 +22,8 @@ PanelWindow {
     readonly property bool lluvioso: tipo === "llovizna" || tipo === "lluvia" || tipo === "chubasco" || tipo === "tormenta"
     readonly property real intensidad: tipo === "llovizna" ? .35 : tipo === "lluvia" ? .7 : 1
     readonly property color claro: Paleta.sobreImagen
-
-    // Siempre mapeada: `visible` destruiría y recrearía la ventana en cada cambio de espacio, justo
-    // cuando cambian sus textos, y eso tumba Quickshell (ver Barra.qml). Se apaga solo el contenido.
-    contentItem.visible: lienzo.opacity > 0
-    color: "transparent"
-    anchors { top: true; bottom: true; left: true; right: true }
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.namespace: "quickshell-clima"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    mask: Region {}
+    readonly property bool necesario: lienzo.opacity > 0
+    visible: necesario
 
     Item {
         id: lienzo
@@ -42,7 +33,7 @@ PanelWindow {
 
         ParticleSystem {
             id: sistema
-            running: v.visible && (v.lluvioso || v.tipo === "nieve")
+            running: lienzo.opacity > 0 && (v.lluvioso || v.tipo === "nieve")
         }
 
         // ── Lluvia ──
@@ -122,7 +113,7 @@ PanelWindow {
                 tono: v.claro
                 fuerza: .11
                 NumberAnimation on x {
-                    running: v.visible
+                    running: v.necesario && v.activo && EstiloPanel.movimiento
                     loops: Animation.Infinite
                     from: -v.width * (index % 2 ? .1 : .6); to: -v.width * (index % 2 ? .6 : .1)
                     duration: 45000 + index * 13000
@@ -144,7 +135,7 @@ PanelWindow {
                 property real fase: 0
                 x: -v.width * 1.1 + v.width * 2.2 * ((fase + [.45, .7, .2][index]) % 1)
                 NumberAnimation on fase {
-                    running: v.visible
+                    running: v.necesario && v.activo && EstiloPanel.movimiento
                     loops: Animation.Infinite
                     from: 0; to: 1
                     duration: 80000 + index * 30000
@@ -161,7 +152,7 @@ PanelWindow {
         }
         Timer {
             id: proximo
-            running: v.visible && v.tipo === "tormenta"
+            running: v.necesario && v.activo && v.tipo === "tormenta"
             interval: 6000 + Math.random() * 8000
             repeat: true
             onTriggered: { interval = 6000 + Math.random() * 8000; destello.restart(); }

@@ -399,3 +399,61 @@ print(json.loads(''' + repr(json.dumps(respuestas)) + ''')[min(n,3)])
         prueba.paso++; Eventos.actualizar();
     } }
 ''')
+
+    def test_notificaciones_en_capsula_muestran_titulo_descripcion_y_expiran(self):
+        shutil.copy(QML / "Isla.qml", self.config)
+        shutil.copy(QML / "Emergentes.qml", self.config)
+        (self.config / "Notificaciones.qml").write_text('''pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Services.Notifications
+Singleton {
+    property var emergentes: []
+    property var quitadas: []
+    readonly property int urgNormal: NotificationUrgency.Normal
+    function duracion(n) { return n.expireTimeout > 0 ? n.expireTimeout * 1000 : n.urgency === NotificationUrgency.Critical ? 0 : 6000; }
+    function nombreApp(n) { return n.appName || "Aviso"; }
+    function icono(n) { return n.appIcon || ""; }
+    function quitarEmergente(n) {
+        quitadas = [...quitadas, n.id];
+        emergentes = emergentes.filter(x => x !== n);
+    }
+}
+''')
+        salida = self.ejecutar('''
+    id: prueba
+    Emergentes { id: puente }
+    readonly property var n1: ({ id: 1, appName: "Chat", summary: "<b>Título</b>", body: "Descripción\\n  <i>limpia</i> &amp; clara", image: "/tmp/a.png", appIcon: "", urgency: Notificaciones.urgNormal, expireTimeout: 0 })
+    readonly property var n2: ({ id: 2, appName: "Correo", summary: "Segundo", body: "Cuerpo 2", image: "/tmp/b.png", appIcon: "", urgency: Notificaciones.urgNormal, expireTimeout: 0 })
+    readonly property var n3: ({ id: 3, appName: "Banco", summary: "Secreto", body: "Código 123456", image: "/tmp/c.png", appIcon: "", urgency: Notificaciones.urgNormal, expireTimeout: 0 })
+    property int paso: 0
+    Timer { interval: 80; running: true; repeat: true; onTriggered: {
+        if (prueba.paso === 0) {
+            Notificaciones.emergentes = [prueba.n1];
+            prueba.comprobar(Isla.aviso === true, "debe activar el aviso en la cápsula");
+            prueba.comprobar(Isla.texto === "Título", "título limpio en la cápsula: " + Isla.texto);
+            prueba.comprobar(Isla.detalle === "Descripción limpia & clara", "descripción limpia en la cápsula: " + Isla.detalle);
+            prueba.comprobar(Isla.imagen === "/tmp/a.png", "imagen del aviso");
+            prueba.comprobar(Isla.pendientes === 0, "sin cola inicialmente");
+            Notificaciones.emergentes = [prueba.n2, prueba.n1];
+            prueba.comprobar(Isla.pendientes === 1, "segunda notificación queda en cola: " + Isla.pendientes);
+            Isla.cerrarAviso();
+            prueba.comprobar(Notificaciones.quitadas.indexOf(1) >= 0, "primera retirada de emergentes");
+            prueba.paso = 1;
+        } else if (prueba.paso === 1) {
+            if (!Isla.aviso) return;
+            prueba.comprobar(Isla.texto === "Segundo" && Isla.detalle === "Cuerpo 2", "avanza a la segunda notificación");
+            prueba.comprobar(Isla.pendientes === 0, "cola vacía al mostrar la segunda");
+            Isla.cerrarAviso();
+            prueba.comprobar(Notificaciones.quitadas.indexOf(2) >= 0, "segunda retirada de emergentes");
+            EstadoEscritorio.privacidad = true;
+            Notificaciones.emergentes = [prueba.n3];
+            prueba.comprobar(Isla.aviso === true && Isla.texto === "Banco", "privacidad solo muestra app");
+            prueba.comprobar(Isla.detalle === "" && Isla.imagen === "", "privacidad oculta descripción e imagen");
+            Isla.cerrarAviso();
+            prueba.comprobar(Notificaciones.quitadas.indexOf(3) >= 0, "tercera retirada de emergentes");
+            console.log("ORION_OK"); Qt.quit();
+        }
+    } }
+''')
+        self.assertNotIn("Binding loop", salida)

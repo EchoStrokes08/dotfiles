@@ -5,32 +5,22 @@
 // de zoom: el adaptativo que la imagen aguanta sin verse borrosa (1,12× con fondos de 1920 px, hasta 1,5× con 4K).
 // Al cambiar de wallpaper se aparta durante la transición de awww y luego la cámara entra hasta su sitio.
 // Preferencia: PreferenciasUI.panorama. Fuera con el perfil rendimiento o jugando; sin movimiento, sin deslizar.
-// Una por pantalla (shell.qml).
+// Alojado en CapaFondo.qml (un solo PanelWindow por pantalla).
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import Quickshell.Wayland
 
-PanelWindow {
+Item {
     id: pa
+    required property var screen
     readonly property var monitor: Hyprland.monitorFor(screen)
     readonly property int espacio: monitor?.activeWorkspace?.id ?? 1
     readonly property bool permitido: PreferenciasUI.panorama && EstadoEscritorio.perfil !== "rendimiento"
         && EstadoEscritorio.datos.juego_activo !== "true"
     readonly property real dpr: screen?.devicePixelRatio ?? 1
-
-    // Siempre mapeada (transparente y sin clics): mostrar/ocultar un PanelWindow con `visible` lo destruye
-    // y lo recrea, y si en ese instante cambia una imagen o un texto Quickshell se cae (26-nov, al cerrar un
-    // juego). Se apaga el contenido; tests/test_estilo.py lo vigila.
-    contentItem.visible: permitido && ruta !== ""
-    color: "transparent"
-    anchors { top: true; bottom: true; left: true; right: true }
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Background
-    WlrLayershell.namespace: "quickshell-panorama"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    mask: Region {}                              // los clics llegan al escritorio
+    readonly property bool necesario: permitido && ruta !== ""
+    visible: necesario
 
     // ── El wallpaper y su tamaño natural ────────────────────────────────
     property string ruta: ""
@@ -38,7 +28,7 @@ PanelWindow {
     property real altoNatural: 0
     Process {
         id: leer
-        running: true
+        running: pa.permitido
         command: ["sh", "-c",
             'r=$(readlink -f "$HOME/.local/state/tema/wallpaper") || exit 0; printf "%s\\n" "$r"; ' +
             'python3 -I -c "import sys; from PIL import Image; print(*Image.open(sys.argv[1]).size)" "$r" 2>/dev/null'];
@@ -102,7 +92,7 @@ PanelWindow {
             y: (pa.height - height) / 2
             width: pa.anchoBase * pa.zoomActual
             height: pa.altoBase * pa.zoomActual
-            source: pa.ruta ? "file://" + pa.ruta : ""
+            source: pa.permitido && pa.ruta ? "file://" + pa.ruta : ""
             sourceSize: Qt.size(Math.min(pa.anchoNatural, Math.ceil(pa.anchoBase * pa.zoom * pa.dpr)),
                                 Math.min(pa.altoNatural, Math.ceil(pa.altoBase * pa.zoom * pa.dpr)))
             fillMode: Image.Stretch

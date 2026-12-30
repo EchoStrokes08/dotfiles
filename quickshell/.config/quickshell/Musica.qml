@@ -2,6 +2,7 @@
 // Con mostrarLetras: true (el dashboard) enseña la letra sincronizada de lrclib.net (gratis, sin cuenta):
 // la línea actual resaltada entre la anterior y la siguiente. Se busca una vez por canción.
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -80,24 +81,36 @@ RowLayout {
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
 
-    // Carátula (o una nota si no hay)
-    ClippingRectangle {
+    // Carátula (o una nota si no hay) con halo sutil
+    Item {
         Layout.preferredWidth: musica.compacto ? 36 : 84
         Layout.preferredHeight: musica.compacto ? 36 : 84
-        radius: 12
-        color: Paleta.seleccion
-        Text {
+        MultiEffect {
             anchors.centerIn: parent
-            visible: caratula.status !== Image.Ready
-            text: ""; color: Paleta.gris
-            font { family: Paleta.fuente; pixelSize: 26 }
+            width: parent.width + 20; height: parent.height + 20
+            visible: EstiloPanel.profundidad && !musica.compacto && caratula.status === Image.Ready
+            source: caratula
+            blurEnabled: true; blur: 1; blurMax: 32
+            saturation: .4
+            opacity: .35
         }
-        Image {
-            id: caratula
+        ClippingRectangle {
             anchors.fill: parent
-            source: musica.jugador?.trackArtUrl ?? ""
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
+            radius: EstiloPanel.rControl
+            color: EstiloPanel.elevada
+            Text {
+                anchors.centerIn: parent
+                visible: caratula.status !== Image.Ready
+                text: ""; color: Paleta.gris
+                font { family: Paleta.fuente; pixelSize: musica.compacto ? 16 : 26 }
+            }
+            Image {
+                id: caratula
+                anchors.fill: parent
+                source: musica.jugador?.trackArtUrl ?? ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+            }
         }
     }
 
@@ -121,26 +134,21 @@ RowLayout {
             font { family: Paleta.fuente; pixelSize: 12; italic: true }
         }
 
-        // Controles: anterior · reproducir/pausa · siguiente
+        // Controles: botones circulares estilo IslaBoton
         RowLayout {
-            spacing: 24
+            spacing: 8
             opacity: musica.jugador ? 1 : 0.35
             Repeater {
                 model: [
-                    { icono: "", accion: () => musica.jugador?.previous() },
-                    { icono: musica.jugador?.isPlaying ? "" : "", accion: () => musica.jugador?.togglePlaying() },
-                    { icono: "", accion: () => musica.jugador?.next() }
+                    { icono: "", principal: false, accion: () => musica.jugador?.previous() },
+                    { icono: musica.jugador?.isPlaying ? "" : "", principal: true, accion: () => musica.jugador?.togglePlaying() },
+                    { icono: "", principal: false, accion: () => musica.jugador?.next() }
                 ]
-                Text {
-                    text: modelData.icono
-                    color: zona.containsMouse ? Paleta.acento : Paleta.texto
-                    font { family: Paleta.fuente; pixelSize: index === 1 ? 20 : 15 }
-                    MouseArea {
-                        id: zona
-                        anchors.fill: parent; anchors.margins: -8
-                        hoverEnabled: true
-                        onClicked: modelData.accion()
-                    }
+                IslaBoton {
+                    required property var modelData
+                    glifo: modelData.icono
+                    principal: modelData.principal
+                    onPulsado: modelData.accion()
                 }
             }
         }

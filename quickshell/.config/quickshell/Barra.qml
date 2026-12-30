@@ -113,12 +113,9 @@ PanelWindow {
                     implicitHeight: 24
                     radius: 12
                     readonly property color tono: Reunion.activa ? Paleta.peligro : EstadoEscritorio.privacidad ? Paleta.acento2 : Paleta.acento
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Qt.alpha(perfil.tono, zonaPerfil.containsMouse ? .30 : .20) }
-                        GradientStop { position: 1; color: Qt.alpha(perfil.tono, zonaPerfil.containsMouse ? .16 : .08) }
-                    }
-                    border { width: 1; color: Qt.alpha(tono, .35) }
+                    color: Qt.alpha(perfil.tono, zonaPerfil.containsMouse ? .22 : .14)
+                    border { width: 1; color: Qt.alpha(tono, .26) }
+                    Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                     Row {
                         id: filaPerfil
                         anchors.centerIn: parent
@@ -130,9 +127,9 @@ PanelWindow {
                         }
                         Text {
                             id: etiquetaPerfil
-                            text: Reunion.activa ? "Reunión " + Reunion.cuenta : EstadoEscritorio.privacidad ? "privacidad" : EstadoEscritorio.perfil
-                            color: Qt.lighter(perfil.tono, 1.15)
-                            font { family: Paleta.fuente; pixelSize: 11; bold: true }
+                            text: Reunion.activa ? "Reunión " + Reunion.cuenta : EstadoEscritorio.privacidad ? "Privacidad" : EstadoEscritorio.perfil
+                            color: Paleta.texto
+                            font { family: Paleta.fuente; pixelSize: 11; weight: Font.DemiBold }
                         }
                     }
                     MouseArea {
@@ -189,12 +186,12 @@ PanelWindow {
                     visible: islaVentana.icono !== ""
                     MultiEffect {
                         anchors.centerIn: parent
-                        width: 30; height: 30
+                        width: 28; height: 28
                         visible: EstiloPanel.profundidad && iconoVentana.status === Image.Ready
                         source: iconoVentana
                         blurEnabled: true; blur: 1; blurMax: 24
-                        saturation: .4; brightness: .2
-                        opacity: .9
+                        saturation: .35; brightness: .15
+                        opacity: .55
                     }
                     IconImage {
                         id: iconoVentana

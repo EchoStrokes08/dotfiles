@@ -133,7 +133,7 @@ PanelWindow {
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: .5; color: Qt.alpha(Qt.lighter(v.acentoPanel, 1.35), .85) }
+                    GradientStop { position: .5; color: Qt.alpha(Qt.lighter(v.acentoPanel, 1.3), .45) }
                     GradientStop { position: 1; color: "transparent" }
                 }
             }

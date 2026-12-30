@@ -11,6 +11,9 @@ hl.config({
         enable_swallow = true,
         swallow_regex  = "^(kitty)$",   -- class de las terminales que se "tragan" ventanas
     },
+    render = {
+        direct_scanout = 2,             -- auto para ventanas con content = "game" (evita copias en la iGPU)
+    },
     xwayland = {
         -- Las apps X11 se dibujan a resolución nativa en vez de estirarse ×1.5 (borrosas).
         -- Quien no sepa escalarse se verá más pequeño: Steam se corrige con

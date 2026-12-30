@@ -73,23 +73,17 @@ Superpuesta {
                 RowLayout {
                     anchors { fill: parent; leftMargin: 16 }
                     spacing: 12
-                    Rectangle {   // baldosa del icono: se enciende con la opción elegida
+                    Rectangle {   // baldosa del icono: cristal teñido al elegir
                         implicitWidth: 30; implicitHeight: 30; radius: EstiloPanel.rChip
-                        color: opcion.actual ? Qt.alpha(Paleta.acento, .16) : EstiloPanel.relleno
-                        border { width: 1; color: opcion.actual ? Qt.alpha(Paleta.acento, .55) : EstiloPanel.borde }
+                        color: opcion.actual ? Qt.alpha(Paleta.acento, .14) : EstiloPanel.relleno
+                        border { width: 1; color: opcion.actual ? Qt.alpha(Paleta.acento, .38) : EstiloPanel.borde }
                         Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
-                        RectangularShadow {
-                            anchors.fill: parent; z: -1
-                            visible: EstiloPanel.profundidad && opcion.actual
-                            radius: parent.radius; blur: 14; spread: -2
-                            color: Qt.alpha(Paleta.acento, .35)
-                        }
                         Text {
                             anchors.centerIn: parent
                             text: String.fromCodePoint(opcion.modelData.icono)
-                            color: opcion.actual ? Qt.lighter(Paleta.acento, 1.15) : Paleta.acento
+                            color: opcion.actual ? Paleta.acento : EstiloPanel.secundario
                             font { family: Paleta.fuente; pixelSize: 16 }
-                            scale: opcion.actual ? 1.12 : 1
+                            scale: opcion.actual ? 1.08 : 1
                             Behavior on scale { NumberAnimation { duration: EstiloPanel.normal; easing.type: Easing.OutBack } }
                         }
                     }

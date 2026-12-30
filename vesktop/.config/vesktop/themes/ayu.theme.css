@@ -1,26 +1,24 @@
 /**
- * @name Ayu Dark Glass
- * @author oscar
- * @description Discord (Vesktop) con la paleta Ayu de kitty y GTK
- * @version 1.0.0
+ * @name Orion Obsidian Atelier
+ * @author orion
+ * @description Discord (Vesktop) armonizado con Obsidian Atelier (kitty, GTK y Quickshell)
+ * @version 2.0.0
  */
 
-/* Discord cambia sus variables a menudo: se definen las antiguas y las del
- * "visual refresh" (2025+). Si algo queda sin pintar: Ctrl+Shift+I → inspeccionar. */
 :root,
 .theme-dark,
 .visual-refresh.theme-dark {
-  --ayu-hondo:     #0a0e12;
-  --ayu-fondo:     #0e1419;
-  --ayu-campo:     #151d25;
-  --ayu-seleccion: #243340;
-  --ayu-texto:     #e5e1cf;
-  --ayu-suave:     #b3b1ad;
-  --ayu-gris:      #5c6773;
-  --ayu-naranja:   #f19618;
-  --ayu-azul:      #36a3d9;
-  --ayu-verde:     #b8cc52;
-  --ayu-rojo:      #ff3333;
+  --ayu-hondo:     #0c0f13;
+  --ayu-fondo:     #121519;
+  --ayu-campo:     #191d24;
+  --ayu-seleccion: #252d38;
+  --ayu-texto:     #edf0f5;
+  --ayu-suave:     #b6bfcc;
+  --ayu-gris:      #9aa4b2;
+  --ayu-naranja:   #f59e2d;
+  --ayu-azul:      #4eb4eb;
+  --ayu-verde:     #a9cf54;
+  --ayu-rojo:      #ff555c;
 
   /* Fondos (clásicos) */
   --background-primary:        var(--ayu-fondo) !important;
@@ -28,8 +26,8 @@
   --background-secondary-alt:  var(--ayu-hondo) !important;
   --background-tertiary:       var(--ayu-hondo) !important;
   --background-floating:       var(--ayu-campo) !important;
-  --background-modifier-hover:    rgba(36, 51, 64, 0.5) !important;
-  --background-modifier-active:   rgba(36, 51, 64, 0.7) !important;
+  --background-modifier-hover:    rgba(237, 240, 245, 0.06) !important;
+  --background-modifier-active:   rgba(237, 240, 245, 0.10) !important;
   --background-modifier-selected: var(--ayu-seleccion) !important;
   --channeltextarea-background: var(--ayu-campo) !important;
   --input-background:           var(--ayu-campo) !important;
@@ -65,24 +63,23 @@
   --interactive-muted:  var(--ayu-gris) !important;
   --text-link:       var(--ayu-azul) !important;
 
-  /* Acento: el morado de Discord pasa a naranja Ayu */
+  /* Acento */
   --brand-500:        var(--ayu-naranja) !important;
-  --brand-560:        #d9850f !important;
+  --brand-560:        #d9871c !important;
   --brand-experiment: var(--ayu-naranja) !important;
   --control-brand-foreground: var(--ayu-naranja) !important;
   --button-filled-brand-background: var(--ayu-naranja) !important;
   --button-filled-brand-background-hover: #ffb454 !important;
-  --button-filled-brand-text: var(--ayu-hondo) !important;
+  --button-filled-brand-text: var(--ayu-fondo) !important;
   --mention-foreground: var(--ayu-naranja) !important;
-  --mention-background: rgba(241, 150, 24, 0.12) !important;
+  --mention-background: rgba(245, 158, 45, 0.12) !important;
   --status-positive: var(--ayu-verde) !important;
   --status-danger:   var(--ayu-rojo) !important;
 
-  --scrollbar-auto-thumb: var(--ayu-seleccion) !important;
-  --scrollbar-thin-thumb: var(--ayu-seleccion) !important;
-  --border-subtle: var(--ayu-seleccion) !important;
-  --border-faint:  var(--ayu-campo) !important;
+  --scrollbar-auto-thumb: rgba(237, 240, 245, 0.18) !important;
+  --scrollbar-thin-thumb: rgba(237, 240, 245, 0.18) !important;
+  --border-subtle: rgba(237, 240, 245, 0.08) !important;
+  --border-faint:  rgba(237, 240, 245, 0.05) !important;
 }
 
-/* Selección de texto */
-::selection { background: rgba(241, 150, 24, 0.3); }
+::selection { background: rgba(245, 158, 45, 0.28); }

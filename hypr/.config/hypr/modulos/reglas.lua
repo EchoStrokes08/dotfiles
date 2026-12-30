@@ -23,25 +23,35 @@ hl.window_rule({
     float = true,
 })
 
--- Roblox (Sober): tearing permitido = menor latencia de entrada
+-- Roblox (Sober): tearing permitido = menor latencia de entrada, content = "game" para direct scanout
 hl.window_rule({
-    name  = "roblox-sober-immediate",
-    match = { class = "^(org.vinegarhq.Sober)$" },
+    name      = "roblox-sober-immediate",
+    match     = { class = "^(org.vinegarhq.Sober)$" },
     immediate = true,
+    content   = "game",
+    opaque    = true,
+    no_blur   = true,
+    no_shadow = true,
+    no_anim   = true,
 })
 
--- Juegos de Steam con Proton (Overcooked, Geometry Dash…) y gamescope: igual, tearing permitido
+-- Juegos de Steam con Proton (Overcooked, Geometry Dash…), Wine/Heroic y gamescope
 hl.window_rule({
-    name  = "steam-juegos-immediate",
-    match = { class = "^(steam_app_[0-9]+|steam_app_default|gamescope|.+\\.[eE][xX][eE])$" },   -- + Wine/Heroic
+    name      = "steam-juegos-immediate",
+    match     = { class = "^(steam_app_[0-9]+|steam_app_default|gamescope|.+\\.[eE][xX][eE])$" },   -- + Wine/Heroic
     immediate = true,
+    content   = "game",
+    opaque    = true,
+    no_blur   = true,
+    no_shadow = true,
+    no_anim   = true,
 })
 
 -- Blur detrás de la barra, avisos y el centro de control: solo bajo las islas y tarjetas (≥ 0.92 de opacidad).
 -- Su sombra (hasta ~0.58 sumada a otra capa) queda por debajo de ignore_alpha: sin «marco fantasma».
 hl.layer_rule({
     name         = "quickshell-blur",
-    match        = { namespace = "^quickshell-(barra|osd|notificaciones|centro)$" },
+    match        = { namespace = "^quickshell-(barra|osd|notificaciones|centro|audifonos|unidad|descarga|grabacion|ayuda-super)$" },
     blur         = true,
     ignore_alpha = 0.6,
 })
@@ -152,8 +162,8 @@ hl.layer_rule({
 })
 hl.layer_rule({ name = "anim-lanzamiento", match = { namespace = "^quickshell-lanzamiento$" }, no_anim = true })   -- sale justo del icono
 hl.layer_rule({ name = "anim-bienvenida", match = { namespace = "^quickshell-bienvenida$" }, no_anim = true })   -- negro desde el primer fotograma
-hl.layer_rule({ name = "anim-fondo-vivo", match = { namespace = "^quickshell-fondo-vivo$" }, no_anim = true })   -- copia del wallpaper: aparece sin fundido
-hl.layer_rule({ name = "anim-panorama", match = { namespace = "^quickshell-panorama$" }, no_anim = true })   -- el panorama: igual que awww al aparecer
+hl.layer_rule({ name = "anim-fondo", match = { namespace = "^quickshell-fondo$" }, no_anim = true })   -- capa unificada de fondo (FondoVivo + Panorama + CieloSolar)
+hl.layer_rule({ name = "anim-esquinas", match = { namespace = "^quickshell-esquinas$" }, no_anim = true })
 hl.layer_rule({ name = "anim-seleccion", match = { namespace = "^(selection|hyprpicker)$" }, no_anim = true })
 
 -- Editor de capturas (satty, SUPER+SHIFT+A): flotante y centrado, sin transparencia

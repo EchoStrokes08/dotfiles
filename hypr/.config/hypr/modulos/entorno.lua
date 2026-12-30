@@ -23,5 +23,16 @@ hl.env("XKB_DEFAULT_LAYOUT", "latam")
 -- Textos de las apps en español (Thunar, GTK, Qt…). Solo LC_MESSAGES: LANG sigue en C.UTF-8 para que
 -- números, fechas y la salida de los scripts no cambien. Los servicios de systemd/D-Bus lo toman de
 -- ~/.config/environment.d/81-idioma.conf. Ojo: nmcli traduce «yes» → «sí»; quien lo lea, con LC_ALL=C.
-hl.env("LC_MESSAGES", "es_MX.UTF-8")
-hl.env("LANGUAGE",    "es_MX:es")
+hl.env("LC_MESSAGES", "es_CO.UTF-8")
+hl.env("LANGUAGE",    "es_CO:es")
+
+-- Wayland nativo y aceleración de hardware (AMD Radeon 610M / RDNA2)
+hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
+hl.env("ELECTRON_OZONE_PLATFORM_HINT",        "auto")
+hl.env("SDL_VIDEODRIVER",                     "wayland,x11")
+hl.env("LIBVA_DRIVER_NAME",                   "radeonsi")
+hl.env("VDPAU_DRIVER",                        "radeonsi")
+hl.env("AMD_VULKAN_ICD",                      "RADV")
+hl.env("MESA_SHADER_CACHE_MAX_SIZE",          "12G")
+hl.env("MESA_GLSL_CACHE_MAX_SIZE",            "12G")
+hl.env("PROTON_USE_NTSYNC",                   "1")

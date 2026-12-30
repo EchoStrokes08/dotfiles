@@ -42,24 +42,32 @@ Singleton {
     readonly property var escalaEspacio: [0, 1, 1.5, 2, 4, 8, 12, 16, 24, 32, 40, 48, 56]
 
     // ── Capas: el texto a distintas opacidades sobre el fondo del panel ──
-    readonly property color relleno:       Qt.alpha(Paleta.texto, .04)   // fondo de tarjeta o control en reposo
-    readonly property color rellenoActivo: Qt.alpha(Paleta.texto, .08)   // encima, elegido
-    readonly property color borde:         Qt.alpha(Paleta.texto, .08)   // contorno de tarjeta
-    readonly property color bordeFuerte:   Qt.alpha(Paleta.texto, .14)   // contorno de campo o control
-    readonly property color velo:          Qt.alpha(Paleta.texto, .25)   // separadores marcados, pistas de deslizador
+    readonly property bool fondoClaro: Paleta.fondo.hslLightness > .5
+    readonly property color relleno:       Qt.alpha(Paleta.texto, .035)   // fondo de tarjeta o control en reposo
+    readonly property color rellenoActivo: Qt.alpha(Paleta.texto, fondoClaro ? .07 : .075)   // encima, elegido
+    readonly property color borde:         Qt.alpha(Paleta.texto, fondoClaro ? .09 : .075)   // contorno de tarjeta
+    readonly property color bordeFuerte:   Qt.alpha(Paleta.texto, fondoClaro ? .15 : .125)   // contorno de campo o control
+    readonly property color velo:          Qt.alpha(Paleta.texto, .22)   // separadores marcados, pistas de deslizador
     readonly property color apagado:       Qt.alpha(Paleta.texto, .45)   // desactivado, marcadores de posición
     readonly property color secundario:    Qt.alpha(Paleta.texto, .85)   // texto de apoyo sobre resaltado
     // Opacos (mezclados con el fondo): para texto tenue y superficies elevadas
     // Sobre fondo claro hace falta más texto para el mismo contraste (≥ 4,5:1, tests/test_estilo.py)
-    readonly property bool fondoClaro: Paleta.fondo.hslLightness > .5
     readonly property color tenue: Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, fondoClaro ? .82 : .68))
-    readonly property color superficie: Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, .035))
-    readonly property color elevada: Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, .065))
-    // Selección: superficie neutra con un susurro del acento y un borde de acento. Un tinte fuerte
+    readonly property color superficie: fondoClaro
+        ? Qt.tint(Paleta.fondo, Qt.alpha("white", .65))
+        : Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, .04))
+    readonly property color elevada: fondoClaro
+        ? Qt.tint(Paleta.fondo, Qt.alpha("white", .90))
+        : Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, .075))
+    // Selección: superficie neutra con un susurro del acento y un borde fino del acento. Un tinte fuerte
     // del acento sobre un fondo oscuro se vuelve marrón con acentos cálidos (fase 5.3 de ORION).
-    readonly property color seleccionado: Qt.tint(elevada, Qt.alpha(Paleta.acento, .07))
-    readonly property color seleccionadoEncima: Qt.tint(Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, .10)), Qt.alpha(Paleta.acento, .09))
-    readonly property color bordeSeleccion: Qt.alpha(Paleta.acento, .8)
+    readonly property color seleccionado: Qt.tint(elevada, Qt.alpha(Paleta.acento, fondoClaro ? .08 : .06))
+    readonly property color seleccionadoEncima: Qt.tint(elevada, Qt.alpha(Paleta.acento, fondoClaro ? .13 : .10))
+    readonly property color bordeSeleccion: Qt.alpha(Paleta.acento, fondoClaro ? .48 : .42)
+    // Óptica: brillos especulares y sombras calibradas por luminosidad (Obsidian Atelier)
+    readonly property color brilloSuperior: Qt.alpha(fondoClaro ? "white" : Paleta.texto, fondoClaro ? .85 : .22)
+    readonly property color sombra: Qt.alpha("black", fondoClaro ? .14 : .46)
+    readonly property color sombraSuave: Qt.alpha("black", fondoClaro ? .08 : .26)
 
     // ── Efectos según el perfil ────────────────────────────────────────
     readonly property bool movimiento: !Paleta.reducirMovimiento && EstadoEscritorio.perfil !== "minimo"
@@ -77,8 +85,8 @@ Singleton {
         && EstadoEscritorio.datos.juego_activo !== "true"
     // ¿Hay blur de Hyprland detrás de los paneles? Lo apagan los mismos casos y además el perfil lectura (politicas.lua)
     readonly property bool conBlur: efectos && EstadoEscritorio.perfil === "cristal"
-    // Opacidad del cristal de los paneles: con blur basta 0.93 para que no se lea lo de detrás; sin blur, opaco
-    readonly property real opacidadPanel: conBlur ? 0.93 : 1.0
+    // Opacidad del cristal de los paneles: con blur basta 0.93–0.94 para que no se lea lo de detrás; sin blur, opaco
+    readonly property real opacidadPanel: conBlur ? (fondoClaro ? 0.94 : 0.93) : 1.0
 
     // ── Movimiento (ms). 0 cuando el perfil apaga las animaciones ──────
     // rápido: hover, pulsar, colores · normal: abrir y cerrar paneles, cambiar de página · lento: elementos grandes

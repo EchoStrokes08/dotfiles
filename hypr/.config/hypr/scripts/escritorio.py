@@ -114,6 +114,7 @@ def diagnostico():
         ("Unidades fallidas del sistema", ["systemctl", "--failed", "--no-legend", "--no-pager"], lambda x: str(len(x.splitlines()))),
         ("Unidades fallidas del usuario", ["systemctl", "--user", "--failed", "--no-legend", "--no-pager"], lambda x: str(len(x.splitlines()))),
         ("Perfil de energía", ["powerprofilesctl", "get"], str),
+        ("Rendimiento en juegos", [str(Path(__file__).with_name("juego-energia.sh")), "diagnostico", "--resumen"], str),
         ("Replay", [str(Path(__file__).with_name("replay.sh")), "estado"], str),
         ("Estado del bloqueo", ["qs", "ipc", "call", "bloqueo", "estado"], str),
     ]

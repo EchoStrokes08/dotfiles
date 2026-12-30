@@ -40,7 +40,7 @@ Flickable {
             Rectangle {
                 Layout.alignment: Qt.AlignTop
                 implicitWidth: 36; implicitHeight: 36; radius: EstiloPanel.rControl
-                color: EstiloPanel.elevada
+                color: fila.atencion ? Qt.alpha(fila.tono, .14) : EstiloPanel.rellenoActivo
                 Text { anchors.centerIn: parent; text: String.fromCodePoint(parseInt(fila.dato.glifo || "f05e0",16)); color: fila.atencion ? fila.tono : EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 16 } }
             }
             ColumnLayout {
@@ -64,14 +64,21 @@ Flickable {
         spacing: 16
         RowLayout {
             Layout.fillWidth: true
+            spacing: 12
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                Text { text: !salud.datos ? "Revisando tu equipo…" : salud.alertas.length ? "Tu equipo necesita atención" : "Tu equipo está en orden"; color: Paleta.texto; font { family: Paleta.fuente; pixelSize: 20; bold: true } }
-                Text { text: !salud.datos ? "Recopilando las comprobaciones" : salud.alertas.length ? salud.alertas.length + " avisos · " + salud.rutina.length + " comprobaciones sin alertas" : "Sin alertas en las comprobaciones disponibles"; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 13 } }
+                Text { Layout.fillWidth: true; elide: Text.ElideRight; text: !salud.datos ? "Revisando tu equipo…" : salud.alertas.length ? "Tu equipo necesita atención" : "Tu equipo está en orden"; color: Paleta.texto; font { family: Paleta.fuente; pixelSize: 20; weight: Font.DemiBold } }
+                Text { Layout.fillWidth: true; elide: Text.ElideRight; text: !salud.datos ? "Recopilando las comprobaciones" : salud.alertas.length ? salud.alertas.length + " avisos · " + salud.rutina.length + " comprobaciones sin alertas" : "Sin alertas en las comprobaciones disponibles"; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 13 } }
             }
-            BotonCompacto { text: "Revisar"; onClicked: salud.revisar() }
-            BotonCompacto { text: "Mantenimiento"; onClicked: salud.mantenimiento = !salud.mantenimiento }
+            Item { Layout.fillWidth: true }
+            RowLayout {
+                Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                Layout.fillWidth: false
+                spacing: 8
+                BotonCompacto { text: "Revisar"; onClicked: salud.revisar() }
+                BotonCompacto { text: "Mantenimiento"; destacado: salud.mantenimiento; onClicked: salud.mantenimiento = !salud.mantenimiento }
+            }
         }
         GridLayout {
             Layout.fillWidth: true
@@ -80,7 +87,7 @@ Flickable {
             Repeater {
                 model: [
                     {nombre:"Procesador",valor:Math.round(Sistema.cpu*100)+"%",uso:Sistema.cpu,detalle:"Carga actual",alerta:Sistema.cpu>.85,critico:Sistema.cpu>.95},
-                    {nombre:"Memoria",valor:Math.round(Sistema.ram*100)+"%",uso:Sistema.ram,detalle:"RAM en uso",alerta:Sistema.ram>.85,critico:Sistema.ram>.95},
+                    {nombre:"Memoria",valor:Math.round(Sistema.ram*100)+"%",uso:Sistema.ram,detalle:Sistema.ramTotalGiB>0 ? Sistema.ramUsadaGiB.toFixed(1)+" / "+Sistema.ramTotalGiB.toFixed(0)+" GiB" : "RAM en uso",alerta:Sistema.ram>.85,critico:Sistema.ram>.95},
                     {nombre:"Temperatura",valor:Math.round(Sistema.temp)+"°",uso:Sistema.temp/100,detalle:"Del procesador",alerta:Sistema.temp>=80,critico:Sistema.temp>=90},
                     {nombre:"Batería",valor:salud.carga>=0 ? Math.round(salud.carga)+"%" : "—",uso:Math.max(0,salud.carga)/100,detalle:UPower.onBattery ? "Con batería" : "Conectado a corriente",alerta:salud.carga>=0 && salud.carga<=15,critico:salud.carga>=0 && salud.carga<=5}
                 ]
@@ -102,38 +109,65 @@ Flickable {
                         radius: metrica.radius; blur: 24; spread: -4
                         color: Qt.alpha(metrica.tono, .30)
                     }
-                    Text { text: metrica.modelData.nombre; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 12 } }
-                    Text { text: metrica.modelData.valor; color: metrica.modelData.alerta ? metrica.tono : Paleta.texto; font { family: Paleta.fuente; pixelSize: 26; bold: true; features: { "tnum": 1 } } }
+                    Etiqueta { text: metrica.modelData.nombre.toUpperCase() }
+                    Text { text: metrica.modelData.valor; color: metrica.modelData.alerta ? metrica.tono : Paleta.texto; font { family: Paleta.fuente; pixelSize: 26; weight: Font.DemiBold; features: { "tnum": 1 } } }
                     Item {
                         Layout.fillWidth: true
                         implicitHeight: 6
                         readonly property real fraccion: Math.min(1, Math.max(0, metrica.modelData.uso))
-                        Rectangle { anchors.fill: parent; radius: height / 2; color: EstiloPanel.borde }
+                        Rectangle { anchors.fill: parent; radius: height / 2; color: EstiloPanel.rellenoActivo }
                         RectangularShadow {
                             width: barraUso.width; height: parent.height
                             visible: EstiloPanel.profundidad && metrica.modelData.alerta
                             radius: height / 2; blur: 10
-                            color: Qt.alpha(metrica.tono, .6)
+                            color: Qt.alpha(metrica.tono, .50)
                         }
                         Rectangle {
                             id: barraUso
                             width: Math.max(height, parent.width * parent.fraccion); height: parent.height; radius: height / 2
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
-                                GradientStop { position: 0; color: metrica.modelData.alerta ? Qt.alpha(metrica.tono, .55) : Qt.alpha(Paleta.texto, .14) }
-                                GradientStop { position: 1; color: metrica.modelData.alerta ? Qt.lighter(metrica.tono, 1.12) : Qt.alpha(Paleta.texto, .42) }
+                                GradientStop { position: 0; color: metrica.modelData.alerta ? Qt.alpha(metrica.tono, .65) : Qt.alpha(Paleta.texto, .20) }
+                                GradientStop { position: 1; color: metrica.modelData.alerta ? metrica.tono : Qt.alpha(Paleta.texto, .55) }
                             }
                             Behavior on width { NumberAnimation { duration: EstiloPanel.lento; easing.type: Easing.OutCubic } }
                         }
-                        Rectangle {   // punta: un punto de luz al final del relleno
-                            width: 8; height: 8; radius: height / 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: barraUso.width - width / 2 - 1
-                            color: metrica.modelData.alerta ? Qt.lighter(metrica.tono, 1.4) : Qt.alpha(Paleta.texto, .7)
-                            border { width: 1; color: Qt.alpha("white", .35) }
-                        }
                     }
                     Text { text: metrica.modelData.detalle; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 11 } }
+                }
+            }
+        }
+        // Telemetría compacta de GPU (VRAM dedicada + GTT compartida)
+        TarjetaPanel {
+            id: tarjetaGpu
+            Layout.fillWidth: true
+            visible: Sistema.gpuVramTotalMiB > 0
+            relleno: 12
+            espaciado: 8
+            readonly property bool alerta: Sistema.gpuVram >= .85
+            readonly property bool critico: Sistema.gpuVram >= .95
+            readonly property color tono: critico ? Paleta.peligro : Paleta.aviso
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Etiqueta { text: "VRAM RADEON" }
+                Item { Layout.fillWidth: true }
+                Text {
+                    text: `${Sistema.gpuVramUsadaMiB} / ${Sistema.gpuVramTotalMiB} MiB`
+                        + (Sistema.gpuGttUsadaMiB > 0 ? `  ·  GTT ${Sistema.gpuGttUsadaMiB} MiB` : "")
+                    color: tarjetaGpu.alerta ? tarjetaGpu.tono : EstiloPanel.tenue
+                    font { family: Paleta.fuente; pixelSize: 12; weight: tarjetaGpu.alerta ? Font.DemiBold : Font.Normal; features: { "tnum": 1 } }
+                }
+            }
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: 6
+                Rectangle { anchors.fill: parent; radius: height / 2; color: EstiloPanel.rellenoActivo }
+                Rectangle {
+                    width: Math.max(height, parent.width * Math.min(1, Math.max(0, Sistema.gpuVram)))
+                    height: parent.height; radius: height / 2
+                    color: tarjetaGpu.alerta ? tarjetaGpu.tono : Paleta.acento2
+                    Behavior on width { NumberAnimation { duration: EstiloPanel.lento; easing.type: Easing.OutCubic } }
                 }
             }
         }
@@ -150,6 +184,8 @@ Flickable {
             RowLayout {
                 BotonCompacto { text: "Actualizar con seguridad"; onClicked: salud.actualizarSistema() }
                 BotonCompacto { visible: !!salud.datos?.ultima_actualizacion?.pre; text: "Deshacer última actualización"; onClicked: salud.deshacerActualizacion() }
+                BotonCompacto { text: "Diagnóstico"; onClicked: salud.ejecutar(["kitty", "--class", "kitty-salud", "-e", "sh", "-c", "~/.config/hypr/scripts/orion-bench.sh; echo; read -rp 'Enter para cerrar ' _"]) }
+                BotonCompacto { text: "Optimizar sistema"; onClicked: salud.ejecutar(["kitty", "--class", "kitty-salud", "-e", "sh", "-c", "~/dotfiles/instalar/optimizar-sistema.sh; echo; read -rp 'Enter para cerrar ' _"]) }
             }
         }
         RowLayout {

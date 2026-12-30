@@ -107,25 +107,24 @@ PanelWindow {
     visible: false
     color: "transparent"
     anchors.top: true
-    implicitWidth: 440
-    implicitHeight: 196
+    implicitWidth: 488
+    implicitHeight: 252
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-unidad"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region { item: tarjeta }
 
-    Rectangle {
+    Item {
         id: tarjeta
-        width: parent.width - 16; height: 136
+        width: parent.width - 64; height: 136
         anchors.horizontalCenter: parent.horizontalCenter
         y: 46 + (1 - c.p) * -40
         opacity: Math.min(1, c.p * 1.6)
-        scale: .7 + .3 * c.p
+        scale: .72 + .28 * c.p
         transformOrigin: Item.Top
-        radius: EstiloPanel.rPanel
-        color: EstiloPanel.superficie
-        border { width: 1; color: EstiloPanel.borde }
+
+        FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: Paleta.acento }
 
         MouseArea { id: zona; anchors.fill: parent; hoverEnabled: true }
 
@@ -198,12 +197,18 @@ PanelWindow {
         property string texto: ""
         property bool principal: false
         signal pulsado()
-        width: filaB.implicitWidth + 28; height: 36
+        width: filaB.implicitWidth + 28; height: 34
         radius: height / 2
-        color: principal ? Qt.alpha(Paleta.acento, zonaB.containsMouse ? .3 : .2)
-                         : zonaB.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
-        border { width: 1; color: principal ? Qt.alpha(Paleta.acento, .45) : EstiloPanel.borde }
+        color: principal
+            ? (zonaB.containsMouse ? EstiloPanel.seleccionadoEncima : EstiloPanel.seleccionado)
+            : zonaB.containsMouse ? EstiloPanel.elevada : EstiloPanel.superficie
+        border {
+            width: 1
+            color: principal ? Qt.alpha(Paleta.acento, zonaB.containsMouse ? .62 : .46)
+                : zonaB.containsMouse ? EstiloPanel.bordeFuerte : EstiloPanel.borde
+        }
         Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+        Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
         Row {
             id: filaB
             anchors.centerIn: parent
@@ -211,14 +216,14 @@ PanelWindow {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: String.fromCodePoint(b.glifo)
-                color: b.principal ? Paleta.acento : Paleta.texto
-                font { family: Paleta.mono; pixelSize: 14 }
+                color: b.principal ? Paleta.acento : EstiloPanel.secundario
+                font { family: Paleta.mono; pixelSize: 13 }
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: b.texto
                 color: Paleta.texto
-                font { family: Paleta.fuente; pixelSize: 13; weight: Font.DemiBold }
+                font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold }
             }
         }
         MouseArea { id: zonaB; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.pulsado() }

@@ -5,31 +5,23 @@
 // Es una capa "bottom": queda por encima del wallpaper y por debajo de las ventanas, y no recibe
 // clics (mask vacía), así que el escritorio se comporta igual que antes.
 // El texto va siempre en claro con sombra: se lee sobre cualquier wallpaper, con tema claro u oscuro.
+// Alojado en CapaEscritorio.qml (un solo PanelWindow por pantalla).
 //   qs ipc call escritorio toggle   → esconder/mostrar los widgets (hasta cerrar sesión)
 import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Wayland
 
-PanelWindow {
+Item {
     id: v
+    required property var screen
     property bool activado: true            // lo cambia shell.qml (IPC escritorio toggle)
 
     readonly property var monitor: Hyprland.monitorFor(screen)
     readonly property bool vacio: (monitor?.activeWorkspace?.toplevels.values.length ?? 0) === 0
     readonly property bool mostrar: activado && vacio
-
-    // Siempre mapeada: `visible` destruiría y recrearía la ventana en cada cambio de espacio, justo
-    // cuando cambian sus textos, y eso tumba Quickshell (ver Barra.qml). Se apaga solo el contenido.
-    contentItem.visible: todo.opacity > 0
-    color: "transparent"
-    anchors { top: true; bottom: true; left: true; right: true }
-    exclusionMode: ExclusionMode.Ignore
-    mask: Region {}                          // sin zona de clic: todo pasa al fondo
-    WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.namespace: "quickshell-escritorio"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    readonly property bool necesario: todo.opacity > 0 || cielo.opacity > 0
+    visible: necesario
 
     SystemClock { id: reloj; precision: SystemClock.Minutes }
 
@@ -229,7 +221,7 @@ PanelWindow {
         }
         Repeater {
             id: estrellas
-            model: cielo.estrellas
+            model: cielo.visible ? cielo.estrellas : []
             Item {
                 required property var modelData
                 property real brillo: modelData.brillo

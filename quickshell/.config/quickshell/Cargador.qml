@@ -94,6 +94,8 @@ Singleton {
         sh("~/.config/hypr/scripts/inactividad.sh red");
     }
 
+    readonly property string comprobacionJuego: "(gamemoded -s 2>/dev/null | grep -q 'is active' || [ -e \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/juego-activo\" ])"
+
     Process {
         id: leerPerfil
         command: ["powerprofilesctl", "get"]
@@ -101,8 +103,8 @@ Singleton {
             onStreamFinished: {
                 const p = this.text.trim();
                 if (p && p !== "power-saver") c.perfilAntes = p;   // si ya estaba en ahorro, recuerda el último normal
-                // Jugando (gamemode activo) no se baja a ahorro: lo devuelve juego-energia.sh al terminar
-                c.sh("gamemoded -s 2>/dev/null | grep -q 'is active' || powerprofilesctl set power-saver");
+                // Jugando (gamemode o juego-activo) no se baja a ahorro: lo devuelve juego-energia.sh al terminar
+                c.sh(`${c.comprobacionJuego} || powerprofilesctl set power-saver`);
             }
         }
     }
@@ -117,8 +119,8 @@ Singleton {
         c.cargaAvisada = !c.conBateria && (c.estado === UPowerDeviceState.FullyCharged || c.estado === UPowerDeviceState.PendingCharge);
         c.avisado = c.conBateria ? [5, 10, 20, 101].find(u => c.porcentaje <= u) : 101;
         if (c.conBateria)
-            c.sh("gamemoded -s 2>/dev/null | grep -q 'is active' || powerprofilesctl set power-saver");
+            c.sh(`${c.comprobacionJuego} || powerprofilesctl set power-saver`);
         else
-            c.sh(`gamemoded -s 2>/dev/null | grep -q 'is active' || powerprofilesctl set ${c.perfilAntes}`);
+            c.sh(`${c.comprobacionJuego} || powerprofilesctl set ${c.perfilAntes}`);
     }
 }

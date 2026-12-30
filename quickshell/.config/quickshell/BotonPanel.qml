@@ -28,7 +28,7 @@ Button {
     hoverEnabled: true
     Accessible.name: text
     opacity: enabled ? 1 : .42
-    scale: down ? .965 : 1
+    scale: down ? .97 : 1
     Behavior on scale { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
     Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido } }
     readonly property color tinteReal: confirmando ? Paleta.peligro : tinte
@@ -52,7 +52,7 @@ Button {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: b.simbolo !== ""
                 text: b.simbolo
-                color: b.destacado || b.confirmando || b.hovered ? Qt.lighter(b.tinteReal, 1.08) : Qt.alpha(b.tinteReal, .85)
+                color: b.destacado || b.confirmando || b.hovered ? b.tinteReal : Qt.alpha(b.tinteReal, .85)
                 font { family: Paleta.fuente; pixelSize: 14 }
                 Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
             }
@@ -60,7 +60,7 @@ Button {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, contenido.width - (icono.visible ? icono.implicitWidth + 8 : 0))
                 text: b.text
-                color: b.confirmando ? Qt.lighter(Paleta.peligro, 1.1) : b.destacado || b.hovered ? Paleta.texto : EstiloPanel.tenue
+                color: b.confirmando ? Paleta.peligro : b.destacado || b.hovered ? Paleta.texto : EstiloPanel.secundario
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
                 font { family: EstiloPanel.fuente; pixelSize: 12; weight: b.destacado || b.confirmando ? Font.DemiBold : Font.Medium }

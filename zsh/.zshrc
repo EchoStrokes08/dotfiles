@@ -24,9 +24,26 @@ export BAT_THEME=ansi         # bat usa los 16 colores de kitty → sigue al tem
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"   # páginas man con colores
 export MANROFFOPT="-c"
 
-# ── 2. Completado ───────────────────────────────────────────────────────
+# ── 2. Completado (cacheado: reconstruye zcompdump solo cada 24 h) ────────
 autoload -Uz compinit
-compinit -d ~/.cache/zcompdump
+if [[ ! -f ~/.cache/zcompdump || -n ~/.cache/zcompdump(#qNmh+24) ]]; then
+  compinit -d ~/.cache/zcompdump
+else
+  compinit -C -d ~/.cache/zcompdump
+fi
+
+# Helper: cachear salida de `<tool> init zsh` y regenerar solo si el binario cambia
+_zsh_init_cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh-init
+_cache_init() {
+  local name=$1 bin=$2; shift 2
+  (( $+commands[$bin] )) || return 1
+  local cache="$_zsh_init_cache/$name.zsh"
+  if [[ ! -s $cache || $commands[$bin] -nt $cache ]]; then
+    mkdir -p "$_zsh_init_cache"
+    "$@" >| "$cache" 2>/dev/null || { rm -f "$cache"; return 1; }
+  fi
+  source "$cache"
+}
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'   # sin distinguir mayúsculas
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
 zstyle ':completion:*' menu no                               # el menú lo pone fzf-tab
@@ -66,15 +83,15 @@ export FZF_CTRL_T_COMMAND=$FZF_DEFAULT_COMMAND
 export FZF_CTRL_T_OPTS="--preview 'bat -n --color=always --line-range :200 {}'"
 export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git'
 export FZF_ALT_C_OPTS="--preview 'eza --tree --level=2 --icons --color=always {}'"
-source <(fzf --zsh)            # Ctrl+T archivos · Alt+C carpetas (Ctrl+R lo toma atuin, abajo)
+_cache_init fzf fzf fzf --zsh            # Ctrl+T archivos · Alt+C carpetas (Ctrl+R lo toma atuin, abajo)
 
 # atuin: Ctrl+R pasa a ser un buscador del historial con contexto (carpeta, cuándo, cuánto tardó, si falló).
 # Dentro: Ctrl+R cambia el filtro (global → esta sesión → esta carpeta), Enter ejecuta, Tab lo deja para editar.
 # ↑/↓ siguen siendo la búsqueda por lo ya escrito (--disable-up-arrow). Config: ~/.config/atuin/config.toml
 # Va DESPUÉS de fzf para quedarse con Ctrl+R. Estadísticas: atuin stats
-(( $+commands[atuin] )) && eval "$(atuin init zsh --disable-up-arrow)"
+_cache_init atuin atuin atuin init zsh --disable-up-arrow
 
-eval "$(zoxide init zsh --cmd cd)"   # cd aprende tus carpetas: "cd dot" → ~/dotfiles; cdi = menú
+_cache_init zoxide zoxide zoxide init zsh --cmd cd   # cd aprende tus carpetas: "cd dot" → ~/dotfiles; cdi = menú
 
 # ── 5. Alias y teclas ───────────────────────────────────────────────────
 alias ls='eza --icons --group-directories-first'
@@ -90,6 +107,8 @@ alias actualizar='yay -Syu'
 alias dns-cifrado='~/.config/hypr/scripts/dns-cifrado.sh'   # on · off (Wi-Fi con portal) · estado
 alias opera-sync='~/.config/hypr/scripts/opera-gx.py --sincronizar'   # deja el tema del sistema listo en Opera sin cerrarlo (se ve al próximo arranque)
 alias opera-reset='~/.config/hypr/scripts/opera-gx.py --reiniciar'    # reaplica el tema ya mismo: reinicia Opera restaurando la sesión
+alias orion-bench='~/.config/hypr/scripts/orion-bench.sh'
+alias orion-optimizar='~/dotfiles/instalar/optimizar-sistema.sh'
 
 # y: abre yazi (gestor de archivos) y al salir con q te deja en la carpeta donde estabas
 # (Q sale sin cambiar de carpeta). yazi escribe la carpeta final en un archivo temporal.
@@ -152,7 +171,7 @@ bindkey '^[OA'     history-substring-search-up
 bindkey '^[OB'     history-substring-search-down
 
 # ── 6. Prompt y bienvenida ──────────────────────────────────────────────
-eval "$(starship init zsh)"          # config: ~/.config/starship.toml
+[[ $TERM != dumb ]] && _cache_init starship starship starship init zsh   # config: ~/.config/starship.toml
 
 # fastfetch solo en una kitty interactiva (no en scripts ni dentro de nvim)
 [[ -o interactive && $TERM == xterm-kitty && -z $NVIM ]] && fastfetch

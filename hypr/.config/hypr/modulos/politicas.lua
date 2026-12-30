@@ -5,15 +5,24 @@ M.perfiles = { cristal = true, lectura = true, minimo = true, rendimiento = true
 -- y los que van dentro de gamescope (FSR, scripts/juego-fsr.sh). También Wine: sus ventanas X11 llevan
 -- de class el ejecutable («juego.exe»), y Heroic (Epic/GOG) marca el proceso con HEROIC_APP_NAME
 -- (con GE-Proton vía umu la class puede ser «steam_app_default»).
+local EMULADORES = {
+    lutris = true, retroarch = true, rpcs3 = true, pcsx2 = true, ["pcsx2-qt"] = true,
+    ["dolphin-emu"] = true, ppsspp = true, ppssppsdl = true, cemu = true,
+    prismlauncher = true, ["org.prismlauncher.prismlauncher"] = true,
+}
 function M.es_juego(clase, entorno)
+    local c = type(clase) == "string" and clase:lower() or nil
     return clase == "org.vinegarhq.Sober" or clase == "gamescope"
-        or (type(clase) == "string" and (clase:match("^steam_app_%d+$") ~= nil
-            or clase == "steam_app_default" or clase:lower():match("^[^/]+%.exe$") ~= nil))
-        or (type(entorno) == "string" and (("\0" .. entorno):match("%zSteamAppId=[1-9]%d*%z") ~= nil
+        or (c ~= nil and (EMULADORES[c] == true
+            or c:match("^steam_app_%d+$") ~= nil
+            or c == "steam_app_default" or c:match("^[^/]+%.exe$") ~= nil))
+        or (type(entorno) == "string" and (entorno:find("libgamemodeauto", 1, true) ~= nil
+            or ("\0" .. entorno):match("%zSteamAppId=[1-9]%d*%z") ~= nil
             or ("\0" .. entorno):match("%zHEROIC_APP_NAME=[^%z]") ~= nil))
 end
 M.base = {
     general = { gaps_in = 4, gaps_out = 8, border_size = 2 },
+    render = { direct_scanout = 2 }, -- auto para ventanas con content = "game"
     animations = { enabled = true },
     -- Cursor: que no estorbe al escribir ni al leer (se esconde al teclear y tras 5 s quieto)
     cursor = { hide_on_key_press = true, inactive_timeout = 5 },
@@ -51,6 +60,8 @@ function M.resolver(e)
         -- En juegos el ratón es del juego: esconderlo al pulsar Shift rompe el shift lock de Roblox
         c.cursor.hide_on_key_press = false
         c.cursor.inactive_timeout = 0
+        -- Activa direct scanout también en juegos forzados manualmente (SUPER+SHIFT+G)
+        c.render.direct_scanout = 1
     end
     if perfil == "rendimiento" or juego then
         c.general.gaps_in = 0

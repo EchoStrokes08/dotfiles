@@ -35,5 +35,10 @@ class Dolar(unittest.TestCase):
         self.tasas.write_text(json.dumps({'date':(date.today()-timedelta(5)).isoformat()}))
         with patch.object(d,'bajar_trm',side_effect=OSError),patch.object(d,'qalc',return_value=3400.0):r=d.consultar()
         self.assertTrue(any('tasas-cambio.timer' in e for e in r['errores']));self.assertEqual(len(r['resultados']),2)
+    def test_actualizar_sin_qalc_actualiza_trm_sin_fallar(self):
+        with patch.object(d,'bajar_trm',return_value=[{'valor':3415.1,'fecha':date.today().isoformat()}]) as baja, \
+                patch.object(d.shutil,'which',return_value=None):
+            self.assertEqual(d.actualizar(),0)
+            baja.assert_called_once()
 
 if __name__=='__main__':unittest.main()

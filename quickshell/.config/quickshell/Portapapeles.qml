@@ -78,9 +78,10 @@ Superpuesta {
         // Buscador
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 42; radius: 12
-            color: EstiloPanel.rellenoActivo
-            border { width: 1; color: buscador.activeFocus ? Qt.alpha(Paleta.acento, 0.5) : "transparent" }
+            implicitHeight: 42; radius: EstiloPanel.rControl
+            color: EstiloPanel.fondoClaro ? EstiloPanel.elevada : Qt.alpha(Paleta.fondo, .48)
+            border { width: 1; color: buscador.activeFocus ? Qt.alpha(Paleta.acento, .65) : EstiloPanel.borde }
+            Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
             RowLayout {
                 anchors { fill: parent; leftMargin: 12; rightMargin: 8 }
                 spacing: 8

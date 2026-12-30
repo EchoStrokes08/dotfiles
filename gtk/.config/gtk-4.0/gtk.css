@@ -1,3 +1,55 @@
 /* Colores: paleta activa (Ayu o wallpaper) — ver ~/.config/hypr/scripts/tema.sh
  * Los colores Ayu originales están en ~/.config/tema/ayu/gtk4.css */
-@import url("file:///home/oscar/.local/state/tema/gtk4.css");
+@import url("file:///home/orion/.local/state/tema/gtk4.css");
+
+/* ── ORION · Obsidian Atelier (GTK4 / libadwaita) ──────────────────────────────
+ * Mismo lenguaje visual que Quickshell y GTK3: radios suaves, selección neutra
+ * con marca lateral de acento, popovers redondeados y barras finas. */
+
+navigation-view listview > row,
+.navigation-sidebar > row {
+    border-radius: 10px;
+    margin: 2px 6px;
+}
+.navigation-sidebar > row:selected {
+    background-color: color-mix(in srgb, var(--accent-bg-color) 12%, var(--sidebar-bg-color));
+    color: var(--window-fg-color);
+    box-shadow: inset 3px 0 0 0 var(--accent-bg-color);
+}
+.navigation-sidebar > row:hover:not(:selected) {
+    background-color: color-mix(in srgb, var(--window-fg-color) 6%, transparent);
+}
+
+entry {
+    border-radius: 12px;
+}
+button {
+    border-radius: 10px;
+}
+popover > contents {
+    border-radius: 16px;
+    padding: 6px;
+    border: 1px solid color-mix(in srgb, var(--window-fg-color) 12%, transparent);
+}
+popover modelbutton {
+    border-radius: 10px;
+    padding: 6px 10px;
+}
+popover modelbutton:hover {
+    background-color: color-mix(in srgb, var(--accent-bg-color) 14%, var(--popover-bg-color));
+}
+tooltip > * {
+    border-radius: 12px;
+}
+scrollbar slider {
+    border-radius: 99px;
+    min-width: 6px;
+    min-height: 6px;
+    background-color: color-mix(in srgb, var(--window-fg-color) 20%, transparent);
+}
+scrollbar slider:hover {
+    background-color: color-mix(in srgb, var(--window-fg-color) 36%, transparent);
+}
+scrollbar slider:active {
+    background-color: var(--accent-bg-color);
+}

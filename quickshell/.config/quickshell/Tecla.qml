@@ -1,7 +1,5 @@
-// Tecla: una tecla con relieve, para mostrar atajos.
+// Tecla: una tecla con relieve fino, para mostrar atajos (Obsidian Atelier).
 //   Tecla { texto: "Esc" }        Tecla { texto: "SUPER+Q"; tinte: Paleta.aviso; anchoMax: 120 }
-// Como una tecla física: canto inferior oscuro (4 px), cara con luz desde arriba, brillo en el
-// borde superior y una sombra corta. El tinte colorea la letra y, muy levemente, la cara.
 import QtQuick
 import QtQuick.Effects
 
@@ -9,36 +7,33 @@ Item {
     id: t
     property string texto: ""
     property color tinte: Paleta.texto
-    property int tam: 10
+    property int tam: 11
     property real anchoMax: 0          // > 0: el texto se parte en varias líneas a partir de ese ancho
-    readonly property color cara: Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, .13))
+    readonly property color cara: EstiloPanel.elevada
     implicitWidth: Math.max(etiqueta.width + 14, implicitHeight)
-    implicitHeight: etiqueta.height + 10
+    implicitHeight: etiqueta.height + 8
 
     RectangularShadow {
         anchors.fill: parent
         visible: EstiloPanel.profundidad
-        radius: EstiloPanel.rChip; offset.y: 2; blur: 6; spread: -1
-        color: Qt.alpha("black", .45)
+        radius: EstiloPanel.rChip; offset.y: 1; blur: 5; spread: -1
+        color: EstiloPanel.sombraSuave
     }
-    Rectangle {   // canto: la parte de la tecla que se ve por debajo
+    Rectangle {   // canto inferior discreto
         anchors.fill: parent
         radius: EstiloPanel.rChip
-        color: Qt.darker(t.cara, 1.55)
-        border { width: 1; color: Qt.alpha("black", .35) }
+        color: EstiloPanel.fondoClaro ? Qt.tint(t.cara, Qt.alpha("black", .10)) : Qt.darker(t.cara, 1.45)
+        border { width: 1; color: EstiloPanel.borde }
     }
     Rectangle {   // cara
-        anchors { fill: parent; bottomMargin: 4 }
+        anchors { fill: parent; bottomMargin: 2 }
         radius: EstiloPanel.rChip
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.tint(Qt.lighter(t.cara, 1.18), Qt.alpha(t.tinte, .05)) }
-            GradientStop { position: 1; color: Qt.tint(t.cara, Qt.alpha(t.tinte, .03)) }
-        }
-        border { width: 1; color: Qt.alpha(Paleta.texto, .16) }
-        Rectangle {   // brillo del borde superior
+        color: Qt.tint(t.cara, Qt.alpha(t.tinte, .04))
+        border { width: 1; color: EstiloPanel.bordeFuerte }
+        Rectangle {   // brillo superior sutil
             x: parent.radius * .6; y: 1
-            width: parent.width - parent.radius * 1.2; height: 1
-            color: Qt.alpha("white", .22)
+            width: Math.max(0, parent.width - parent.radius * 1.2); height: 1
+            color: Qt.alpha(EstiloPanel.fondoClaro ? "white" : Paleta.texto, EstiloPanel.fondoClaro ? .75 : .14)
         }
         Text {
             id: etiqueta

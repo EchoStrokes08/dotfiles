@@ -1,6 +1,7 @@
 // Galería de fondos (SUPER+SHIFT+W). Las flechas y el clic eligen, Enter o doble clic aplica.
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import Qt.labs.folderlistmodel
 import Quickshell
@@ -106,35 +107,58 @@ Superpuesta {
                 Layout.alignment: Qt.AlignTop
                 spacing: 8
 
-                MarcoFondo {
+                Item {
                     id: portada
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.min(width * 9 / 16, sel.height * (sel.horizontal ? .43 : .25))
-                    radio: EstiloPanel.rTarjeta
-
-                    Rectangle { anchors.fill: parent; radius: EstiloPanel.rTarjeta; color: EstiloPanel.elevada }
 
                     Image {
-                        anchors.fill: parent
+                        id: haloPortada
+                        anchors.centerIn: parent
+                        width: parent.width + 24; height: parent.height + 24
                         source: sel.ruta ? archivos.get(rejilla.currentIndex, "fileUrl") : ""
-                        sourceSize.width: 1200
+                        sourceSize.width: 96
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
-                        opacity: status === Image.Ready ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: EstiloPanel.normal } }
+                        visible: false
                     }
-                    Rectangle {
-                        anchors { fill: parent; margins: 1 }
-                        radius: EstiloPanel.rTarjeta
-                        color: "transparent"
-                        border { width: 1; color: Qt.alpha("white", .18) }
+                    MultiEffect {
+                        anchors.fill: haloPortada
+                        source: haloPortada
+                        visible: EstiloPanel.profundidad && haloPortada.status === Image.Ready
+                        blurEnabled: true; blur: 1; blurMax: 48
+                        saturation: .45
+                        opacity: EstiloPanel.fondoClaro ? .14 : .22
                     }
-                    Text {
-                        anchors.centerIn: parent
-                        visible: !sel.ruta
-                        text: archivos.status === FolderListModel.Loading ? "Cargando imágenes…" : "La colección está vacía"
-                        color: EstiloPanel.tenue
-                        font { family: Paleta.fuente; pixelSize: 14 }
+
+                    MarcoFondo {
+                        anchors.fill: parent
+                        radio: EstiloPanel.rTarjeta
+
+                        Rectangle { anchors.fill: parent; radius: EstiloPanel.rTarjeta; color: EstiloPanel.elevada }
+
+                        Image {
+                            anchors.fill: parent
+                            source: sel.ruta ? archivos.get(rejilla.currentIndex, "fileUrl") : ""
+                            sourceSize.width: 1200
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            opacity: status === Image.Ready ? 1 : 0
+                            Behavior on opacity { NumberAnimation { duration: EstiloPanel.normal } }
+                        }
+                        Rectangle {
+                            anchors { fill: parent; margins: 1 }
+                            radius: EstiloPanel.rTarjeta
+                            color: "transparent"
+                            border { width: 1; color: Qt.alpha("white", .16) }
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            visible: !sel.ruta
+                            text: archivos.status === FolderListModel.Loading ? "Cargando imágenes…" : "La colección está vacía"
+                            color: EstiloPanel.tenue
+                            font { family: Paleta.fuente; pixelSize: 14 }
+                        }
                     }
                 }
 
@@ -151,11 +175,19 @@ Superpuesta {
                         color: Paleta.texto
                         font { family: Paleta.fuente; pixelSize: 20; weight: Font.DemiBold }
                     }
-                    Text {
+                    Rectangle {
                         visible: !!sel.ruta && sel.nombre === sel.actual
-                        text: "✓ En uso"
-                        color: Paleta.acento
-                        font { family: Paleta.fuente; pixelSize: 12; bold: true }
+                        implicitWidth: enUsoTxt.implicitWidth + 16; implicitHeight: 24
+                        radius: height / 2
+                        color: Qt.alpha(Paleta.acento, .14)
+                        border { width: 1; color: Qt.alpha(Paleta.acento, .32) }
+                        Text {
+                            id: enUsoTxt
+                            anchors.centerIn: parent
+                            text: "✓ En uso"
+                            color: Paleta.acento
+                            font { family: Paleta.fuente; pixelSize: 11; weight: Font.DemiBold }
+                        }
                     }
                 }
             }

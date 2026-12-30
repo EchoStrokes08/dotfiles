@@ -171,6 +171,29 @@ El acento queda para el borde, el icono y la marca lateral.
 Se reproduce con `python3 tests/previsualizar_orion.py --fase5` (componentes reales, datos simulados). El mensaje propio en el agente usa
 `elevada` con `bordeFuerte`. Las medallas de cabecera usan `elevada` con `bordeSeleccion`.
 
+## Obsidian Atelier (2026)
+
+El sistema visual evoluciona hacia **Obsidian Atelier**: cristal óptico sereno, jerarquía tonal
+luminosa y acento quirúrgico (sin contornos de acento al 80 % en cada componente):
+
+- **Paleta obsidiana / alabastro**: oscuro `#121519` (`texto #edf0f5`, `acento #f59e2d`, `acento2 #4eb4eb`,
+  `exito #a9cf54`, `aviso #ecc54f`, `peligro #ff555c`, `seleccion #252d38`, `gris #9aa4b2`) y claro
+  `#f5f6f8` (`texto #1f252e`, `acento #c46818`, `acento2 #2378b8`, `exito #4e7c10`, `aviso #9e6c0d`,
+  `peligro #c9383e`, `seleccion #dfe5ee`, `gris #566070`).
+- **Tokens ópticos** en `EstiloPanel`: `brilloSuperior`, `sombra`, `sombraSuave` y `bordeSeleccion`
+  suavizado (42 % en oscuro, 48 % en claro). `superficie` y `elevada` pasan a porcelana luminosa en claro.
+- **Cristal óptico (`FondoPanel`)**: doble sombra (contacto + flotación), degradado atmosférico de arriba
+  hacia abajo, refracción ambiental sutil (`acento` / `acento2`), contorno único y filo especular superior.
+- **Controles y navegación**: `ControlRapido` usa medallón circular de 32 px (acento sólido activo, neutro
+  inactivo, sin insignia `✓`); `NavegacionPanel` y `Brujula` usan carril hundido con píldora elevada sin
+  rayita redundante; `EncabezadoPanel` usa medalla de cristal teñido y cierre circular de 34 px.
+- **Barra y capas flotantes**: módulos limpios sin minicápsulas ruidosas (cápsula tenue solo en peligro o
+  hover); números de espacio siempre centrados; `Ayuda`, `PreviaEspacio`, `AyudaSuper`, `CapaAudifonos`,
+  `CapaDescarga`, `CapaUnidad` y `CapaGrabacion` usan `FondoPanel`.
+- **Relojes editoriales**: `HH` DemiBold y `mm` Light en alabastro en escritorio, bloqueo y SDDM.
+- **Ecosistema coherente**: Hyprland (blur `10×3`, sombra `30`, bordes suavizados), GTK3/GTK4, Kitty,
+  Firefox, Vesktop, Fuzzel, btop, Starship, Fastfetch y Pizarra comparten la misma paleta y radios.
+
 ## ORION · Profundidad (23-11-2026)
 
 Dos interruptores distintos en `EstiloPanel`:
@@ -181,10 +204,20 @@ Dos interruptores distintos en `EstiloPanel`:
 
 Lectura es opaco, no plano. Todo componente nuevo usa `profundidad` para sus sombras y luces.
 
-`FondoPanel` ilumina la tarjeta desde dos lados: el acento arriba a la izquierda (8,5 %) y una
-contraluz de `acento2` abajo a la derecha (5,5 %), más un filo superior que se nota.
-
 Ventanas (Hyprland): esquinas de 14 px. La ventana activa lleva un borde en degradado de 45°
 (acento → acento2), que gira una vez al recibir el foco (`borderangle`, `once`: sin bucle, no gasta
-batería), y proyecta un resplandor del acento. Las inactivas llevan una sombra neutra.
+batería), y proyecta un resplandor suave del acento. Las inactivas llevan una sombra neutra.
 En la Lua de Hyprland el degradado se escribe `{ colors = { … }, angle = 45 }`, no como texto.
+
+## ORION APEX (2026)
+
+- **Capas Wayland consolidadas**: `CapaFondo.qml` reúne `FondoVivo`, `Panorama` y `CieloSolar` en un solo
+  `PanelWindow` `Background` (`quickshell-fondo`); `CapaEscritorio.qml` reúne `ClimaVivo` y `Escritorio`
+  en un solo `PanelWindow` `Bottom` (`quickshell-escritorio`). Reduce contextos OpenGL, `QSGRenderThread`s y
+  presión sobre la VRAM dedicada (512 MB en Radeon 610M).
+- **Telemetría sin forks**: `Sistema.qml` lee `/proc/stat`, `/proc/meminfo`, `/proc/uptime`, `k10temp` y
+  AMDGPU VRAM/GTT con `FileView` nativos (0 subprocesos por tick).
+- **Blur eficiente**: Hyprland usa `passes = 2`, `size = 9`, `new_optimizations = true`, `vfr = true`.
+- **Diagnóstico y optimización raíz**: `scripts/orion-bench.sh` mide el estado real del sistema;
+  `instalar/optimizar-sistema.sh` prepara los ajustes privilegiados (locale, arranque, BBR, noatime,
+  kernel principal y limpieza quirúrgica).

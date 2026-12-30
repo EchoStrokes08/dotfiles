@@ -91,7 +91,7 @@ Superpuesta {
                         required property var modelData
                         readonly property color acento: modelData.peligro ? Paleta.peligro : modelData.reposo ? Paleta.acento2 : Paleta.acento
                         readonly property bool resaltada: hovered || visualFocus
-                        readonly property real tinte: down ? .22 : resaltada ? .17 : modelData.peligro ? .10 : .07
+                        readonly property color tonoHover: modelData.peligro ? Paleta.peligro : modelData.reposo ? Paleta.acento2 : Paleta.acento
                         Layout.fillWidth: true
                         Layout.preferredHeight: 126
                         padding: 0
@@ -99,72 +99,67 @@ Superpuesta {
                         focusPolicy: Qt.TabFocus
                         text: modelData.texto
                         Accessible.name: text + ", tecla " + (index + 1)
+                        scale: down ? .97 : resaltada ? 1.02 : 1
+                        Behavior on scale { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
                         onClicked: menu.ejecutar(index)
 
                         background: Rectangle {
                             radius: EstiloPanel.rTarjeta
-                            gradient: Gradient {
-                                GradientStop {
-                                    position: 0
-                                    color: Qt.tint(EstiloPanel.elevada, Qt.alpha(tarjeta.acento, tarjeta.tinte))
-                                    Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
-                                }
-                                GradientStop {
-                                    position: 1
-                                    color: Qt.tint(EstiloPanel.superficie, Qt.alpha(tarjeta.acento, tarjeta.tinte * .28))
-                                    Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                            color: tarjeta.down ? EstiloPanel.rellenoActivo
+                                : tarjeta.resaltada ? Qt.tint(EstiloPanel.elevada, Qt.alpha(tarjeta.tonoHover, tarjeta.modelData.peligro ? .14 : .08))
+                                : EstiloPanel.superficie
+                            border.color: tarjeta.resaltada
+                                ? Qt.alpha(tarjeta.tonoHover, .58)
+                                : EstiloPanel.borde
+                            border.width: tarjeta.visualFocus ? 2 : 1
+                            Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                            Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
+                            Rectangle {
+                                visible: EstiloPanel.profundidad
+                                x: parent.radius * .75; y: 1
+                                width: Math.max(0, parent.width - parent.radius * 1.5); height: 1
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0; color: "transparent" }
+                                    GradientStop { position: .5; color: Qt.alpha(EstiloPanel.fondoClaro ? "white" : Paleta.texto, tarjeta.resaltada ? .30 : .12) }
+                                    GradientStop { position: 1; color: "transparent" }
                                 }
                             }
-                            border.color: Qt.alpha(tarjeta.acento, tarjeta.resaltada ? .85 : tarjeta.modelData.peligro ? .46 : .24)
-                            border.width: 1
                         }
 
                         contentItem: Item {
                             Rectangle {
                                 anchors { right: parent.right; top: parent.top; margins: EstiloPanel.e2 }
-                                width: 26; height: 26; radius: EstiloPanel.rChip
-                                color: Qt.tint(Paleta.fondo, Qt.alpha(tarjeta.acento, .20))
-
-                                Rectangle {
-                                    anchors { fill: parent; bottomMargin: 2 }
-                                    radius: parent.radius
-                                    color: Qt.tint(EstiloPanel.elevada, Qt.alpha(tarjeta.acento, tarjeta.resaltada ? .26 : .09))
-                                    border { width: 1; color: Qt.alpha(tarjeta.acento, .28) }
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: tarjeta.index + 1
-                                        color: Paleta.texto
-                                        font { family: Paleta.mono; pixelSize: EstiloPanel.t14; weight: Font.DemiBold }
-                                    }
+                                width: 24; height: 24; radius: height / 2
+                                color: tarjeta.resaltada ? Qt.alpha(tarjeta.tonoHover, .18) : EstiloPanel.relleno
+                                border { width: 1; color: tarjeta.resaltada ? Qt.alpha(tarjeta.tonoHover, .38) : EstiloPanel.borde }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: tarjeta.index + 1
+                                    color: tarjeta.resaltada ? tarjeta.tonoHover : EstiloPanel.tenue
+                                    font { family: Paleta.mono; pixelSize: EstiloPanel.t11; weight: Font.DemiBold }
                                 }
                             }
 
                             Rectangle {
                                 anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: EstiloPanel.e4 }
-                                width: Math.min(57, parent.width * .42)
+                                width: Math.min(54, parent.width * .42)
                                 height: width
                                 radius: height / 2
-                                gradient: Gradient {
-                                    GradientStop { position: 0; color: Qt.alpha(tarjeta.acento, tarjeta.resaltada ? .35 : .27) }
-                                    GradientStop { position: 1; color: Qt.alpha(tarjeta.acento, .065) }
-                                }
-                                border { width: 1; color: Qt.alpha(tarjeta.acento, .48) }
-
-                                Rectangle {
-                                    anchors { fill: parent; margins: 2 }
-                                    radius: height / 2
-                                    color: "transparent"
-                                    border { width: 1; color: Qt.alpha(tarjeta.acento, .13) }
-                                }
+                                color: Qt.alpha(tarjeta.tonoHover, tarjeta.resaltada ? .18 : tarjeta.modelData.peligro ? .08 : .10)
+                                border { width: 1; color: Qt.alpha(tarjeta.tonoHover, tarjeta.resaltada ? .45 : .20) }
+                                Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                                Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
 
                                 Shape {
                                     anchors.centerIn: parent
-                                    width: 28; height: 28
+                                    width: 26; height: 26
                                     preferredRendererType: Shape.CurveRenderer
                                     ShapePath {
                                         strokeWidth: 2
-                                        strokeColor: Qt.tint(tarjeta.acento, Qt.alpha(Paleta.texto, .23))
+                                        strokeColor: tarjeta.resaltada || tarjeta.modelData.peligro
+                                            ? tarjeta.tonoHover
+                                            : EstiloPanel.secundario
                                         fillColor: "transparent"
                                         capStyle: ShapePath.RoundCap
                                         joinStyle: ShapePath.RoundJoin
@@ -176,10 +171,10 @@ Superpuesta {
                             Text {
                                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: EstiloPanel.e2; bottomMargin: EstiloPanel.e4 }
                                 text: tarjeta.text
-                                color: Paleta.texto
+                                color: tarjeta.modelData.peligro && tarjeta.resaltada ? Paleta.peligro : Paleta.texto
                                 horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideRight
-                                font { family: Paleta.fuente; pixelSize: EstiloPanel.t16; weight: Font.DemiBold }
+                                font { family: Paleta.fuente; pixelSize: EstiloPanel.t14; weight: Font.DemiBold }
                             }
                         }
                     }

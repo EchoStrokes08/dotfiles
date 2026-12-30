@@ -9,12 +9,12 @@
   --destructive-bg-color: {{colors.error.default.hex}};
   --destructive-fg-color: {{colors.surface.default.hex}};
   --destructive-color: {{colors.error.default.hex}};
-  --success-bg-color: #b8cc52;
+  --success-bg-color: #a9cf54;
   --success-fg-color: {{colors.surface.default.hex}};
-  --success-color: #b8cc52;
-  --warning-bg-color: #e6c446;
+  --success-color: #a9cf54;
+  --warning-bg-color: #ecc54f;
   --warning-fg-color: {{colors.surface.default.hex}};
-  --warning-color: #e6c446;
+  --warning-color: #ecc54f;
   --error-bg-color: {{colors.error.default.hex}};
   --error-fg-color: {{colors.surface.default.hex}};
   --error-color: {{colors.error.default.hex}};

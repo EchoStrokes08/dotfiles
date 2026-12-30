@@ -84,53 +84,86 @@ Rectangle {
             y: root.margen
             width: Math.max(1, (root.horizontal ? root.division : root.width - root.margen) - x)
             height: Math.max(1, root.altoImagen)
-            clip: true
 
+            Rectangle {
+                id: mascaraPanorama
+                anchors.fill: parent
+                radius: 24
+                visible: false
+                layer.enabled: true
+            }
             Image {
+                id: fondoPanorama
                 anchors.fill: parent
                 source: config.background
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                visible: GraphicsInfo.api === GraphicsInfo.Software
+            }
+            MultiEffect {
+                anchors.fill: parent
+                source: fondoPanorama
+                maskEnabled: true
+                maskSource: mascaraPanorama
+                visible: GraphicsInfo.api !== GraphicsInfo.Software
             }
             Rectangle {
                 anchors.fill: parent
+                radius: 24
                 gradient: Gradient {
                     GradientStop { position: 0; color: "transparent" }
                     GradientStop { position: .38; color: Qt.alpha("black", .04) }
-                    GradientStop { position: .75; color: Qt.alpha("black", .58) }
-                    GradientStop { position: 1; color: Qt.alpha("black", .86) }
+                    GradientStop { position: .75; color: Qt.alpha("black", .56) }
+                    GradientStop { position: 1; color: Qt.alpha("black", .84) }
                 }
             }
             Rectangle {
                 anchors.fill: parent
+                radius: 24
                 color: "transparent"
-                border { width: 1; color: Qt.alpha("white", .18) }
+                border { width: 1; color: Qt.alpha("white", .14) }
             }
 
             ColumnLayout {
                 anchors {
                     left: parent.left; right: parent.right; bottom: parent.bottom
-                    margins: root.compacto ? 20 : 36
+                    margins: root.compacto ? 24 : 40
                 }
                 spacing: 8
 
-                Text {
-                    Layout.fillWidth: true
-                    text: Qt.formatTime(root.now, "HH:mm")
-                    color: root.cImagen
-                    elide: Text.ElideRight
+                Row {
+                    spacing: 2
                     readonly property int cuerpo: panorama.width < 410 ? 44 : root.compacto ? 62 : panorama.width < 640 ? 76 : 104
-                    topPadding: -Math.round(cuerpo * .18)
-                    bottomPadding: -Math.round(cuerpo * .15)
-                    font { family: root.fuente; pixelSize: cuerpo; weight: Font.DemiBold; letterSpacing: -2; features: { "tnum": 1 } }
+                    Repeater {
+                        model: [Qt.formatTime(root.now, "HH"), ":", Qt.formatTime(root.now, "mm")]
+                        Text {
+                            required property string modelData
+                            required property int index
+                            text: modelData
+                            color: index === 0 ? root.cImagen : index === 1 ? Qt.alpha(root.cImagen, .48) : Qt.alpha(root.cImagen, .90)
+                            topPadding: -Math.round(parent.cuerpo * .18)
+                            bottomPadding: -Math.round(parent.cuerpo * .15)
+                            font {
+                                family: root.fuente
+                                pixelSize: parent.cuerpo
+                                weight: index === 0 ? Font.DemiBold : Font.Light
+                                letterSpacing: -2
+                                features: { "tnum": 1 }
+                            }
+                        }
+                    }
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
                     Rectangle {
-                        implicitWidth: 20; implicitHeight: 2; radius: height / 2
-                        color: root.cLuz
+                        implicitWidth: 32; implicitHeight: 2; radius: height / 2
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: root.cLuz }
+                            GradientStop { position: 1; color: "transparent" }
+                        }
                     }
                     Text {
                         Layout.fillWidth: true
@@ -175,8 +208,8 @@ Rectangle {
                         implicitWidth: root.compacto ? 36 : 48
                         implicitHeight: implicitWidth
                         radius: height / 2
-                        color: Qt.tint(root.cSuperficie, Qt.alpha(root.cAcento, .07))
-                        border { width: 1; color: Qt.alpha(root.cAcento, .8) }
+                        color: root.cSuperficie
+                        border { width: 1; color: root.cBorde }
                         Text {
                             anchors.centerIn: parent
                             visible: !retrato.visible
@@ -252,7 +285,12 @@ Rectangle {
                         anchors.fill: parent
                         radius: 12
                         color: root.cSuperficie
-                        border { width: password.activeFocus ? 2 : 1; color: campo.tono }
+                        border {
+                            width: 1
+                            color: (root.error || root.busy || password.text.length > 0)
+                                ? Qt.alpha(campo.tono, .65) : root.cBorde
+                        }
+                        Behavior on border.color { ColorAnimation { duration: 120 } }
                     }
 
                     RowLayout {
@@ -323,10 +361,16 @@ Rectangle {
                     background: Rectangle {
                         radius: 12
                         color: entrar.down ? Qt.tint(root.cAcento, Qt.alpha(root.cFondo, .22))
-                            : entrar.hovered ? Qt.tint(root.cAcento, Qt.alpha(root.cTexto, .13))
+                            : entrar.hovered ? Qt.tint(root.cAcento, Qt.alpha(root.cTexto, .12))
                             : root.cAcento
                         opacity: entrar.enabled ? 1 : .58
                         border { width: entrar.activeFocus ? 2 : 0; color: root.cTexto }
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                        Rectangle {
+                            x: 10; y: 1
+                            width: Math.max(0, parent.width - 20); height: 1
+                            color: Qt.alpha("white", .28)
+                        }
                     }
                     contentItem: Text {
                         text: entrar.text

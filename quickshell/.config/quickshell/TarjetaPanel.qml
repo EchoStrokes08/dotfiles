@@ -1,7 +1,7 @@
-// TarjetaPanel: una sección dentro de un panel (estilo "bento"). Lo de dentro va en una columna.
+// TarjetaPanel: una sección dentro de un panel (estilo "bento", Obsidian Atelier).
 //   TarjetaPanel { acento: Paleta.acento2; Text { … } Otra { Layout.fillWidth: true } }
-// Con profundidad: luz desde arriba (degradado y filo), un brillo en la esquina superior izquierda
-// del color `acento` (neutro por defecto) y una sombra corta que la despega del panel.
+// Superficie satinada con borde hairline, sombra de contacto calibrada y brillo direccional
+// cuando la tarjeta lleva un color de estado o sección propio.
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
@@ -9,6 +9,7 @@ import QtQuick.Layouts
 Rectangle {
     id: t
     property color acento: Paleta.texto
+    readonly property bool conTinte: !Qt.colorEqual(acento, Paleta.texto)
     property real relleno: 14
     property alias espaciado: interior.spacing
     default property alias contenido: interior.data
@@ -17,7 +18,12 @@ Rectangle {
     radius: EstiloPanel.rTarjeta
     color: EstiloPanel.superficie
     gradient: Gradient {
-        GradientStop { position: 0; color: EstiloPanel.profundidad ? Qt.tint(EstiloPanel.superficie, Qt.alpha(Paleta.texto, .025)) : EstiloPanel.superficie }
+        GradientStop {
+            position: 0
+            color: EstiloPanel.profundidad
+                ? Qt.tint(EstiloPanel.superficie, Qt.alpha(EstiloPanel.fondoClaro ? "white" : Paleta.texto, EstiloPanel.fondoClaro ? .35 : .022))
+                : EstiloPanel.superficie
+        }
         GradientStop { position: 1; color: EstiloPanel.superficie }
     }
     border { width: 1; color: EstiloPanel.borde }
@@ -27,30 +33,30 @@ Rectangle {
         z: -1
         visible: EstiloPanel.profundidad
         radius: t.radius
-        offset.y: 4
-        blur: 16
+        offset.y: 3
+        blur: 14
         spread: -6
-        color: Qt.alpha("black", .30)
+        color: EstiloPanel.sombraSuave
     }
-    Rectangle {   // brillo en la esquina superior izquierda
-        visible: EstiloPanel.profundidad
+    Rectangle {   // brillo de esquina solo cuando se asigna un acento específico
+        visible: EstiloPanel.profundidad && t.conTinte
         anchors { fill: parent; margins: 1 }
-        radius: t.radius - 1
+        radius: Math.max(0, t.radius - 1)
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0;   color: Qt.alpha(t.acento, .035) }
-            GradientStop { position: .35; color: "transparent" }
+            GradientStop { position: 0;   color: Qt.alpha(t.acento, EstiloPanel.fondoClaro ? .045 : .055) }
+            GradientStop { position: .42; color: "transparent" }
         }
     }
-    Rectangle {   // filo de luz superior
+    Rectangle {   // filo especular superior sutil
         visible: EstiloPanel.profundidad
         x: t.radius * .8; y: 1
-        width: t.width - t.radius * 1.6; height: 1
+        width: Math.max(0, t.width - t.radius * 1.6); height: 1
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0;  color: "transparent" }
-            GradientStop { position: .35; color: Qt.alpha(Paleta.texto, .16) }
-            GradientStop { position: 1;  color: "transparent" }
+            GradientStop { position: 0;   color: "transparent" }
+            GradientStop { position: .35; color: Qt.alpha(EstiloPanel.fondoClaro ? "white" : Paleta.texto, EstiloPanel.fondoClaro ? .75 : .13) }
+            GradientStop { position: 1;   color: "transparent" }
         }
     }
     ColumnLayout {

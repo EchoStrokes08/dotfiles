@@ -343,11 +343,18 @@ Superpuesta {
                                 color: celda.esActivo ? Paleta.texto : EstiloPanel.tenue
                                 font { family: Paleta.fuente; pixelSize: 13; weight: Font.DemiBold }
                             }
-                            Text {
+                            Rectangle {
                                 visible: celda.width >= 128 && (celda.esActivo || destino.containsDrag)
-                                text: destino.containsDrag ? "Soltar aquí" : "Activo"
-                                color: Paleta.acento
-                                font { family: Paleta.fuente; pixelSize: 11; weight: Font.DemiBold }
+                                implicitWidth: etiqActivo.implicitWidth + 16; implicitHeight: 20
+                                radius: height / 2
+                                color: Qt.alpha(Paleta.acento, .14)
+                                Text {
+                                    id: etiqActivo
+                                    anchors.centerIn: parent
+                                    text: destino.containsDrag ? "Soltar aquí" : "Activo"
+                                    color: Paleta.acento
+                                    font { family: Paleta.fuente; pixelSize: 11; weight: Font.DemiBold }
+                                }
                             }
                         }
 
@@ -363,9 +370,9 @@ Superpuesta {
                             RectangularShadow {
                                 anchors.fill: parent
                                 visible: EstiloPanel.profundidad
-                                radius: 16
-                                offset.y: 8; blur: 26; spread: -8
-                                color: celda.esActivo || celda.resaltada ? Qt.alpha(Paleta.acento, .35) : Qt.alpha("black", .55)
+                                radius: EstiloPanel.rTarjeta
+                                offset.y: 6; blur: 22; spread: -8
+                                color: celda.esActivo || celda.resaltada ? Qt.alpha(Paleta.acento, .24) : EstiloPanel.sombra
                             }
                             Rectangle {
                                 anchors.fill: parent

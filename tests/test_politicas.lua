@@ -2,9 +2,11 @@ package.path = './hypr/.config/hypr/?.lua;' .. package.path
 local motor = require('modulos.politicas')
 assert(motor.es_juego('JuegoLinux', 'SteamAppId=1243830\0OTRA=1\0'))
 assert(motor.es_juego('JuegoLinux', 'OTRA=1\0SteamAppId=322170\0'))
+assert(motor.es_juego('OtroJuego', 'LD_PRELOAD=libgamemodeauto.so.0\0'))
 assert(not motor.es_juego('steam', 'SteamAppId=0\0'))
 assert(not motor.es_juego('navegador', 'OTRA_SteamAppId=322170\0'))
 assert(not motor.es_juego('navegador', nil))
+assert(motor.base.render.direct_scanout == 2)
 local casos = 0
 for perfil in pairs(motor.perfiles) do
     for _, juego in ipairs({'si', 'no', 'automatico'}) do
@@ -25,14 +27,17 @@ for perfil in pairs(motor.perfiles) do
                 assert(r.config.decoration.active_opacity == 1)
                 assert(r.config.general.gaps_out == 0)
                 assert(not r.config.cursor.hide_on_key_press and r.config.cursor.inactive_timeout == 0)
+                assert(r.config.render.direct_scanout == 1)
             else
                 assert(r.config.cursor.hide_on_key_press and r.config.cursor.inactive_timeout == 5)
+                assert(r.config.render.direct_scanout == 2)
             end
             casos = casos + 1
         end
     end
 end
 assert(motor.base.decoration.blur.enabled, 'El resolver mutó la configuración base')
+assert(motor.base.render.direct_scanout == 2, 'El resolver mutó render.direct_scanout de la base')
 assert(motor.resolver({perfil='cristal', juego='no'}).config.animations.enabled)
 -- Un perfil desconocido cae en cristal; las ventanas son opacas en todos los perfiles.
 assert(motor.resolver({perfil='desconocido'}).config.decoration.blur.enabled)
@@ -48,8 +53,9 @@ assert(motor.es_juego('org.vinegarhq.Sober'))
 assert(motor.es_juego('steam_app_728880') and motor.es_juego('steam_app_322170') and motor.es_juego('gamescope'))
 assert(not motor.es_juego('steam') and not motor.es_juego('steam_app_') and not motor.es_juego('xsteam_app_1'))
 assert(not motor.es_juego(nil) and not motor.es_juego('kitty'))
--- Wine y Heroic (Epic/GOG)
+-- Wine, Heroic (Epic/GOG) y emuladores
 assert(motor.es_juego('Game.EXE') and motor.es_juego('witcher3.exe') and motor.es_juego('steam_app_default'))
+assert(motor.es_juego('lutris') and motor.es_juego('retroarch') and motor.es_juego('org.prismlauncher.PrismLauncher'))
 assert(not motor.es_juego('.exe') and not motor.es_juego('exe') and not motor.es_juego('heroic'))
 assert(motor.es_juego('heroic', 'OTRA=1\0HEROIC_APP_NAME=Fortnite\0'))
 assert(not motor.es_juego('heroic', 'HEROIC_APP_NAME=\0') and not motor.es_juego('x', 'XHEROIC_APP_NAME=a\0'))

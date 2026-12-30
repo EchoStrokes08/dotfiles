@@ -256,9 +256,9 @@ Superpuesta {
             Layout.fillWidth: true; spacing: 12
             Rectangle {
                 implicitWidth: 40; implicitHeight: 40; radius: height / 2
-                color: EstiloPanel.elevada
-                border { width: 1; color: EstiloPanel.bordeSeleccion }
-                Text { anchors.centerIn: parent; text: "✦"; color: Paleta.texto; font { pixelSize: 16 }
+                color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .11 : .13)
+                border { width: 1; color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .24 : .28) }
+                Text { anchors.centerIn: parent; text: "✦"; color: Paleta.acento; font { pixelSize: 16 }
                     RotationAnimation on rotation { running: ag.pensando || calentador.running; loops: Animation.Infinite; from: 0; to: 360; duration: 2400 } }
                 // halo mientras piensa
                 Rectangle {
@@ -526,16 +526,13 @@ Superpuesta {
                             }
                             Rectangle {
                                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                                height: 50; radius: 12
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: conv.actual ? EstiloPanel.seleccionado : Qt.alpha(Paleta.texto, zonaConv.containsMouse ? .07 : 0) }
-                                    GradientStop { position: 1; color: conv.actual ? EstiloPanel.seleccionado : Qt.alpha(Paleta.texto, zonaConv.containsMouse ? .03 : 0) }
-                                }
+                                height: 50; radius: EstiloPanel.rControl
+                                color: conv.actual ? EstiloPanel.seleccionado : zonaConv.containsMouse ? EstiloPanel.rellenoActivo : "transparent"
                                 border { width: conv.actual ? 1 : 0; color: EstiloPanel.bordeSeleccion }
+                                Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                                 Rectangle {
                                     visible: conv.actual
-                                    width: 3; height: parent.height - 20; radius: 4
+                                    width: 3; height: parent.height - 20; radius: EstiloPanel.rPunto
                                     anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
                                     color: Paleta.acento
                                 }
@@ -608,14 +605,16 @@ Superpuesta {
                         currentIndex: ag.niveles.findIndex(n => n.id === ag.permisos)
                         onActivated: (i) => ag.elegir("permisos", ag.niveles[i].id)
                         background: Rectangle {
-                            radius: 16
-                            gradient: Gradient {
-                                orientation: Gradient.Horizontal
-                                GradientStop { position: 0; color: Qt.alpha(selPermisos.actual.color, selPermisos.hovered ? .22 : .15) }
-                                GradientStop { position: 1; color: Qt.alpha(selPermisos.actual.color, .04) }
+                            radius: EstiloPanel.rTarjeta
+                            color: selPermisos.hovered ? EstiloPanel.elevada : EstiloPanel.superficie
+                            border {
+                                width: selPermisos.activeFocus || selPermisos.popup.visible ? 1.5 : 1
+                                color: selPermisos.activeFocus || selPermisos.popup.visible
+                                    ? Qt.alpha(selPermisos.actual.color, .62)
+                                    : Qt.alpha(selPermisos.actual.color, .28)
                             }
-                            border { width: selPermisos.activeFocus || selPermisos.popup.visible ? 2 : 1; color: Qt.alpha(selPermisos.actual.color, .55) }
-                            Behavior on border.color { ColorAnimation { duration: EstiloPanel.normal } }
+                            Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
+                            Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                         }
                         contentItem: RowLayout {
                             spacing: 8
@@ -751,9 +750,11 @@ Superpuesta {
                                 Rectangle {
                                     required property string modelData
                                     implicitHeight: 36; implicitWidth: sug.implicitWidth + 30; radius: height / 2
-                                    color: Qt.alpha(Paleta.acento, zs.containsMouse ? .2 : .07); border { width: 1; color: Qt.alpha(Paleta.acento, zs.containsMouse ? .5 : .22) }
+                                    color: zs.containsMouse ? EstiloPanel.elevada : EstiloPanel.superficie
+                                    border { width: 1; color: zs.containsMouse ? EstiloPanel.bordeSeleccion : EstiloPanel.borde }
                                     Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
-                                    Text { id: sug; anchors.centerIn: parent; text: parent.modelData; color: Paleta.texto; font { family: Paleta.fuente; pixelSize: 13 } }
+                                    Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
+                                    Text { id: sug; anchors.centerIn: parent; text: parent.modelData; color: zs.containsMouse ? Paleta.texto : EstiloPanel.secundario; font { family: Paleta.fuente; pixelSize: 13 } }
                                     MouseArea { id: zs; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ag.enviar(parent.modelData) }
                                 }
                             }
@@ -766,19 +767,21 @@ Superpuesta {
                     visible: !ag.verMemoria
                     Layout.fillWidth: true; spacing: 8
                     Rectangle {
-                        Layout.fillWidth: true; implicitHeight: 50; radius: height / 2
-                        gradient: Gradient {
-                            GradientStop { position: 0; color: Qt.alpha(Paleta.fondo, entrada.activeFocus ? .6 : .45) }
-                            GradientStop { position: 1; color: Qt.alpha(Paleta.texto, entrada.activeFocus ? .07 : .045) }
+                        Layout.fillWidth: true; implicitHeight: 48; radius: height / 2
+                        color: EstiloPanel.fondoClaro
+                            ? (entrada.activeFocus ? EstiloPanel.elevada : Qt.alpha("black", .035))
+                            : Qt.alpha(Paleta.fondo, entrada.activeFocus ? .62 : .46)
+                        border {
+                            width: 1
+                            color: entrada.activeFocus ? Qt.alpha(Paleta.acento, .62) : EstiloPanel.bordeFuerte
                         }
-                        border { width: entrada.activeFocus ? 1.5 : 1; color: Qt.alpha(Paleta.acento, entrada.activeFocus ? .7 : .18) }
                         Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
-                        RectangularShadow {   // brillo al escribir
+                        RectangularShadow {   // halo sutil al escribir
                             anchors.fill: parent; z: -1
                             visible: EstiloPanel.profundidad
                             opacity: entrada.activeFocus ? 1 : 0
-                            radius: 24; blur: 22; spread: -4
-                            color: Qt.alpha(Paleta.acento, .32)
+                            radius: 24; blur: 18; spread: -4
+                            color: Qt.alpha(Paleta.acento, .20)
                             Behavior on opacity { NumberAnimation { duration: EstiloPanel.normal } }
                         }
                         TextField {
@@ -794,9 +797,10 @@ Superpuesta {
                         }
                     }
                     Rectangle {
-                        implicitWidth: 50; implicitHeight: 50; radius: height / 2
-                        color: ag.escuchando ? Qt.alpha(Paleta.peligro, .35) : Qt.alpha(Paleta.texto, zm.containsMouse ? .1 : .05)
-                        border { width: 1; color: Qt.alpha(ag.escuchando ? Paleta.peligro : Paleta.acento, .4) }
+                        implicitWidth: 48; implicitHeight: 48; radius: height / 2
+                        color: ag.escuchando ? Qt.alpha(Paleta.peligro, .28) : zm.containsMouse ? EstiloPanel.elevada : EstiloPanel.superficie
+                        border { width: 1; color: ag.escuchando ? Qt.alpha(Paleta.peligro, .6) : zm.containsMouse ? EstiloPanel.bordeFuerte : EstiloPanel.borde }
+                        Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                         Text { anchors.centerIn: parent; text: ag.g(ag.escuchando ? "f036d" : "f036c"); color: ag.escuchando ? Paleta.peligro : Paleta.texto; font { family: Paleta.fuente; pixelSize: 16 } }
                         SequentialAnimation on scale { running: ag.escuchando; loops: Animation.Infinite; NumberAnimation { to: 1.08; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
                         MouseArea { id: zm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ag.alternarMicro() }
@@ -804,7 +808,7 @@ Superpuesta {
                     Rectangle {
                         id: enviarBtn
                         readonly property bool listo: entrada.text.trim() !== "" && !ag.pensando
-                        implicitWidth: 50; implicitHeight: 50; radius: height / 2
+                        implicitWidth: 48; implicitHeight: 48; radius: height / 2
                         scale: ze.pressed ? .94 : 1
                         Behavior on scale { NumberAnimation { duration: EstiloPanel.rapido } }
                         gradient: Gradient {

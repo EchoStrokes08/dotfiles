@@ -28,11 +28,12 @@ RowLayout {
     readonly property real v: Math.max(0, Math.min(1, valor))
     readonly property color tono: apagado ? Paleta.gris : acento
 
-    // Icono en una pastilla (clic = silenciar)
+    // Medallón de icono limpio (clic = silenciar)
     Rectangle {
-        implicitWidth: 32; implicitHeight: 32; radius: 12
-        color: zonaIcono.containsMouse ? Qt.alpha(raiz.tono, .26) : Qt.alpha(raiz.tono, raiz.apagado ? .08 : .15)
-        border { width: 1; color: Qt.alpha(raiz.tono, .28) }
+        implicitWidth: 32; implicitHeight: 32; radius: height / 2
+        color: raiz.apagado
+            ? (zonaIcono.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno)
+            : Qt.alpha(raiz.tono, zonaIcono.containsMouse ? .22 : .14)
         Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
         Text {
             anchors.centerIn: parent
@@ -53,19 +54,19 @@ RowLayout {
     Item {
         id: pista
         Layout.fillWidth: true
-        implicitHeight: 22
+        implicitHeight: 24
         Rectangle {
             id: carril
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width; height: zona.containsMouse || zona.pressed ? 10 : 8; radius: height / 2
+            width: parent.width; height: zona.containsMouse || zona.pressed ? 8 : 6; radius: height / 2
             color: EstiloPanel.rellenoActivo
-            border { width: raiz.activeFocus ? 2 : 1; color: raiz.activeFocus ? Paleta.acento : EstiloPanel.relleno }
+            border { width: raiz.activeFocus ? 2 : 0; color: Paleta.acento }
             Behavior on height { NumberAnimation { duration: EstiloPanel.rapido } }
-            RectangularShadow {   // resplandor bajo la parte llena
+            RectangularShadow {   // resplandor suave bajo la parte llena
                 width: relleno.width; height: parent.height
                 visible: EstiloPanel.profundidad && !raiz.apagado && raiz.v > 0
-                radius: parent.radius; blur: 12; spread: -2
-                color: Qt.alpha(raiz.tono, .35)
+                radius: parent.radius; blur: 10; spread: -2
+                color: Qt.alpha(raiz.tono, .28)
             }
             Rectangle {
                 id: relleno
@@ -73,19 +74,28 @@ RowLayout {
                 width: Math.max(height, parent.width * raiz.v)
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Qt.alpha(raiz.tono, .55) }
-                    GradientStop { position: 1; color: raiz.apagado ? raiz.tono : Qt.lighter(raiz.tono, 1.12) }
+                    GradientStop { position: 0; color: Qt.alpha(raiz.tono, .72) }
+                    GradientStop { position: 1; color: raiz.tono }
                 }
             }
         }
-        Rectangle {   // tirador
-            width: 16; height: 16; radius: 8
+        Item {   // tirador circular refinado con sombra suave
+            width: 14; height: 14
             anchors.verticalCenter: parent.verticalCenter
             x: (pista.width - width) * raiz.v
-            color: "white"
-            border { width: 3; color: raiz.tono }
-            scale: zona.pressed ? 1.2 : zona.containsMouse ? 1.1 : 1
+            scale: zona.pressed ? 1.18 : zona.containsMouse ? 1.08 : 1
             Behavior on scale { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
+            RectangularShadow {
+                anchors.fill: parent
+                visible: EstiloPanel.profundidad
+                radius: width / 2; offset.y: 1; blur: 6; spread: -1
+                color: Qt.alpha("black", .35)
+            }
+            Rectangle {
+                anchors.fill: parent; radius: height / 2
+                color: "white"
+                border { width: 1.5; color: raiz.tono }
+            }
         }
         MouseArea {
             id: zona
@@ -101,8 +111,8 @@ RowLayout {
     Text {
         Layout.preferredWidth: 38
         horizontalAlignment: Text.AlignRight
-        text: raiz.apagado ? "mudo" : Math.round(raiz.valor * 100) + "%"   // el % de algo silenciado confunde
+        text: raiz.apagado ? "mudo" : Math.round(raiz.valor * 100) + "%"
         color: raiz.apagado ? Paleta.gris : Paleta.texto
-        font { family: Paleta.fuente; pixelSize: 11; bold: true; features: { "tnum": 1 } }   // cifras de igual ancho
+        font { family: Paleta.fuente; pixelSize: 11; bold: true; features: { "tnum": 1 } }
     }
 }

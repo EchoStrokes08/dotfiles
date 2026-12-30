@@ -256,9 +256,9 @@ Superpuesta {
                                 required property int index
                                 readonly property bool marcada: mesa.elegida?.address === modelData.address
                                 readonly property bool aparcada: modelData.workspace?.name === "special:aparcadas"
-                                width: ListView.view.width; height: 58; radius: 12
-                                color: marcada ? Qt.alpha(Paleta.acento, .15) : ventanaMouse.containsMouse ? EstiloPanel.elevada : EstiloPanel.relleno
-                                border { width: 1; color: marcada ? Qt.alpha(Paleta.acento, .5) : EstiloPanel.borde }
+                                width: ListView.view.width; height: 58; radius: EstiloPanel.rControl
+                                color: marcada ? EstiloPanel.seleccionado : ventanaMouse.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
+                                border { width: 1; color: marcada ? EstiloPanel.bordeSeleccion : EstiloPanel.borde }
                                 Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                                 Rectangle {   // marca lateral de la elegida
                                     x: 0; anchors.verticalCenter: parent.verticalCenter
@@ -376,9 +376,9 @@ Superpuesta {
                                 readonly property bool aqui: mesa.elegida?.workspace?.id === n
                                 readonly property bool ocupado: Hyprland.toplevels.values.some(t => t.workspace?.id === n)
                                 readonly property bool usable: mesa.elegida !== null && !operacion.running && !aqui
-                                Layout.fillWidth: true; implicitHeight: 34; radius: 12
-                                color: aqui ? Qt.alpha(Paleta.acento, .2) : zonaHueco.containsMouse && usable ? Qt.alpha(Paleta.acento, .12) : EstiloPanel.relleno
-                                border { width: 1; color: aqui ? Qt.alpha(Paleta.acento, .6) : zonaHueco.containsMouse && usable ? Qt.alpha(Paleta.acento, .4) : EstiloPanel.borde }
+                                Layout.fillWidth: true; implicitHeight: 34; radius: EstiloPanel.rControl
+                                color: aqui ? EstiloPanel.seleccionado : zonaHueco.containsMouse && usable ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
+                                border { width: 1; color: aqui ? EstiloPanel.bordeSeleccion : zonaHueco.containsMouse && usable ? EstiloPanel.bordeFuerte : EstiloPanel.borde }
                                 opacity: mesa.elegida ? 1 : .45
                                 Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                                 Text { anchors.centerIn: parent; anchors.verticalCenterOffset: hueco.ocupado ? -3 : 0; text: hueco.n; color: hueco.aqui ? Paleta.acento : Paleta.texto; font { family: Paleta.fuente; pixelSize: 12; bold: hueco.aqui } }

@@ -3,10 +3,10 @@ import QtQuick
 import QtQuick.Layouts
 
 Rectangle {
-    Layout.leftMargin: 5
-    Layout.rightMargin: 5
+    Layout.leftMargin: 4
+    Layout.rightMargin: 4
     Layout.alignment: Qt.AlignVCenter
     implicitWidth: 1
-    implicitHeight: 14
-    color: EstiloPanel.bordeFuerte
+    implicitHeight: 12
+    color: EstiloPanel.borde
 }

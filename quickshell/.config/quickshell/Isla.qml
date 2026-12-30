@@ -17,26 +17,50 @@ Singleton {
     // ── Aviso breve ─────────────────────────────────────────────────────
     property string icono: ""
     property string texto: ""
+    property string detalle: ""      // descripción secundaria (notificaciones)
     property real valor: -1          // 0..1 (o más, volumen > 100 %) = barra; -1 = sin barra
     property bool apagado: false
+    property bool urgente: false     // aviso crítico: acento de peligro
+    property var notificacion: null  // objeto activo mientras se muestra en la cápsula
+    property int pendientes: 0       // avisos en cola
+    property bool pausado: false     // en pausa mientras el ratón está encima
     property bool aviso: false       // ¿se está mostrando?
     property int numero: 0           // sube con cada aviso: la isla late aunque el texto no cambie
-    readonly property color tono: apagado ? Paleta.gris : valor > 1.001 ? Paleta.aviso : Paleta.acento
+    signal notificacionTerminada(var noti)
+    readonly property color tono: apagado ? Paleta.gris : urgente ? Paleta.peligro : valor > 1.001 ? Paleta.aviso : Paleta.acento
 
     property string imagen: ""       // icono de app (ruta o URL): en las notificaciones, en vez del glifo
 
     function mostrar(ic, val, txt, off, ms) {   // ms: cuánto se queda (1,6 s si no se dice)
+        const anterior = notificacion;
+        notificacion = null; pausado = false; detalle = ""; urgente = false; pendientes = 0;
         icono = ic; imagen = ""; valor = val; texto = txt ?? ""; apagado = off ?? false;
         aviso = true; numero++;
         fin.interval = ms ?? 1600; fin.restart();
+        if (anterior) notificacionTerminada(anterior);
     }
-    // Una notificación nueva: la isla enseña el icono de la app y el título mientras la tarjeta cae debajo
-    function notificar(img, txt) {
-        icono = img ? "" : String.fromCodePoint(0xF009A); imagen = img ?? ""; valor = -1; texto = txt ?? ""; apagado = false;
+    // Una notificación nueva: la isla enseña el icono de la app, el título y la descripción
+    function notificar(img, txt, desc, ms, critica, noti, mas) {
+        pausado = false;
+        icono = img ? "" : String.fromCodePoint(0xF009A); imagen = img ?? ""; valor = -1;
+        texto = txt ?? ""; detalle = desc ?? ""; apagado = false;
+        urgente = critica === true; notificacion = noti ?? null; pendientes = mas ?? 0;
         aviso = true; numero++;
-        fin.interval = 2200; fin.restart();
+        fin.interval = ms ?? 5000; fin.restart();
     }
-    Timer { id: fin; interval: 1600; onTriggered: isla.aviso = false }
+    function pausar(activo) {
+        if (activo && !(aviso && notificacion !== null)) return;
+        pausado = activo;
+        if (pausado) fin.stop();
+        else if (aviso) { fin.interval = Math.min(fin.interval, 1500); fin.restart(); }
+    }
+    function cerrarAviso() {
+        fin.stop(); pausado = false;
+        const anterior = notificacion;
+        notificacion = null; aviso = false;
+        if (anterior) notificacionTerminada(anterior);
+    }
+    Timer { id: fin; interval: 1600; onTriggered: isla.cerrarAviso() }
 
     // ── Bienvenida: una vez por sesión (Bienvenida.qml e IslaBarra.qml la animan) ──
     // La marca vive en $XDG_RUNTIME_DIR, que se vacía al cerrar sesión: reiniciar Quickshell no la repite.

@@ -148,7 +148,7 @@ class Componentes(unittest.TestCase):
         malos = [f"{p.name}: {m.group(1)}" for p, t in qml() if re.match(r"(?s)(\s*(//[^\n]*|import [^\n]*|pragma [^\n]*)\n)*\s*PanelWindow\s*\{", t)
                  for m in re.finditer(r"(?m)^    visible:\s*(.*)$", t) if automaticas.search(m.group(1))]
         self.assertEqual(malos, [], "capas que se ocultan solas con visible: usa contentItem.visible")
-        for nombre in ("Barra", "FondoVivo", "Panorama", "ClimaVivo", "Escritorio"):
+        for nombre in ("Barra", "CapaFondo", "CapaEscritorio", "EsquinasPantalla"):
             self.assertIn("contentItem.visible:", (QS / f"{nombre}.qml").read_text(), nombre)
 
     def test_atajos_esenciales(self):

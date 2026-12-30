@@ -1,6 +1,8 @@
 // Control rápido: el estado solo cambia después de confirmar la orden en el servicio.
+// Medallón circular de icono (acento sólido si activo, neutro si apagado) sin badge redundante.
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -12,7 +14,7 @@ Button {
     property string cosa: ""
     property var dato: null
     property string error: ""
-    property bool compacto: false       // fila de 52 px: icono, nombre y estado en horizontal
+    property bool compacto: false       // fila de 52 px: medallón, nombre y estado en horizontal
     property string subtitulo: ""       // sustituye a «Activado» (p. ej. la red o el dispositivo conectado)
     property bool conDetalle: false     // flecha dentro de la tarjeta que abre la lista de dispositivos
     property bool pendiente: false
@@ -28,7 +30,7 @@ Button {
     signal fallo(string mensaje)
 
     Layout.fillWidth: true
-    implicitHeight: compacto ? 52 : 70
+    implicitHeight: compacto ? 52 : 84
     leftPadding: compacto ? 12 : 0; rightPadding: compacto && conDetalle ? 36 : compacto ? 12 : 0
     topPadding: 4; bottomPadding: 4
     enabled: !ocupado
@@ -55,26 +57,16 @@ Button {
     }
     background: FondoBoton {
         radio: EstiloPanel.rTarjeta
-        // encendido = se ve encendido: superficie destacada, borde del acento y luz desde la izquierda
         destacado: control.disponible && control.activo
         Rectangle {
             visible: control.disponible && control.activo
             anchors { fill: parent; margins: 1 }
-            radius: EstiloPanel.rTarjeta - 1
+            radius: Math.max(0, EstiloPanel.rTarjeta - 1)
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0;   color: Qt.alpha(Paleta.acento, .16) }
+                GradientStop { position: 0;   color: Qt.alpha(Paleta.acento, .07) }
                 GradientStop { position: .55; color: "transparent" }
             }
-        }
-        Rectangle {
-            visible: control.disponible && control.activo
-            // dentro de la curva de la esquina (radio 16): a 4 px montaba sobre el borde y se veía cortada
-            anchors { left: parent.left; top: parent.top; leftMargin: 8; topMargin: 8 }
-            width: 14; height: 14; radius: height / 2
-            color: Paleta.acento
-            Text { anchors.centerIn: parent; text: "✓"; color: Paleta.sobreAcento; font { family: Paleta.fuente; pixelSize: 11; bold: true } }
-            z: 1
         }
         encima: control.hovered
         foco: control.activeFocus
@@ -84,21 +76,41 @@ Button {
     Row {
         id: filaCompacta
         visible: control.compacto
-        spacing: 12
-        Text {
+        spacing: 8
+        Item {
             anchors.verticalCenter: parent.verticalCenter
-            text: control.ocupado ? "…" : control.simbolo
-            color: control.error ? Paleta.peligro : control.activo ? Paleta.acento : Paleta.texto
-            font { family: Paleta.fuente; pixelSize: 20 }
+            width: 32; height: 32
+            RectangularShadow {
+                anchors.fill: parent
+                visible: EstiloPanel.profundidad && control.disponible && control.activo && !control.error
+                radius: width / 2; blur: 12; spread: -3
+                color: Qt.alpha(Paleta.acento, .40)
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: control.error ? Qt.alpha(Paleta.peligro, .16)
+                    : control.disponible && control.activo ? Paleta.acento
+                    : EstiloPanel.rellenoActivo
+                Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                Text {
+                    anchors.centerIn: parent
+                    text: control.ocupado ? "…" : control.simbolo
+                    color: control.error ? Paleta.peligro
+                        : control.disponible && control.activo ? Paleta.sobreAcento
+                        : EstiloPanel.secundario
+                    font { family: Paleta.fuente; pixelSize: 16 }
+                }
+            }
         }
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            width: filaCompacta.width - 32
+            width: Math.max(0, filaCompacta.width - 40)
             Text {
                 width: parent.width; elide: Text.ElideRight
                 text: control.nombre
                 color: Paleta.texto
-                font { family: Paleta.fuente; pixelSize: 13; bold: true }
+                font { family: Paleta.fuente; pixelSize: 13; weight: Font.DemiBold }
             }
             Text {
                 width: parent.width; elide: Text.ElideRight
@@ -112,12 +124,32 @@ Button {
     Column {
         id: columna
         visible: !control.compacto
-        spacing: 2
-        Text {
+        spacing: 4
+        Item {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: control.ocupado ? "…" : control.simbolo
-            color: control.error ? Paleta.peligro : control.activo ? Paleta.acento : Paleta.texto
-            font { family: Paleta.fuente; pixelSize: 20 }
+            width: 32; height: 32
+            RectangularShadow {
+                anchors.fill: parent
+                visible: EstiloPanel.profundidad && control.disponible && control.activo && !control.error
+                radius: width / 2; blur: 12; spread: -3
+                color: Qt.alpha(Paleta.acento, .40)
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: control.error ? Qt.alpha(Paleta.peligro, .16)
+                    : control.disponible && control.activo ? Paleta.acento
+                    : EstiloPanel.rellenoActivo
+                Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                Text {
+                    anchors.centerIn: parent
+                    text: control.ocupado ? "…" : control.simbolo
+                    color: control.error ? Paleta.peligro
+                        : control.disponible && control.activo ? Paleta.sobreAcento
+                        : EstiloPanel.secundario
+                    font { family: Paleta.fuente; pixelSize: 16 }
+                }
+            }
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -145,23 +177,30 @@ Button {
     MouseArea {
         id: zonaDetalle
         visible: control.compacto && control.conDetalle
-        anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-        width: 36
+        anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: 4; leftMargin: 0 }
+        width: 32
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: control.detalle()
         Accessible.role: Accessible.Button
         Accessible.name: "Dispositivos de " + control.nombre
         Rectangle {
+            anchors.fill: parent
+            radius: EstiloPanel.rControl
+            color: zonaDetalle.containsMouse ? EstiloPanel.rellenoActivo : "transparent"
+            Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+        }
+        Rectangle {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-            width: 1; height: parent.height - 24
-            color: EstiloPanel.bordeFuerte
+            width: 1; height: Math.max(0, parent.height - 16)
+            color: EstiloPanel.borde
         }
         Text {
             anchors.centerIn: parent
             text: "›"
-            color: zonaDetalle.containsMouse ? Paleta.acento : Paleta.texto
-            font { family: Paleta.fuente; pixelSize: 20 }
+            color: zonaDetalle.containsMouse ? Paleta.acento : EstiloPanel.tenue
+            font { family: Paleta.fuente; pixelSize: 16; weight: Font.DemiBold }
+            Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
         }
     }
     Process {

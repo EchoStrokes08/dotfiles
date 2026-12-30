@@ -11,6 +11,7 @@ from datetime import date, datetime
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -114,12 +115,15 @@ def actualizar():
         bajar_trm(plazo=20)
     except Exception as e:
         fallos.append(f'TRM: {e}')
-    try:
-        subprocess.run(['qalc', '-e', '-t', '1 USD to COP'], capture_output=True, timeout=90, check=True)
-        if fecha_qalc() != date.today():
-            fallos.append('qalc: las tasas no son de hoy')
-    except (OSError, subprocess.SubprocessError) as e:
-        fallos.append(f'qalc: {e}')
+    if shutil.which('qalc'):
+        try:
+            subprocess.run(['qalc', '-e', '-t', '1 USD to COP'], capture_output=True, timeout=90, check=True)
+            if fecha_qalc() != date.today():
+                fallos.append('qalc: las tasas no son de hoy')
+        except (OSError, subprocess.SubprocessError) as e:
+            fallos.append(f'qalc: {e}')
+    else:
+        print('qalc no instalado; solo TRM actualizada', file=sys.stderr)
     for f in fallos:
         print(f, file=sys.stderr)
     return 1 if fallos else 0

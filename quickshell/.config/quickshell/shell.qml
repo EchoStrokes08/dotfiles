@@ -73,22 +73,11 @@ ShellRoot {
         }
     }
 
-    // El wallpaper «respira» al cambiar de espacio (FondoVivo.qml). Uno por pantalla.
-    Variants {
-        model: Quickshell.screens
-        FondoVivo { required property var modelData; screen: modelData }
-    }
-
-    // Panorama (Panorama.qml): el wallpaper es un paisaje y cada espacio, un tramo; la cámara se desliza al cambiar
+    // CapaFondo.qml: único PanelWindow Background por pantalla (FondoVivo + Panorama + CieloSolar).
     //   qs ipc call panorama alternar
     Variants {
         model: Quickshell.screens
-        Panorama { required property var modelData; screen: modelData }
-    }
-    // La luz del escritorio sigue al sol real (CieloSolar.qml + Sol.qml): dorada, rosada, azul o de noche
-    Variants {
-        model: Quickshell.screens
-        CieloSolar { required property var modelData; screen: modelData }
+        CapaFondo { required property var modelData; screen: modelData }
     }
     // Esquinas de pantalla redondeadas (EsquinasPantalla.qml) y la energía que recorre el borde al
     // enchufar o desenchufar el cargador (CapaEnergia.qml)
@@ -139,28 +128,21 @@ ShellRoot {
         CapaTirador { required property var modelData; screen: modelData; brujulaAbierta: brujula.abierto }
     }
 
-    // Clima vivo sobre el wallpaper (ClimaVivo.qml): lluvia, tormenta, nieve, niebla o nubes, con el
-    // espacio vacío. Antes que los widgets para quedar debajo de ellos. Uno por pantalla.
+    // CapaEscritorio.qml: único PanelWindow Bottom por pantalla (ClimaVivo + Escritorio).
     //   qs ipc call clima simular lluvia   (llovizna · chubasco · tormenta · nieve · niebla · nubes · "" = real)
+    PersistentProperties { id: escritorioCfg; reloadableId: "escritorio"; property bool activado: true }
     Variants {
         model: Quickshell.screens
-        ClimaVivo { required property var modelData; screen: modelData }
+        CapaEscritorio {
+            required property var modelData
+            screen: modelData
+            activado: escritorioCfg.activado
+        }
     }
     IpcHandler {
         target: "clima"
         function simular(tipo: string): void { Clima.simulado = tipo; }
         function estado(): string { return Clima.vivo || "despejado"; }
-    }
-
-    // Widgets de escritorio (reloj, frase, lo próximo): solo con el workspace vacío. Uno por pantalla.
-    PersistentProperties { id: escritorioCfg; reloadableId: "escritorio"; property bool activado: true }
-    Variants {
-        model: Quickshell.screens
-        Escritorio {
-            required property var modelData
-            screen: modelData
-            activado: escritorioCfg.activado
-        }
     }
 
     // Apagado cinematográfico (Despedida.qml): la pantalla se va a negro y la isla se despide

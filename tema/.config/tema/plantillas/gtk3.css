@@ -9,11 +9,11 @@
 @define-color destructive_color    {{colors.error.default.hex}};
 @define-color destructive_bg_color {{colors.error.default.hex}};
 @define-color destructive_fg_color {{colors.surface.default.hex}};
-@define-color success_color        #b8cc52;
-@define-color success_bg_color     #b8cc52;
+@define-color success_color        #a9cf54;
+@define-color success_bg_color     #a9cf54;
 @define-color success_fg_color     {{colors.surface.default.hex}};
-@define-color warning_color        #e6c446;
-@define-color warning_bg_color     #e6c446;
+@define-color warning_color        #ecc54f;
+@define-color warning_bg_color     #ecc54f;
 @define-color warning_fg_color     {{colors.surface.default.hex}};
 @define-color error_color          {{colors.error.default.hex}};
 @define-color error_bg_color       {{colors.error.default.hex}};

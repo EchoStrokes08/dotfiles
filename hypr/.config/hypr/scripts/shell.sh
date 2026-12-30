@@ -31,9 +31,17 @@ print(v if v in (1,1.1,1.25) else 1)' "$PREF" 2>/dev/null) || escala=1
     (
         if [ "$escala" = 1.0 ] || [ "$escala" = 1 ]; then unset QT_SCALE_FACTOR; else export QT_SCALE_FACTOR="$escala"; fi
         # Traducciones de entradas .desktop y Qt, manteniendo los formatos de la sesión.
-        if locale -a | grep -iq '^es_MX\.utf8$'; then
+        # Solo exportar un locale que realmente esté generado (evita warnings de Qt en stdout).
+        local loc_list
+        loc_list=$(locale -a 2>/dev/null)
+        if printf '%s\n' "$loc_list" | grep -iq '^es_CO\.utf-\?8$'; then
+            if [ -n "${LC_ALL:-}" ]; then export LANG="$LC_ALL"; unset LC_ALL; fi
+            export LC_MESSAGES=es_CO.UTF-8 LANGUAGE=es_CO:es
+        elif printf '%s\n' "$loc_list" | grep -iq '^es_MX\.utf-\?8$'; then
             if [ -n "${LC_ALL:-}" ]; then export LANG="$LC_ALL"; unset LC_ALL; fi
             export LC_MESSAGES=es_MX.UTF-8 LANGUAGE=es_MX:es
+        else
+            unset LC_MESSAGES LANGUAGE
         fi
         exec setsid -f qs 9>&- 8>&- </dev/null >/dev/null 2>&1
     )
@@ -75,7 +83,7 @@ guardian() {
     flock -n 8 || exit 0                       # ya hay un guardián
     local avisado_qt="" p informe i crashes="${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/crashes"
     while :; do
-        sleep 2 8>&-                          # el hijo no hereda el bloqueo del guardián
+        sleep 4 8>&-                          # el hijo no hereda el bloqueo del guardián
         for p in $(reporteros); do
             informe=$(ls -td "$crashes"/*/ 2>/dev/null | head -n1)
             i=0; while [ ! -s "${informe}report.txt" ] && [ $i -lt 20 ]; do sleep 0.5; i=$((i+1)); done

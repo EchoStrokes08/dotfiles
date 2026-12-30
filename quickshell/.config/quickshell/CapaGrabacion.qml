@@ -160,25 +160,24 @@ Scope {
         visible: false
         color: "transparent"
         anchors.top: true
-        implicitWidth: 520
-        implicitHeight: 200
+        implicitWidth: 568
+        implicitHeight: 256
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell-grabacion"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region { item: tarjeta }
 
-        Rectangle {
+        Item {
             id: tarjeta
-            width: parent.width - 16; height: 136
+            width: parent.width - 64; height: 136
             anchors.horizontalCenter: parent.horizontalCenter
             y: 46 + (1 - c.p) * -40
             opacity: Math.min(1, c.p * 1.6)
-            scale: .7 + .3 * c.p
+            scale: .72 + .28 * c.p
             transformOrigin: Item.Top
-            radius: EstiloPanel.rPanel
-            color: EstiloPanel.superficie
-            border { width: 1; color: EstiloPanel.borde }
+
+            FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: Paleta.peligro }
 
             MouseArea { id: zona; anchors.fill: parent; hoverEnabled: true }
 
@@ -325,10 +324,18 @@ Scope {
         readonly property color tono: peligro ? Paleta.peligro : Paleta.acento
         width: filaB.implicitWidth + 24; height: 32
         radius: height / 2
-        color: principal || (peligro && zonaB.containsMouse) ? Qt.alpha(tono, zonaB.containsMouse ? .3 : .2)
-                         : zonaB.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
-        border { width: 1; color: principal ? Qt.alpha(tono, .45) : EstiloPanel.borde }
+        color: principal
+            ? (zonaB.containsMouse ? EstiloPanel.seleccionadoEncima : EstiloPanel.seleccionado)
+            : peligro && zonaB.containsMouse ? Qt.alpha(Paleta.peligro, .16)
+            : zonaB.containsMouse ? EstiloPanel.elevada : EstiloPanel.superficie
+        border {
+            width: 1
+            color: principal ? Qt.alpha(tono, zonaB.containsMouse ? .62 : .46)
+                : peligro && zonaB.containsMouse ? Qt.alpha(Paleta.peligro, .45)
+                : zonaB.containsMouse ? EstiloPanel.bordeFuerte : EstiloPanel.borde
+        }
         Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+        Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
         Row {
             id: filaB
             anchors.centerIn: parent
@@ -336,13 +343,13 @@ Scope {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: String.fromCodePoint(b.glifo)
-                color: b.principal || b.peligro ? b.tono : Paleta.texto
+                color: b.principal || b.peligro ? b.tono : EstiloPanel.secundario
                 font { family: Paleta.mono; pixelSize: 13 }
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: b.texto
-                color: Paleta.texto
+                color: b.peligro && zonaB.containsMouse ? Paleta.peligro : Paleta.texto
                 font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold }
             }
         }

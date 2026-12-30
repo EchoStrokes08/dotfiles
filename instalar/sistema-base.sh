@@ -100,47 +100,51 @@ run sudo systemctl enable --quiet --now ufw.service && ok "ufw activo: nada entr
 # quiere crear ESE directorio él mismo, así que: desmontar, dejar que snapper cree el suyo,
 # borrar el suyo y volver a montar el tuyo (el de fstab). Es el método de la wiki de Arch.
 paso "Snapshots (snapper)"
-if [ "$SIMULAR" = 0 ] && ! command -v snapper >/dev/null; then
-    aviso "snapper no está instalado: salto los snapshots"
-elif [ -f /etc/snapper/configs/root ]; then
-    ok "snapper ya configurado"
+if [ "$(findmnt -no FSTYPE /)" != btrfs ]; then
+    aviso "la raíz no es btrfs: salto snapper y grub-btrfs"
 else
-    if [ -n "$(ls -A /.snapshots 2>/dev/null)" ]; then
-        aviso "/.snapshots no está vacío: no lo toco. Revísalo a mano."
+    if [ "$SIMULAR" = 0 ] && ! command -v snapper >/dev/null; then
+        aviso "snapper no está instalado: salto los snapshots"
+    elif [ -f /etc/snapper/configs/root ]; then
+        ok "snapper ya configurado"
     else
-        # Si algo falla a medias, el "|| ..." vuelve a montar tu @snapshots y para
-        restaurar() { sudo mkdir -p /.snapshots; sudo mount /.snapshots 2>/dev/null; aviso "snapper falló; /.snapshots restaurado"; exit 1; }
-        run sudo umount /.snapshots                   || restaurar
-        run sudo rmdir /.snapshots                    || restaurar
-        run sudo snapper -c root create-config /      || restaurar
-        run sudo btrfs subvolume delete /.snapshots   || restaurar
-        run sudo mkdir /.snapshots                    || restaurar
-        run sudo mount /.snapshots                    || restaurar   # vuelve a montar @snapshots desde fstab
-        run sudo chmod 750 /.snapshots
-        # Retención: pocos snapshots para no llenar el disco
-        #   timeline: 5 por hora, 7 diarios; number (los de pacman): 10 pares
-        #   ALLOW_USERS: puedes ver la lista sin sudo (`snapper list`)
-        run sudo snapper -c root set-config \
-            TIMELINE_CREATE=yes TIMELINE_LIMIT_HOURLY=5 TIMELINE_LIMIT_DAILY=7 \
-            TIMELINE_LIMIT_WEEKLY=0 TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0 \
-            NUMBER_LIMIT=10 NUMBER_LIMIT_IMPORTANT=5 ALLOW_USERS="$USER" SYNC_ACL=yes
-        ok "snapper configurado para /"
+        if [ -n "$(ls -A /.snapshots 2>/dev/null)" ]; then
+            aviso "/.snapshots no está vacío: no lo toco. Revísalo a mano."
+        else
+            # Si algo falla a medias, el "|| ..." vuelve a montar tu @snapshots y para
+            restaurar() { sudo mkdir -p /.snapshots; sudo mount /.snapshots 2>/dev/null; aviso "snapper falló; /.snapshots restaurado"; exit 1; }
+            run sudo umount /.snapshots                   || restaurar
+            run sudo rmdir /.snapshots                    || restaurar
+            run sudo snapper -c root create-config /      || restaurar
+            run sudo btrfs subvolume delete /.snapshots   || restaurar
+            run sudo mkdir /.snapshots                    || restaurar
+            run sudo mount /.snapshots                    || restaurar   # vuelve a montar @snapshots desde fstab
+            run sudo chmod 750 /.snapshots
+            # Retención: pocos snapshots para no llenar el disco
+            #   timeline: 5 por hora, 7 diarios; number (los de pacman): 10 pares
+            #   ALLOW_USERS: puedes ver la lista sin sudo (`snapper list`)
+            run sudo snapper -c root set-config \
+                TIMELINE_CREATE=yes TIMELINE_LIMIT_HOURLY=5 TIMELINE_LIMIT_DAILY=7 \
+                TIMELINE_LIMIT_WEEKLY=0 TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0 \
+                NUMBER_LIMIT=10 NUMBER_LIMIT_IMPORTANT=5 ALLOW_USERS="$USER" SYNC_ACL=yes
+            ok "snapper configurado para /"
+        fi
     fi
+    # /home también: si borras o rompes algo tuyo, `snapper -c home list` y copias el archivo de
+    # /home/.snapshots/N/snapshot/... Retención corta (6 horas, 7 días, 2 semanas): /home cambia mucho.
+    if [ -f /etc/snapper/configs/home ]; then
+        ok "snapper de /home ya configurado"
+    elif findmnt -no FSTYPE /home | grep -q btrfs; then
+        run sudo snapper -c home create-config /home && run sudo snapper -c home set-config \
+            TIMELINE_CREATE=yes TIMELINE_LIMIT_HOURLY=6 TIMELINE_LIMIT_DAILY=7 TIMELINE_LIMIT_WEEKLY=2 \
+            TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0 NUMBER_LIMIT=10 ALLOW_USERS="$USER" SYNC_ACL=yes \
+            && ok "snapper configurado para /home"
+    fi
+    run sudo systemctl enable --quiet --now snapper-timeline.timer snapper-cleanup.timer && ok "timers de snapper"
+    run sudo systemctl enable --quiet --now grub-btrfsd.service && ok "grub-btrfsd: añade cada snapshot al menú de GRUB"
+    run sudo snapper -c root create -d "sistema-base: primer snapshot" --cleanup-algorithm number && ok "primer snapshot creado"
+    run sudo grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 && ok "GRUB regenerado (submenú 'Arch Linux snapshots')"
 fi
-# /home también: si borras o rompes algo tuyo, `snapper -c home list` y copias el archivo de
-# /home/.snapshots/N/snapshot/... Retención corta (6 horas, 7 días, 2 semanas): /home cambia mucho.
-if [ -f /etc/snapper/configs/home ]; then
-    ok "snapper de /home ya configurado"
-elif findmnt -no FSTYPE /home | grep -q btrfs; then
-    run sudo snapper -c home create-config /home && run sudo snapper -c home set-config \
-        TIMELINE_CREATE=yes TIMELINE_LIMIT_HOURLY=6 TIMELINE_LIMIT_DAILY=7 TIMELINE_LIMIT_WEEKLY=2 \
-        TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0 NUMBER_LIMIT=10 ALLOW_USERS="$USER" SYNC_ACL=yes \
-        && ok "snapper configurado para /home"
-fi
-run sudo systemctl enable --quiet --now snapper-timeline.timer snapper-cleanup.timer && ok "timers de snapper"
-run sudo systemctl enable --quiet --now grub-btrfsd.service && ok "grub-btrfsd: añade cada snapshot al menú de GRUB"
-run sudo snapper -c root create -d "sistema-base: primer snapshot" --cleanup-algorithm number && ok "primer snapshot creado"
-run sudo grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 && ok "GRUB regenerado (submenú 'Arch Linux snapshots')"
 
 # ── 5. Limpieza y mantenimiento ─────────────────────────────────────────
 paso "Mantenimiento"

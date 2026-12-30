@@ -255,8 +255,8 @@ PanelWindow {
                 Rectangle {
                     visible: contenido.width >= 320
                     implicitWidth: 36; implicitHeight: 36; radius: EstiloPanel.rControl
-                    color: Qt.alpha(Paleta.acento, .12)
-                    border { width: 1; color: Qt.alpha(Paleta.acento, .28) }
+                    color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .11 : .13)
+                    border { width: 1; color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .24 : .28) }
                     Text {
                         anchors.centerIn: parent
                         text: ventana.g(ventana.seccion === "avisos" ? 0xF009A : ventana.seccion === "sonido" ? 0xF057E : 0xF062E)
@@ -272,18 +272,32 @@ PanelWindow {
                     font { family: Paleta.fuente; pixelSize: EstiloPanel.t20; weight: Font.DemiBold }
                 }
                 Repeater {
-                    model: [{icono: "󰌾", nombre: "Bloquear", accion: () => ventana.ejecutar("loginctl lock-session", true)},
-                            {icono: "󰐥", nombre: "Opciones de apagado", accion: () => ventana.apagadoSolicitado()},
-                            {icono: "×", nombre: "Cerrar centro de control", accion: () => ventana.abierto = false}]
+                    model: [{icono: "󰌾", nombre: "Bloquear", peligro: false, accion: () => ventana.ejecutar("loginctl lock-session", true)},
+                            {icono: "󰐥", nombre: "Opciones de apagado", peligro: false, accion: () => ventana.apagadoSolicitado()},
+                            {icono: "󰅖", nombre: "Cerrar centro de control", peligro: true, accion: () => ventana.abierto = false}]
                     BotonCompacto {
                         required property var modelData
                         text: modelData.icono
+                        acento: modelData.peligro ? Paleta.peligro : Paleta.acento
                         Accessible.name: modelData.nombre
                         ToolTip.visible: hovered
                         ToolTip.delay: 600
                         ToolTip.text: modelData.nombre
-                        implicitWidth: 32
+                        implicitWidth: 34; implicitHeight: 34
                         leftPadding: 0; rightPadding: 0
+                        background: Rectangle {
+                            radius: width / 2
+                            color: parent.hovered
+                                ? (modelData.peligro ? Qt.alpha(Paleta.peligro, .16) : EstiloPanel.elevada)
+                                : EstiloPanel.relleno
+                            border {
+                                width: parent.activeFocus ? 2 : 1
+                                color: parent.activeFocus ? Paleta.acento
+                                    : parent.hovered ? (modelData.peligro ? Qt.alpha(Paleta.peligro, .38) : EstiloPanel.bordeFuerte)
+                                    : EstiloPanel.borde
+                            }
+                            Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                        }
                         onClicked: modelData.accion()
                     }
                 }
@@ -410,7 +424,7 @@ PanelWindow {
                     }
                     BotonCompacto {
                         text: ventana.sonidoAmpliado ? "⌃" : "⌄"
-                        implicitWidth: 32
+                        implicitWidth: 32; implicitHeight: 32
                         leftPadding: 0; rightPadding: 0
                         Accessible.name: ventana.sonidoAmpliado ? "Cerrar mezclador y dispositivos" : "Mezclador y dispositivos"
                         ToolTip.visible: hovered; ToolTip.delay: 500

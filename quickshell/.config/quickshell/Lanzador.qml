@@ -90,6 +90,7 @@ PanelWindow {
     FileView {
         id: archivoUsos
         path: ventana.rutaUsos
+        printErrors: false
         onLoaded: { try { ventana.usos = JSON.parse(text()); } catch (e) { ventana.usos = {}; } }
     }
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", Quickshell.env("HOME") + "/.local/state/quickshell"])
@@ -691,64 +692,60 @@ PanelWindow {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
             spacing: 8
 
-            // Campo de búsqueda
-            Rectangle {
+            // Campo de búsqueda integrado (sin caja con doble borde)
+            RowLayout {
                 Layout.fillWidth: true
-                implicitHeight: 54
-                radius: 16
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.alpha(Paleta.fondo, .55) }
-                    GradientStop { position: 1; color: EstiloPanel.relleno }
-                }
-                border { width: 1; color: buscador.activeFocus ? Qt.alpha(Paleta.acento, 0.45) : EstiloPanel.borde }
-
-                RowLayout {
-                    anchors { fill: parent; leftMargin: 8; rightMargin: 12 }
-                    spacing: 12
-                    Rectangle {   // pastilla del modo
-                        implicitWidth: 36; implicitHeight: 36; radius: 12
-                        color: EstiloPanel.elevada
-                        border { width: 1; color: EstiloPanel.bordeSeleccion }
-                    Text {   // el icono cambia según el modo
+                Layout.leftMargin: 4
+                Layout.rightMargin: 4
+                implicitHeight: 48
+                spacing: 12
+                Rectangle {   // medalla del modo en cristal teñido
+                    implicitWidth: 36; implicitHeight: 36; radius: EstiloPanel.rControl
+                    color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .11 : .13)
+                    border { width: 1; color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .24 : .28) }
+                    Text {
                         anchors.centerIn: parent
                         text: ventana.g(({ apps: 0xF0349, calc: 0xF00EC, dolar: 0xF01C1, web: 0xF059F, emoji: 0xF0785, archivos: 0xF024B, recordar: 0xF0020, agenda: 0xF00F0, externo: 0xF0349, ia: 0xF06A9, nota: 0xF039A, plantillas: 0xF0219, avisos: 0xF009A })[ventana.modo] ?? 0xF0349)
                         color: Paleta.acento
                         font { family: Paleta.mono; pixelSize: 16 }
                     }
-                    }
-                    TextInput {
-                        id: buscador
-                        Layout.fillWidth: true
-                        color: Paleta.texto
-                        selectionColor: Qt.alpha(Paleta.acento, 0.4)
-                        font { family: Paleta.fuente; pixelSize: 16 }
-                        clip: true
-                        onTextChanged: lista.currentIndex = 0
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: buscador.text === ""
-                            text: "Busca apps, acciones, proyectos… o usa un prefijo"
-                            color: Paleta.gris
-                            font: buscador.font
-                        }
-
-                        Keys.onEscapePressed: { if (contexto.referencia) { if (!contexto.ocupado) { contexto.referencia=null; buscador.forceActiveFocus(); } } else ventana.abierto=false; }
-                        Keys.onReturnPressed: (event) => { if (event.modifiers & Qt.AltModifier) ventana.accionesPara(ventana.resultados[lista.currentIndex]); else ventana.elegir(ventana.resultados[lista.currentIndex]); }
-                        Keys.onEnterPressed: ventana.elegir(ventana.resultados[lista.currentIndex])
-                        Keys.onDownPressed: lista.incrementCurrentIndex()
-                        Keys.onUpPressed: lista.decrementCurrentIndex()
-                        Keys.onTabPressed: lista.incrementCurrentIndex()
-                        Keys.onBacktabPressed: lista.decrementCurrentIndex()
-                    }
-                    Rectangle {
-                        visible: ventana.resultados.length > 0
-                        implicitWidth: numResultados.implicitWidth + 16; implicitHeight: 22; radius: height / 2
-                        color: EstiloPanel.rellenoActivo
-                        border { width: 1; color: EstiloPanel.borde }
-                        Text { id: numResultados; anchors.centerIn: parent; text: ventana.resultados.length; color: Paleta.gris; font { family: Paleta.fuente; pixelSize: 11; bold: true } }
-                    }
                 }
+                TextInput {
+                    id: buscador
+                    Layout.fillWidth: true
+                    color: Paleta.texto
+                    selectionColor: Qt.alpha(Paleta.acento, 0.35)
+                    font { family: Paleta.fuente; pixelSize: 16 }
+                    clip: true
+                    onTextChanged: lista.currentIndex = 0
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: buscador.text === ""
+                        text: "Busca apps, acciones, proyectos… o usa un prefijo"
+                        color: EstiloPanel.apagado
+                        font: buscador.font
+                    }
+
+                    Keys.onEscapePressed: { if (contexto.referencia) { if (!contexto.ocupado) { contexto.referencia=null; buscador.forceActiveFocus(); } } else ventana.abierto=false; }
+                    Keys.onReturnPressed: (event) => { if (event.modifiers & Qt.AltModifier) ventana.accionesPara(ventana.resultados[lista.currentIndex]); else ventana.elegir(ventana.resultados[lista.currentIndex]); }
+                    Keys.onEnterPressed: ventana.elegir(ventana.resultados[lista.currentIndex])
+                    Keys.onDownPressed: lista.incrementCurrentIndex()
+                    Keys.onUpPressed: lista.decrementCurrentIndex()
+                    Keys.onTabPressed: lista.incrementCurrentIndex()
+                    Keys.onBacktabPressed: lista.decrementCurrentIndex()
+                }
+                Rectangle {
+                    visible: ventana.resultados.length > 0
+                    implicitWidth: Math.max(24, numResultados.implicitWidth + 14); implicitHeight: 22; radius: height / 2
+                    color: EstiloPanel.rellenoActivo
+                    Text { id: numResultados; anchors.centerIn: parent; text: ventana.resultados.length; color: EstiloPanel.tenue; font { family: Paleta.mono; pixelSize: 11; weight: Font.DemiBold } }
+                }
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: EstiloPanel.borde
             }
 
             // Prefijos: con el campo vacío, los más usados; «Más» los enseña todos. Clic = escribirlo.
@@ -767,9 +764,10 @@ PanelWindow {
                     Rectangle {
                         id: chip
                         required property var modelData
-                        implicitWidth: filaChip.implicitWidth + 16; implicitHeight: 26; radius: height / 2
-                        color: zonaChip.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
-                        border { width: 1; color: EstiloPanel.borde }
+                        implicitWidth: filaChip.implicitWidth + 16; implicitHeight: 24; radius: height / 2
+                        color: zonaChip.containsMouse ? EstiloPanel.elevada : EstiloPanel.relleno
+                        border { width: 1; color: zonaChip.containsMouse ? EstiloPanel.bordeFuerte : EstiloPanel.borde }
+                        Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                         Row {
                             id: filaChip
                             anchors.centerIn: parent
@@ -812,7 +810,7 @@ PanelWindow {
                 id: lista
                 visible: !contexto.referencia
                 Layout.fillWidth: true
-                implicitHeight: Math.min(contentHeight, 7 * 56 + 26)
+                implicitHeight: Math.min(contentHeight, 7 * 54 + 26)
                 clip: true
                 model: ventana.resultados
                 boundsBehavior: Flickable.StopAtBounds
@@ -829,7 +827,7 @@ PanelWindow {
                     readonly property bool actual: lista.currentIndex === index
                     readonly property Item baldosa: baldosaFila   // de aquí sale la app al abrirse (Lanzamiento.qml)
                     width: lista.width
-                    height: 56 + (cabecera ? 26 : 0)
+                    height: 54 + (cabecera ? 26 : 0)
 
                     Text {
                         visible: fila.cabecera
@@ -867,14 +865,14 @@ PanelWindow {
                                 z: -1
                                 visible: EstiloPanel.profundidad && fila.actual && iconoFila.visible && iconoFila.status === Image.Ready
                                 anchors.centerIn: parent
-                                width: 58; height: 58
+                                width: 52; height: 52
                                 source: iconoFila
                                 blurEnabled: true
                                 blur: 1
-                                blurMax: 40
-                                saturation: .5
-                                brightness: .25
-                                opacity: 1
+                                blurMax: 32
+                                saturation: .4
+                                brightness: .15
+                                opacity: .55
                             }
                             IconImage {
                                 id: iconoFila
@@ -942,13 +940,17 @@ PanelWindow {
                 }
             }
 
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 4
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
                 visible: ventana.resultados.length > 0 && !contexto.referencia
-                text: "↑↓ moverse  ·  Enter abrir  ·  Alt+Enter acciones  ·  Esc cerrar"
-                color: EstiloPanel.tenue
-                font { family: Paleta.fuente; pixelSize: 11 }
+                color: EstiloPanel.borde
+            }
+            PieAtajos {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 2
+                visible: ventana.resultados.length > 0 && !contexto.referencia
+                atajos: [["↵", "abrir"], ["Alt+↵", "acciones"], ["Esc", "cerrar"]]
             }
             Text {
                 Layout.alignment: Qt.AlignHCenter

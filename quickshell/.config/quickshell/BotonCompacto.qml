@@ -28,12 +28,12 @@ Button {
     Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click(); }
     Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click(); }
     Accessible.name: text
-    scale: down ? .96 : 1
+    scale: down ? .97 : 1
     Behavior on scale { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
     background: FondoBoton { tinte: bt.confirmando ? Paleta.peligro : bt.acento; destacado: bt.destacado || bt.confirmando; alerta: bt.confirmando; encima: bt.hovered; pulsado: bt.down; foco: bt.activeFocus; radio: EstiloPanel.rControl }
     contentItem: Text {
         text: bt.text
-        color: !bt.enabled ? EstiloPanel.apagado : bt.confirmando ? Qt.lighter(Paleta.peligro, 1.1) : bt.destacado || bt.hovered ? Paleta.texto : EstiloPanel.secundario
+        color: !bt.enabled ? EstiloPanel.apagado : bt.confirmando ? Paleta.peligro : bt.destacado || bt.hovered ? Paleta.texto : EstiloPanel.secundario
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight

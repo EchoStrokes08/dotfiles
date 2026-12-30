@@ -57,8 +57,8 @@ PopupWindow {
     anchor.window: ventana
     anchor.rect.x: Math.max(4, Math.min(centroX - implicitWidth / 2, (ventana?.width ?? 0) - implicitWidth - 4))
     anchor.rect.y: (ventana?.height ?? 34) + 6
-    implicitWidth: anchoMapa + 16
-    implicitHeight: altoMapa + 52
+    implicitWidth: anchoMapa + 32
+    implicitHeight: altoMapa + 68
     color: "transparent"
     visible: false
 
@@ -77,18 +77,18 @@ PopupWindow {
     Binding { target: pv; property: "p"; value: pv.abierta ? 1 : 0 }
     onPChanged: if (p === 0 && !abierta) visible = false
 
-    Rectangle {
+    Item {
         id: tarjeta
-        anchors.fill: parent
-        radius: EstiloPanel.rTarjeta
+        anchors { fill: parent; margins: 8 }
         opacity: pv.p
-        scale: .94 + .06 * pv.p
+        scale: .95 + .05 * pv.p
         transformOrigin: Item.Top
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.tint(Paleta.fondo, Qt.alpha(Paleta.acento, .08)) }
-            GradientStop { position: 1; color: Paleta.fondo }
+
+        FondoPanel {
+            anchors.fill: parent
+            radio: EstiloPanel.rTarjeta
+            opacidad: 1
         }
-        border { width: 1; color: Qt.alpha(Paleta.acento, .35) }
 
         // cabecera: número, nombre y ventanas
         Row {
@@ -96,13 +96,14 @@ PopupWindow {
             x: 12; y: 10
             spacing: 8
             Rectangle {
-                width: 20; height: 20; radius: height / 2
-                color: Qt.alpha(Paleta.acento, .18)
+                width: 22; height: 22; radius: height / 2
+                color: EstiloPanel.seleccionado
+                border { width: 1; color: EstiloPanel.bordeSeleccion }
                 Text {
                     anchors.centerIn: parent
                     text: pv.espacio?.id ?? ""
                     color: Paleta.acento
-                    font { family: Paleta.fuente; pixelSize: 11; bold: true }
+                    font { family: Paleta.fuente; pixelSize: 11; bold: true; features: { "tnum": 1 } }
                 }
             }
             Text {
@@ -128,8 +129,9 @@ PopupWindow {
             width: pv.anchoMapa; height: pv.altoMapa
             radius: EstiloPanel.rControl
             color: Paleta.cieloNoche
+            border { width: 1; color: EstiloPanel.borde }
             clip: true
-            layer.enabled: true          // recorta las miniaturas con el radio
+            layer.enabled: true
 
             Image {
                 anchors.fill: parent

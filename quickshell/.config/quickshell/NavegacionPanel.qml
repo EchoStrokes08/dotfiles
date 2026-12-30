@@ -13,48 +13,44 @@ Rectangle {
     Accessible.role: Accessible.PageTabList
     Accessible.name: "Secciones"
     Accessible.description: opciones[actual] ? opciones[actual].texto + " seleccionada" : ""
-    readonly property real paso: vertical ? 50 : (width - 10) / Math.max(1, opciones.length)
+    readonly property real paso: vertical ? 48 : (width - 8) / Math.max(1, opciones.length)
     Layout.fillWidth: true
-    implicitHeight: vertical ? opciones.length * 50 + 10 : 48
-    radius: 16
-    // carril hundido
-    gradient: Gradient {
-        GradientStop { position: 0; color: Qt.alpha(Paleta.fondo, .45) }
-        GradientStop { position: 1; color: EstiloPanel.relleno }
-    }
+    implicitHeight: vertical ? opciones.length * 48 + 8 : 44
+    radius: EstiloPanel.rTarjeta
+    // Carril hundido limpio
+    color: Qt.alpha(Paleta.fondo, EstiloPanel.fondoClaro ? .06 : .48)
     border { width: 1; color: EstiloPanel.borde }
 
-    // Píldora que se desliza hasta la opción elegida
+    // Píldora elevada que se desliza hasta la opción elegida (sin rayita redundante ni doble halo)
     Item {
         id: pildora
         visible: nav.actual >= 0 && nav.actual < nav.opciones.length
-        x: nav.vertical ? 5 : 5 + nav.actual * nav.paso
-        y: nav.vertical ? 5 + nav.actual * 50 : 5
-        width: nav.vertical ? nav.width - 10 : nav.paso
-        height: nav.vertical ? 48 : nav.height - 10
+        x: nav.vertical ? 4 : 4 + nav.actual * nav.paso
+        y: nav.vertical ? 4 + nav.actual * 48 : 4
+        width: nav.vertical ? nav.width - 8 : nav.paso
+        height: nav.vertical ? 44 : nav.height - 8
         Behavior on x { NumberAnimation { duration: EstiloPanel.normal; easing.type: Easing.OutCubic } }
         Behavior on y { NumberAnimation { duration: EstiloPanel.normal; easing.type: Easing.OutCubic } }
         RectangularShadow {
             anchors.fill: parent
             visible: EstiloPanel.profundidad
-            radius: 12
-            offset.y: 4; blur: 16; spread: -6
-            color: Qt.alpha("black", .28)
-        }
-        FondoSeleccion { anchors.fill: parent; tinte: nav.tinte }
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 4
-            width: 16; height: 2; radius: height / 2
-            color: nav.tinte
+            radius: EstiloPanel.rControl
+            offset.y: 2; blur: 10; spread: -4
+            color: EstiloPanel.sombraSuave
         }
         Rectangle {
-            x: 8; y: 1; width: parent.width - 16; height: 1
+            anchors.fill: parent
+            radius: EstiloPanel.rControl
+            color: EstiloPanel.elevada
+            border { width: 1; color: Qt.alpha(nav.tinte, .32) }
+        }
+        Rectangle {
+            visible: EstiloPanel.profundidad
+            x: 8; y: 1; width: Math.max(0, parent.width - 16); height: 1
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: .5; color: Qt.alpha("white", .35) }
+                GradientStop { position: .5; color: EstiloPanel.brilloSuperior }
                 GradientStop { position: 1; color: "transparent" }
             }
         }
@@ -65,15 +61,21 @@ Rectangle {
         BotonPanel {
             required property var modelData
             required property int index
-            x: nav.vertical ? 5 : 5 + index * nav.paso
-            y: nav.vertical ? 5 + index * 50 : 5
-            width: nav.vertical ? nav.width - 10 : nav.paso
-            height: nav.vertical ? 48 : nav.height - 10
+            x: nav.vertical ? 4 : 4 + index * nav.paso
+            y: nav.vertical ? 4 + index * 48 : 4
+            width: nav.vertical ? nav.width - 8 : nav.paso
+            height: nav.vertical ? 44 : nav.height - 8
             text: modelData.texto
             simbolo: modelData.icono || ""
             tinte: nav.tinte
             destacado: nav.actual === index
-            background: Rectangle { radius: 12; color: parent.hovered && !parent.destacado ? EstiloPanel.relleno : "transparent"; border.width: parent.activeFocus ? 2 : 0; border.color: nav.tinte }
+            background: Rectangle {
+                radius: EstiloPanel.rControl
+                color: parent.hovered && !parent.destacado ? EstiloPanel.relleno : "transparent"
+                border.width: parent.activeFocus ? 2 : 0
+                border.color: nav.tinte
+                Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+            }
             Accessible.role: Accessible.PageTab
             Accessible.selected: destacado
             Keys.onPressed: event => {

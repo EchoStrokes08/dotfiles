@@ -1,12 +1,12 @@
--- Paleta Ayu Dark (modo «ayu») para Hyprland. Nombres por función (ver colores.css)
+-- Paleta Ayu Dark · Obsidian Atelier (modo «ayu») para Hyprland. Nombres por función (ver colores.css)
 return {
-    fondo     = "0e1419",
-    texto     = "e5e1cf",
-    acento    = "f19618",
-    acento2   = "36a3d9",
-    exito     = "b8cc52",
-    aviso     = "e6c446",
-    peligro   = "ff3333",
-    seleccion = "243340",
-    gris      = "78818b",
+    fondo     = "121519",
+    texto     = "edf0f5",
+    acento    = "f59e2d",
+    acento2   = "4eb4eb",
+    exito     = "a9cf54",
+    aviso     = "ecc54f",
+    peligro   = "ff555c",
+    seleccion = "252d38",
+    gris      = "9aa4b2",
 }
