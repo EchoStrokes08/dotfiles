@@ -112,6 +112,7 @@ PanelWindow {
             acento: v.acentoPanel
             radio: EstiloPanel.rPanel
             opacidad: Math.max(v.opacidadTarjeta, EstiloPanel.opacidadPanel)
+            cachear: crecer.running || encoger.running
         }
         MouseArea { anchors.fill: parent }
 

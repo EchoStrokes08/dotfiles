@@ -37,6 +37,7 @@ ufw.service
 agente-modelos.timer
 buds-tray.service
 gnome-keyring-daemon.socket
+limpiar-cache.timer
 orion-descargas.path
 orion-descargas.timer
 p11-kit-server.socket

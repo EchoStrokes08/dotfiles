@@ -77,6 +77,43 @@ class Salud(unittest.TestCase):
             self.assertEqual(r2["estado"], "ok")
             self.assertIn("GPU DPM", r2["detalle"])
 
+    def test_arranque_con_firmware_y_bateria_kernel_73(self):
+        with patch.object(salud, "sh", lambda a, timeout=5: "Startup finished in 20.5s (firmware) + 3.4s (loader) + 0.7s (kernel) + 5.5s (initrd) + 4.4s (userspace) = 34.5s"):
+            r = salud.arranque()
+            self.assertEqual(r["estado"], "ok")
+            self.assertEqual(r["valor"], "14.0 s (SO)")
+            self.assertIn("Fast Boot", r["detalle"])
+
+        with tempfile.TemporaryDirectory() as t:
+            bat = Path(t) / "BAT0"
+            bat.mkdir()
+            (bat / "energy_full").write_text("42500000\n")
+            (bat / "energy_full_design").write_text("47000000\n")
+            (bat / "cycle_count").write_text("520\n")
+            (bat / "charge_types").write_text("Standard [Long_Life]\n")
+            idea = Path(t) / "ideapad_acpi" / "VPC2004:00"
+            idea.mkdir(parents=True)
+            (idea / "conservation_mode").write_text("1\n")
+
+            orig_read = Path.read_text
+            def fake_read(self, *args, **kwargs):
+                if self.name == "charge_types":
+                    raise OSError(22, "Invalid argument")
+                return orig_read(self, *args, **kwargs)
+
+            orig_glob = Path.glob
+            def fake_glob(self, pattern):
+                if str(self) == "/sys/class/power_supply":
+                    return iter([bat])
+                if str(self) == "/sys/bus/platform/drivers/ideapad_acpi":
+                    return iter([idea / "conservation_mode"])
+                return orig_glob(self, pattern)
+
+            with patch.object(Path, "read_text", fake_read), patch.object(Path, "glob", fake_glob):
+                rb = salud.bateria()
+            self.assertEqual(rb["estado"], "ok")
+            self.assertIn("Modo de conservación activo", rb["detalle"])
+
 
 class Respaldo(unittest.TestCase):
     def test_ejecuta_script_github(self):

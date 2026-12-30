@@ -75,6 +75,7 @@ PanelWindow {
         atenuada: barra.zen
         anchors { right: parent.right; rightMargin: barra.margen; verticalCenter: parent.verticalCenter }
         implicitWidth: derecha.implicitWidth + 16
+        Behavior on implicitWidth { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
         BarraDerecha {
             id: derecha
             ventana: barra
@@ -95,6 +96,7 @@ PanelWindow {
             id: islaEspacios
             atenuada: barra.zen
             implicitWidth: filaEspacios.implicitWidth + 12
+            Behavior on implicitWidth { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
             RowLayout {
                 id: filaEspacios
                 anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }

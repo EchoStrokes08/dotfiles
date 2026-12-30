@@ -44,6 +44,7 @@ PanelWindow {
 
     onAbiertoChanged: {
         if (abierto) {
+            if (!emojisCargados) emojisCargados = true;
             cierre.stop(); mostrar = true;
             buscador.text = "";
             contexto.referencia = null;
@@ -219,9 +220,10 @@ PanelWindow {
     }
 
     // ── Emojis y símbolos ───────────────────────────────────────────────
+    property bool emojisCargados: false
     property var emojis: []           // [{ e, n }] de /usr/share/unicode/emoji/emoji-test.txt (nombres en inglés)
     FileView {
-        path: "/usr/share/unicode/emoji/emoji-test.txt"
+        path: ventana.emojisCargados ? "/usr/share/unicode/emoji/emoji-test.txt" : ""
         onLoaded: {
             const res = [];
             for (const l of text().split("\n")) {

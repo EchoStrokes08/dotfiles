@@ -14,7 +14,12 @@ Item {
     property real radio: EstiloPanel.rPanel
     property real opacidad: EstiloPanel.opacidadPanel
     property bool luces: EstiloPanel.profundidad
+    property bool cachear: false
     property color acento2: Paleta.acento2
+
+    // Cachea en GPU durante animaciones de escala para evitar recalcular sombras y curvas cada frame
+    layer.enabled: f.cachear
+    layer.smooth: true
 
     // Sombra de flotación (elevación amplia)
     RectangularShadow {

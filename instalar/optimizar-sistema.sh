@@ -301,7 +301,25 @@ DefaultLimitNOFILE=65536:524288
 EOF
 
 # ── 5. Red (BBR), DNS sin LLMNR, hosts, Wi-Fi MT7921, NVMe y UFW ───────
-paso "5. Red (BBR), DNS sin LLMNR, hosts, Wi-Fi MT7921, NVMe y silencio UFW"
+paso "5. Red (BBR), zram 12 GiB, DNS sin LLMNR, hosts, Wi-Fi MT7921, NVMe y silencio UFW"
+escribir /etc/systemd/zram-generator.conf <<'EOF'
+[zram0]
+zram-size = min(ram, 12288)
+compression-algorithm = zstd
+swap-priority = 100
+EOF
+
+JP_SRC="$HOME/dotfiles/potencia/juego-potencia.service"
+if [ -f /etc/systemd/system/juego-potencia.service ] && [ -f "$JP_SRC" ]; then
+    if ! cmp -s "$JP_SRC" /etc/systemd/system/juego-potencia.service; then
+        escribir /etc/systemd/system/juego-potencia.service < "$JP_SRC"
+        run sudo systemctl daemon-reload
+        ok "juego-potencia.service actualizado con endurecimiento systemd"
+    else
+        ok "juego-potencia.service ya endurecido"
+    fi
+fi
+
 escribir /etc/sysctl.d/99-orion-rendimiento.conf <<'EOF'
 # Optimizaciones de red (BBR + buffers amplios + MTU probing), inotify y caché VFS para ORION.
 # Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh

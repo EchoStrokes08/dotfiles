@@ -69,7 +69,7 @@ ok "paquetes instalados"
 paso "zram (swap comprimida)"
 escribir /etc/systemd/zram-generator.conf <<'EOF'
 [zram0]
-zram-size = min(ram / 2, 8192)
+zram-size = min(ram, 12288)
 compression-algorithm = zstd
 swap-priority = 100
 EOF

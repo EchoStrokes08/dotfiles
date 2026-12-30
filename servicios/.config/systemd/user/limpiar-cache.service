@@ -1,0 +1,8 @@
+[Unit]
+Description=Limpieza semanal segura de cachés de usuario (ORION)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/hypr/scripts/limpiar-cache.sh
+Nice=19
+IOSchedulingClass=idle

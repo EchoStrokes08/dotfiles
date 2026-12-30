@@ -192,8 +192,19 @@ def bateria():
             continue
         salud = lleno * 100 // max(1, diseno)
         estado = "ok" if salud >= 80 else "aviso" if salud >= 60 else "mal"
-        limite = (b / "charge_types").read_text().strip() if (b / "charge_types").exists() else ""
+        try:
+            limite = (b / "charge_types").read_text().strip() if (b / "charge_types").exists() else ""
+        except OSError:
+            limite = ""
         larga = "[Long_Life]" in limite
+        if not larga:
+            for cm in Path("/sys/bus/platform/drivers/ideapad_acpi").glob("*/conservation_mode"):
+                try:
+                    if cm.read_text().strip() == "1":
+                        larga = True
+                        break
+                except OSError:
+                    pass
         return c("bateria", "Batería", estado, f"{salud} % de su capacidad",
                  f"{ciclos} ciclos." + (" Modo de conservación activo: carga hasta ~80 % para durar más." if larga
                                         else " Activa el modo de conservación en la barra para alargar su vida."), glifo="f0079")
@@ -349,15 +360,25 @@ def arranque():
         return None
     m_tot = re.search(r"=\s*([\d.]+)(ms|s)\b", salida)
     m_usr = re.search(r"([\d.]+)(ms|s)\s*\(userspace\)", salida)
+    m_fw = re.search(r"([\d.]+)(ms|s)\s*\(firmware\)", salida)
     if not m_tot:
         return None
     tot_s = float(m_tot.group(1)) / (1000 if m_tot.group(2) == "ms" else 1)
     usr_s = float(m_usr.group(1)) / (1000 if m_usr.group(2) == "ms" else 1) if m_usr else 0.0
-    estado = "ok" if tot_s < 12 and usr_s < 5 else "aviso"
-    detalle = f"Total {tot_s:.2f} s · userspace {usr_s:.2f} s."
-    if estado == "aviso":
-        detalle += " Revisa `systemd-analyze critical-chain` o ejecuta optimizar-sistema.sh."
-    return c("arranque", "Tiempo de arranque", estado, f"{tot_s:.1f} s", detalle,
+    fw_s = float(m_fw.group(1)) / (1000 if m_fw.group(2) == "ms" else 1) if m_fw else 0.0
+    so_s = max(0.0, tot_s - fw_s) if fw_s > 0 else tot_s
+    estado = "ok" if so_s < 14 and usr_s < 5.5 else "aviso"
+    if fw_s > 0:
+        valor = f"{so_s:.1f} s (SO)"
+        detalle = f"SO {so_s:.1f} s · userspace {usr_s:.2f} s · firmware {fw_s:.1f} s (total {tot_s:.1f} s)."
+        if fw_s >= 10:
+            detalle += " Activa Fast Boot en BIOS si quieres reducir el tiempo de firmware."
+    else:
+        valor = f"{tot_s:.1f} s"
+        detalle = f"Total {tot_s:.2f} s · userspace {usr_s:.2f} s."
+        if estado == "aviso":
+            detalle += " Revisa `systemd-analyze critical-chain` o ejecuta optimizar-sistema.sh."
+    return c("arranque", "Tiempo de arranque", estado, valor, detalle,
              {"texto": "Ver cadena", "cmd": terminal("systemd-analyze critical-chain; echo; systemd-analyze blame | head -15")}, "f051b")
 
 

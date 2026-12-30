@@ -27,6 +27,8 @@ hl.env("LC_MESSAGES", "es_CO.UTF-8")
 hl.env("LANGUAGE",    "es_CO:es")
 
 -- Wayland nativo y aceleración de hardware (AMD Radeon 610M / RDNA2)
+hl.env("QT_QPA_PLATFORM",                     "wayland;xcb")
+hl.env("GDK_BACKEND",                         "wayland,x11,*")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT",        "auto")
 hl.env("SDL_VIDEODRIVER",                     "wayland,x11")

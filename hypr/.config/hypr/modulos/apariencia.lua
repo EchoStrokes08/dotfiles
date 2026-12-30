@@ -28,11 +28,11 @@ hl.config({
             render_power = 3,
         },
 
-        -- Blur sedoso optimizado para Radeon 610M (512 MB UMA): 2 pasadas + new_optimizations.
+        -- Blur sedoso en cristal aprovechando los 2048 MiB de VRAM de la Radeon 610M: 3 pasadas + new_optimizations.
         blur = {
             enabled           = true,
-            size              = 9,
-            passes            = 2,
+            size              = 7,
+            passes            = 3,
             new_optimizations = true,
             ignore_opacity    = true,
             popups            = false,

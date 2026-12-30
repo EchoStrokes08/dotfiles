@@ -1,0 +1,10 @@
+[Unit]
+Description=Ejecutar limpieza de cachés de usuario cada semana
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

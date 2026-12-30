@@ -154,9 +154,22 @@ def abierto():
     return bool(pids())
 
 
+def flags_lanzamiento():
+    """Flags de Wayland, aceleración hardware VA-API (Radeon 610M) y tope de caché en disco."""
+    return [
+        "opera-gx",
+        f"--load-extension={MOD}",
+        "--ozone-platform-hint=auto",
+        "--enable-features=TouchpadOverscrollHistoryNavigation,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiIgnoreDriverChecks",
+        "--enable-gpu-rasterization",
+        "--enable-zero-copy",
+        "--ignore-gpu-blocklist",
+        "--disk-cache-size=209715200",
+    ]
+
+
 def lanzar(args):
-    os.execvp("opera-gx", ["opera-gx", f"--load-extension={MOD}", "--ozone-platform-hint=auto",
-                           "--enable-features=TouchpadOverscrollHistoryNavigation", *args])
+    os.execvp("opera-gx", [*flags_lanzamiento(), *args])
 
 
 def lanzar_suelto(args):
@@ -164,8 +177,7 @@ def lanzar_suelto(args):
     (sesión nueva, sin heredar stdio) para que sobreviva al cierre de la consola. Para --reiniciar,
     que se ejecuta desde una terminal y no debe morir con ella."""
     with open(os.devnull, "r+b") as nulo:
-        subprocess.Popen(["opera-gx", f"--load-extension={MOD}", "--ozone-platform-hint=auto",
-                          "--enable-features=TouchpadOverscrollHistoryNavigation", *args],
+        subprocess.Popen([*flags_lanzamiento(), *args],
                          stdin=nulo, stdout=nulo, stderr=nulo, start_new_session=True)
 
 

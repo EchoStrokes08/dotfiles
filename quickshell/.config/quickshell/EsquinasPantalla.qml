@@ -37,7 +37,7 @@ PanelWindow {
     }
     Timer {
         id: espera
-        interval: 90                      // un instante: que no salte al pasar de largo
+        interval: 350                     // breve espera para no abrirla al rozar la esquina por accidente
         onTriggered: {
             Quickshell.execDetached(["qs", "ipc", "call", "vista", "toggle"]);
             if (EstiloPanel.movimiento) onda.restart();
@@ -65,7 +65,7 @@ PanelWindow {
         model: 4
         Shape {
             required property int index
-            visible: PreferenciasUI.esquinas
+            visible: PreferenciasUI.esquinas && EstiloPanel.profundidad
             width: e.r; height: e.r
             x: index % 2 === 0 ? 0 : e.width - e.r
             y: index < 2 ? 0 : e.height - e.r

@@ -120,7 +120,7 @@ paso_flatpak() {
 
 # ── 5. Dotfiles con stow ────────────────────────────────────────────────
 STOW=(zsh kitty hypr gamemode fuzzel gtk tema btop nvim vscode wallpapers quickshell udiskie yazi satty lugares)
-STOW_SIN_PLEGAR=(vesktop spicetify easyeffects servicios opera-gx audio)   # solo enlaza archivos: la app (o systemctl enable) escribe en su carpeta
+STOW_SIN_PLEGAR=(vesktop spicetify easyeffects servicios opera-gx audio fontconfig)   # solo enlaza archivos: la app (o systemctl enable) escribe en su carpeta
 
 respaldar() {  # respaldar PAQUETE [opciones de stow]: aparta los archivos reales que estorban
     local pkg=$1; shift
@@ -159,6 +159,7 @@ paso_dotfiles() {
     run systemctl --user enable --now agente-modelos.timer && ok "agente-modelos.timer (prueba diaria de modelos)"
     run systemctl --user enable --now tasas-cambio.timer && ok "tasas-cambio.timer (TRM y tasas de cambio diarias)"
     run systemctl --user enable --now respaldo.timer && ok "respaldo.timer (commit y push automático a GitHub)"
+    run systemctl --user enable --now limpiar-cache.timer && ok "limpiar-cache.timer (limpieza semanal de cachés)"
     run systemctl --user enable --now portal-cautivo.service && ok "portal-cautivo.service (abre la página de acceso de las Wi-Fi con portal)"
     run systemctl --user enable --now orion-descargas.timer orion-descargas.path && ok "orion-descargas (descargas rápidas en Steam y Heroic)"
 
