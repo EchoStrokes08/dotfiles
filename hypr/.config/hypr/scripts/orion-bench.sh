@@ -34,6 +34,21 @@ if command -v dkms >/dev/null 2>&1; then
     DKMS=$(dkms status 2>/dev/null | tr '\n' '; ')
     kv "DKMS" "${DKMS:-ninguno}"
 fi
+if [ -r /sys/kernel/sched_ext/root/ops ]; then
+    SCX=$(cat /sys/kernel/sched_ext/root/ops 2>/dev/null || echo "activo")
+    kv "sched-ext" "${VER}${SCX}${R}"
+elif [ -d /sys/kernel/sched_ext ]; then
+    kv "sched-ext" "${AMA}disponible (inactivo)${R}"
+else
+    kv "sched-ext" "${GRI}no disponible en este kernel${R}"
+fi
+if command -v aa-enabled >/dev/null 2>&1 && aa-enabled --quiet 2>/dev/null; then
+    kv "AppArmor" "${VER}activo${R}"
+elif [ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" = "Y" ]; then
+    kv "AppArmor" "${VER}activo${R}"
+else
+    kv "AppArmor" "${AMA}inactivo${R}"
+fi
 
 # 2. Arranque
 sec "Arranque (systemd-analyze)"
@@ -125,5 +140,26 @@ if [ -z "$LOC_WARN" ]; then
     kv "Locale" "${VER}ok (${LANG:-C.UTF-8})${R}"
 else
     kv "Locale" "${AMA}${LOC_WARN}${R}"
+fi
+if command -v resolvectl >/dev/null 2>&1; then
+    RPROTO=$(resolvectl status 2>/dev/null | awk -F'Protocols:' '/Global/{getline; print; exit}')
+    if grep -q -- '+LLMNR' <<<"$RPROTO"; then
+        kv "LLMNR" "${AMA}activo (puerto 5355)${R}"
+    elif grep -q -- '-LLMNR' <<<"$RPROTO"; then
+        kv "LLMNR" "${VER}desactivado${R}"
+    fi
+fi
+RESP_ULT="${XDG_STATE_HOME:-$HOME/.local/state}/respaldo/ultima"
+if [ -r "$RESP_ULT" ]; then
+    RTS=$(cat "$RESP_ULT" 2>/dev/null || echo 0)
+    if [[ "$RTS" =~ ^[0-9]+$ ]] && [ "$RTS" -gt 0 ]; then
+        REDAD=$(( $(date +%s) - RTS ))
+        if [ "$REDAD" -lt 7200 ]; then RTXT="hace $((REDAD / 60)) min"
+        elif [ "$REDAD" -lt 172800 ]; then RTXT="hace $((REDAD / 3600)) h"
+        else RTXT="hace $((REDAD / 86400)) días"; fi
+        kv "Respaldo GitHub" "${VER}${RTXT}${R}"
+    fi
+else
+    kv "Respaldo GitHub" "${AMA}sin registro aún${R}"
 fi
 printf '\n'

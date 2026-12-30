@@ -1,0 +1,12 @@
+# Copia de seguridad automática de ORION (git commit + push a GitHub).
+# La ejecuta respaldo.timer como servicio de usuario (sin sudo).
+[Unit]
+Description=Copia de seguridad de dotfiles a GitHub (commit + push)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/dotfiles/respaldo/respaldo.sh auto
+Nice=19
+IOSchedulingClass=idle

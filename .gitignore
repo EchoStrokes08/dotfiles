@@ -12,3 +12,14 @@ gtk/.local/state/
 vscode/.config/Code - OSS/CachedExtensionVSIXs/
 vscode/.config/Code - OSS/CachedProfilesData/
 vscode/.config/Code - OSS/logs/
+
+# Capturas pesadas y posibles secretos locales (no deben ir al respaldo en GitHub)
+wallpapers/Imágenes/screenshots/
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+.env
+.env.*
+*.kdbx
+secrets.*

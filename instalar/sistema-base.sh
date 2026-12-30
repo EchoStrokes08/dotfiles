@@ -267,6 +267,7 @@ FallbackDNS=
 Domains=~.
 DNSOverTLS=yes
 DNSSEC=no
+LLMNR=no
 DNS
 escribir /etc/NetworkManager/conf.d/dns.conf <<'NMDNS'
 # DNS cifrado: NetworkManager NO pasa a resolved el DNS del router/operador (iría sin cifrar);
@@ -452,8 +453,9 @@ else
         run sudo ufw allow from "$r" to any port 22000 comment 'Syncthing (solo red local)' >/dev/null
         run sudo ufw allow from "$r" to any port 21027 proto udp comment 'Syncthing descubrimiento (solo red local)' >/dev/null
     done
+    run sudo ufw allow proto udp from fe80::/10 to ff12::8384 port 21027 comment 'Syncthing IPv6 (red local)' >/dev/null
     run sudo ufw allow in on tailscale0 comment 'Tailscale (solo tus dispositivos)' >/dev/null
-    ok "Syncthing (22000, 21027) desde la red local y Tailscale por tailscale0"
+    ok "Syncthing (22000, 21027 IPv4/IPv6) desde la red local y Tailscale por tailscale0"
 fi
 echo "    Falta iniciar sesión tú:  sudo tailscale up --ssh   ·  Syncthing: http://127.0.0.1:8384"
 
@@ -461,10 +463,20 @@ echo "    Falta iniciar sesión tú:  sudo tailscale up --ssh   ·  Syncthing: h
 # zram no sirve para hibernar (vive en la RAM). Swapfile de 16 GB en su propio subvolumen @swap, para
 # que los snapshots de / no lo incluyan. No hace falta resume= en GRUB: el initramfs usa el hook
 # `systemd` y systemd anota dónde quedó la imagen en una variable EFI (HibernateLocation).
-paso "Hibernación (swapfile en @swap)"
+paso "Hibernación (swapfile)"
 RAIZ=$(findmnt -no UUID /)
-if [ "$(findmnt -no FSTYPE /)" != btrfs ]; then
-    aviso "la raíz no es btrfs: hibernación sin configurar"
+if [ "$(findmnt -no FSTYPE /)" = "ext4" ]; then
+    if swapon --show=NAME --noheadings | grep -qx /swapfile; then
+        ok "/swapfile ya activo"
+    else
+        [ -f /swapfile ] || { run sudo dd if=/dev/zero of=/swapfile bs=1M count=16384 status=progress && run sudo chmod 600 /swapfile && run sudo mkswap /swapfile >/dev/null; }
+        grep -qE '^[[:space:]]*/swapfile[[:space:]]' /etc/fstab || {
+            [ "$SIMULAR" = 1 ] || printf '\n# Hibernación: swapfile de 16 GiB con prioridad inferior a zram.\n/swapfile\tnone\tswap\tdefaults,pri=1\t0 0\n' | sudo tee -a /etc/fstab >/dev/null
+        }
+        run sudo swapon -p 1 /swapfile && ok "/swapfile de 16 GiB activo (recuerda resume=/resume_offset en GRUB: optimizar-sistema.sh)"
+    fi
+elif [ "$(findmnt -no FSTYPE /)" != btrfs ]; then
+    aviso "la raíz no es btrfs ni ext4: hibernación sin configurar"
 elif swapon --show=NAME --noheadings | grep -qx /swap/swapfile; then
     ok "swapfile ya activo"
 else

@@ -23,7 +23,7 @@ import respaldo_brujula  # noqa: E402
 HOME = Path.home()
 STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state"))
 SCRIPTS = Path(__file__).parent
-RESPALDO = Path("/var/lib/respaldo/ultima")
+RESPALDO = STATE / "respaldo/ultima"
 
 
 def duracion(s):
@@ -193,8 +193,8 @@ def calcular():
         dias = int((dt.datetime.now().timestamp() - ultima) // 86400)
         sug.append({"id": "respaldo", "icono": "f0e26", "tono": "rojo",
                     "titulo": f"Tu última copia es de hace {dias} días",
-                    "detalle": "Conecta el disco TOSHIBA: la copia empieza sola en cuanto lo detecta.",
-                    "boton": "Copiar ahora", "cmd": respaldo_brujula.comando_terminal()})
+                    "detalle": "Haz commit y push de tus dotfiles a GitHub.",
+                    "boton": "Subir a GitHub", "cmd": respaldo_brujula.comando_terminal()})
 
     # 6. Una jornada de pantalla muy larga ayer → pausas
     total_ayer = sum(ayer.values())

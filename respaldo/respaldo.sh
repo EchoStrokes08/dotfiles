@@ -1,118 +1,248 @@
 #!/usr/bin/env bash
-# respaldo: copias de seguridad CIFRADAS (restic) en el disco externo (TOSHIBA EXT → OSCAR/hyprland).
+# respaldo: copias de seguridad automáticas de ORION en GitHub (git commit + push).
 #
-#   respaldo              copia si el disco está conectado y la última tiene más de 20 h (lo usan el timer y el udev)
-#   respaldo ahora        copia ya, aunque haya una reciente
-#   respaldo estado       última copia, número de copias y espacio en el disco
-#   respaldo lista        todas las copias (snapshots)
-#   respaldo montar       abre las copias como carpetas en /mnt/respaldo para sacar archivos (Ctrl+C cierra)
-#   respaldo comprobar    verifica que las copias se pueden leer enteras
+#   respaldo                 respalda si hay cambios pendientes o si pasaron > 20 h (lo usa el timer)
+#   respaldo ahora [mensaje] actualiza listas, hace commit y push ahora mismo
+#   respaldo estado          última copia, rama, cambios pendientes y commits sin subir
+#   respaldo lista           últimos 15 commits de respaldo
+#   respaldo comprobar       verifica la integridad local (git fsck) y la conexión al remoto
 #
-# Configuración: /etc/respaldo/config (disco y carpeta) · contraseña: /etc/respaldo/clave
-#                /etc/respaldo/excluir (qué NO copiar)
-# Se instala con ~/dotfiles/respaldo/instalar.sh (copia este archivo a /usr/local/bin/respaldo).
-# SIN la contraseña las copias no se pueden abrir: guárdala también fuera del portátil.
+# Configuración: ~/dotfiles (o $ORION_DOTFILES) · estado: ~/.local/state/respaldo
+# Se instala con ~/dotfiles/respaldo/instalar.sh (sin sudo).
 set -uo pipefail
-[ "$EUID" -eq 0 ] || exec sudo "$0" "$@"
 
-source /etc/respaldo/config          # UUID, CARPETA, USUARIO
-CASA=$(getent passwd "$USUARIO" | cut -d: -f6)
-export RESTIC_PASSWORD_FILE=/etc/respaldo/clave
-ESTADO=/var/lib/respaldo
-mkdir -p "$ESTADO/sistema"
+REPO="${ORION_DOTFILES:-$HOME/dotfiles}"
+ESTADO="${XDG_STATE_HOME:-$HOME/.local/state}/respaldo"
+LOCK="${XDG_RUNTIME_DIR:-/tmp}/orion-respaldo.lock"
+MAX_BYTES=26214400   # 25 MiB: protege el repo de archivos grandes accidentales
+mkdir -p "$ESTADO"
 
-# Aviso en el escritorio (systembus-notify lo pasa a las notificaciones de Quickshell)
-avisar() { dbus-send --system / net.nuetzlich.SystemNotifications.Notify "string:$1" "string:$2" 2>/dev/null; echo "$1: $2"; }
+# Aviso en el escritorio (si hay notificación disponible) y siempre por consola
+avisar() {
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -a "ORION" "$1" "$2" 2>/dev/null || true
+    fi
+    echo "$1: $2"
+}
 
 ultima() { cat "$ESTADO/ultima" 2>/dev/null || echo 0; }
-hace() { local s=$(( $(date +%s) - $(ultima) )); [ "$(ultima)" = 0 ] && echo "nunca" && return
-         [ $s -lt 7200 ] && echo "hace $((s/60)) min" || { [ $s -lt 172800 ] && echo "hace $((s/3600)) h" || echo "hace $((s/86400)) días"; }; }
-
-# ¿Dónde está montado el disco? (udiskie lo monta solo al conectarlo; esperamos hasta 60 s)
-montaje() {
-    local i m
-    for i in $(seq 60); do
-        m=$(findmnt -no TARGET -S "UUID=$UUID" 2>/dev/null | head -1)
-        [ -n "$m" ] && { echo "$m"; return 0; }
-        [ -e "/dev/disk/by-uuid/$UUID" ] || return 1     # ni siquiera está conectado
-        sleep 1
-    done
-    return 1
+hace() {
+    local u s
+    u=$(ultima)
+    [ "$u" = 0 ] && { echo "nunca"; return; }
+    s=$(( $(date +%s) - u ))
+    if [ "$s" -lt 7200 ]; then
+        echo "hace $((s / 60)) min"
+    elif [ "$s" -lt 172800 ]; then
+        echo "hace $((s / 3600)) h"
+    else
+        echo "hace $((s / 86400)) días"
+    fi
 }
 
-repo() {
-    local m; m=$(montaje) || { echo "El disco no está conectado (o no se montó)."; exit 1; }
-    export RESTIC_REPOSITORY="$m/$CARPETA"
+verificar_repo() {
+    if [ ! -d "$REPO/.git" ]; then
+        echo "No se encontró un repositorio Git en $REPO." >&2
+        return 1
+    fi
 }
 
-recordatorio() {   # sin disco: avisar una vez al día si la última copia tiene más de 7 días
-    local hoy; hoy=$(date +%F)
-    if [ $(( $(date +%s) - $(ultima) )) -gt $((7*86400)) ] && [ "$(cat "$ESTADO/aviso" 2>/dev/null)" != "$hoy" ]; then
-        avisar "Copia de seguridad" "Última copia: $(hace). Conecta el disco TOSHIBA para hacer una."
+rama_actual() {
+    git -C "$REPO" symbolic-ref --short HEAD 2>/dev/null || git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo "HEAD"
+}
+
+upstream_actual() {
+    git -C "$REPO" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true
+}
+
+cambios_locales() {
+    git -C "$REPO" status --porcelain 2>/dev/null | wc -l
+}
+
+commits_sin_subir() {
+    local up
+    up=$(upstream_actual)
+    if [ -n "$up" ]; then
+        git -C "$REPO" rev-list --count "${up}..HEAD" 2>/dev/null || echo 0
+    else
+        echo 0
+    fi
+}
+
+hay_remoto() {
+    timeout 10 git -C "$REPO" ls-remote --exit-code origin HEAD >/dev/null 2>&1
+}
+
+actualizar_inventario() {
+    if [ -x "$REPO/instalar/actualizar-listas.sh" ]; then
+        "$REPO/instalar/actualizar-listas.sh" >/dev/null 2>>"$ESTADO/errores.log" || true
+    fi
+    if command -v systemctl >/dev/null 2>&1 && [ -d "$REPO/instalar" ]; then
+        local tmp
+        tmp=$(mktemp)
+        {
+            echo "# Unidades systemd habilitadas (generado por respaldo.sh)"
+            echo "[sistema]"
+            systemctl list-unit-files --state=enabled --no-legend --plain 2>/dev/null | awk '{print $1}' | sort -u
+            echo ""
+            echo "[usuario]"
+            systemctl --user list-unit-files --state=enabled --no-legend --plain 2>/dev/null | awk '{print $1}' | sort -u
+        } > "$tmp"
+        if ! cmp -s "$tmp" "$REPO/instalar/servicios-activos.txt" 2>/dev/null; then
+            mv "$tmp" "$REPO/instalar/servicios-activos.txt"
+        else
+            rm -f "$tmp"
+        fi
+    fi
+}
+
+recordatorio() {
+    local hoy
+    hoy=$(date +%F)
+    if [ $(( $(date +%s) - $(ultima) )) -gt $((7 * 86400)) ] && [ "$(cat "$ESTADO/aviso" 2>/dev/null)" != "$hoy" ]; then
+        avisar "Copia de seguridad" "Última copia: $(hace). Revisa tu conexión para subir cambios a GitHub."
         echo "$hoy" > "$ESTADO/aviso"
     fi
 }
 
 copiar() {
-    repo
-    if [ ! -f "$RESTIC_REPOSITORY/config" ]; then
-        mkdir -p "$RESTIC_REPOSITORY"
-        restic init || { avisar "Copia de seguridad" "No se pudo crear el repositorio"; exit 1; }
+    local mensaje_custom="${1:-}"
+    verificar_repo || exit 1
+
+    exec 9>"$LOCK"
+    if ! flock -n 9; then
+        echo "Ya hay un respaldo en curso."
+        exit 0
     fi
 
-    # Foto del sistema: con esto se reinstala lo mismo (ver ~/dotfiles/instalar.sh)
-    pacman -Qqen > "$ESTADO/sistema/paquetes-repo.txt"
-    pacman -Qqem > "$ESTADO/sistema/paquetes-aur.txt"
-    flatpak list --app --columns=application > "$ESTADO/sistema/flatpak.txt" 2>/dev/null
-    systemctl list-unit-files --state=enabled --no-legend > "$ESTADO/sistema/servicios.txt"
-    lsblk -f > "$ESTADO/sistema/discos.txt"
+    : > "$ESTADO/errores.log"
+    actualizar_inventario
 
-    local rutas=() r
-    for r in "$CASA/Documents" "$CASA/Projects" "$CASA/proyectos" "$CASA/Imágenes" "$CASA/Pictures" \
-             "$CASA/.config" "$CASA/.local/share" "$CASA/.ssh" "$CASA/.gnupg" "$CASA/dotfiles" \
-             /etc /usr/local "$ESTADO/sistema"; do
-        [ -e "$r" ] && rutas+=("$r")
-    done
+    local archivos_nuevos=0 hizo_commit=0
+    if [ -n "$(git -C "$REPO" status --porcelain)" ]; then
+        git -C "$REPO" add -A || {
+            avisar "Copia de seguridad FALLÓ" "No se pudieron preparar los cambios con git add."
+            exit 1
+        }
 
-    avisar "Copia de seguridad" "Copiando… no desconectes el disco TOSHIBA"
-    local salida codigo
-    restic backup --json --quiet --tag auto --exclude-caches \
-           --exclude-file=/etc/respaldo/excluir "${rutas[@]}" >"$ESTADO/salida.json" 2>"$ESTADO/errores.log"
-    codigo=$?
-    salida=$(tail -1 "$ESTADO/salida.json")
-    # 0 = bien · 3 = hecha, pero algún archivo no se pudo leer (p. ej. uno borrado a mitad) · otro = falló
-    if [ $codigo -ne 0 ] && [ $codigo -ne 3 ]; then
-        avisar "Copia de seguridad FALLÓ" "$(tail -1 "$ESTADO/errores.log")"
-        exit 1
+        # Guardia de tamaño: evita subir binarios/capturas grandes por accidente
+        local rel full tam
+        while IFS= read -r -d '' rel; do
+            full="$REPO/$rel"
+            if [ -f "$full" ]; then
+                tam=$(stat -c%s "$full" 2>/dev/null || echo 0)
+                if [ "$tam" -gt "$MAX_BYTES" ]; then
+                    git -C "$REPO" reset >/dev/null 2>&1 || true
+                    local mb=$(( tam / 1048576 ))
+                    echo "Archivo demasiado grande (${mb} MiB > 25 MiB): $rel" >> "$ESTADO/errores.log"
+                    avisar "Copia de seguridad pausada" "Archivo >25 MiB detectado: $rel (${mb} MiB). Añádelo a .gitignore."
+                    exit 1
+                fi
+            fi
+        done < <(git -C "$REPO" diff --cached --name-only -z)
+
+        archivos_nuevos=$(git -C "$REPO" diff --cached --name-only | wc -l)
+        if [ "$archivos_nuevos" -gt 0 ]; then
+            local msg
+            if [ -n "$mensaje_custom" ]; then
+                msg="$mensaje_custom"
+            else
+                msg="respaldo automático: $(date '+%Y-%m-%d %H:%M') (${archivos_nuevos} archivos)"
+            fi
+            if ! git -C "$REPO" commit -m "$msg" >>"$ESTADO/errores.log" 2>&1; then
+                avisar "Copia de seguridad FALLÓ" "$(tail -n1 "$ESTADO/errores.log")"
+                exit 1
+            fi
+            hizo_commit=1
+        fi
     fi
-    date +%s > "$ESTADO/ultima"
 
-    restic forget --quiet --prune --tag auto --keep-daily 7 --keep-weekly 4 --keep-monthly 12 >/dev/null 2>&1
+    local pendientes push_out
+    pendientes=$(commits_sin_subir)
+    if [ "$pendientes" -gt 0 ] || [ "$hizo_commit" -eq 1 ] || [ -z "$(upstream_actual)" ]; then
+        local rama
+        rama=$(rama_actual)
+        if ! push_out=$(git -C "$REPO" push origin "$rama" 2>&1); then
+            if grep -qE "non-fast-forward|fetch first|rejected" <<<"$push_out"; then
+                echo "Remoto adelantado; reintentando con pull --rebase --autostash..." >>"$ESTADO/errores.log"
+                if ! git -C "$REPO" pull --rebase --autostash origin "$rama" >>"$ESTADO/errores.log" 2>&1 \
+                   || ! push_out=$(git -C "$REPO" push origin "$rama" 2>&1); then
+                    printf '%s\n' "$push_out" >>"$ESTADO/errores.log"
+                    avisar "Copia de seguridad FALLÓ" "Commit guardado en local, pero falló git push. Ver $ESTADO/errores.log"
+                    exit 1
+                fi
+            else
+                printf '%s\n' "$push_out" >>"$ESTADO/errores.log"
+                avisar "Copia de seguridad FALLÓ" "Commit guardado en local, pero falló git push. Ver $ESTADO/errores.log"
+                exit 1
+            fi
+        fi
+    fi
 
-    local nuevos cambiados mb
-    nuevos=$(jq -r '.files_new // 0' <<<"$salida"); cambiados=$(jq -r '.files_changed // 0' <<<"$salida")
-    mb=$(jq -r '((.data_added // 0) / 1048576 * 10 | floor) / 10' <<<"$salida")
-    avisar "Copia de seguridad hecha" "$nuevos archivos nuevos, $cambiados cambiados (+$mb MB). Ya puedes desconectar el disco."
-    [ $codigo -eq 3 ] && echo "Aviso: algunos archivos no se pudieron leer (ver $ESTADO/errores.log)"
+    local ahora_ts hash_corto
+    ahora_ts=$(date +%s)
+    hash_corto=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo "?")
+    echo "$ahora_ts" > "$ESTADO/ultima"
+    echo "$hash_corto $(date -Iseconds)" > "$ESTADO/ultimo-commit"
+
+    if [ "$hizo_commit" -eq 1 ]; then
+        avisar "Copia de seguridad hecha" "${archivos_nuevos} archivos subidos a GitHub (${hash_corto})."
+    elif [ "$pendientes" -gt 0 ]; then
+        avisar "Copia de seguridad hecha" "${pendientes} commits pendientes subidos a GitHub (${hash_corto})."
+    else
+        echo "Copia de seguridad al día: sin cambios nuevos (${hash_corto})."
+    fi
     return 0
 }
 
-case "${1:-auto}" in
+modo="${1:-auto}"
+shift || true
+
+case "$modo" in
     auto)
-        if ! montaje >/dev/null; then recordatorio; exit 0; fi
-        [ $(( $(date +%s) - $(ultima) )) -lt $((20*3600)) ] && { echo "Última copia $(hace): nada que hacer."; exit 0; }
+        verificar_repo || exit 1
+        camb=$(cambios_locales)
+        pend=$(commits_sin_subir)
+        if [ "$camb" -eq 0 ] && [ "$pend" -eq 0 ] && [ $(( $(date +%s) - $(ultima) )) -lt $((20 * 3600)) ]; then
+            echo "Última copia $(hace) y sin cambios locales: nada que hacer."
+            exit 0
+        fi
+        if ! hay_remoto; then
+            recordatorio
+            echo "Sin conexión con origin (GitHub). Se reintentará en el próximo ciclo."
+            exit 0
+        fi
         copiar ;;
-    ahora)     copiar ;;
+    ahora)
+        copiar "${*:-}" ;;
     estado)
-        echo "Última copia: $(hace)"
-        if repo 2>/dev/null; then
-            echo "Copias guardadas: $(restic snapshots --json 2>/dev/null | jq length)"
-            df -h --output=avail,size "$(montaje)" | tail -1 | awk '{print "Disco: " $1 " libres de " $2}'
-        else echo "Disco: no conectado"; fi ;;
-    lista)     repo; restic snapshots ;;
-    montar)    repo; mkdir -p /mnt/respaldo
-               echo "Abre /mnt/respaldo/snapshots/latest/ (o una fecha) y copia lo que necesites. Ctrl+C para cerrar."
-               restic mount /mnt/respaldo ;;
-    comprobar) repo; restic check --read-data ;;
-    *)         sed -n '2,12p' "$0"; exit 1 ;;
+        verificar_repo || exit 1
+        rama=$(rama_actual)
+        remoto=$(git -C "$REPO" remote get-url origin 2>/dev/null || echo "sin remoto")
+        ult=$(git -C "$REPO" log -1 --format="%h %s (%cr)" 2>/dev/null || echo "sin commits")
+        camb=$(cambios_locales)
+        pend=$(commits_sin_subir)
+        echo "Última copia:       $(hace)"
+        echo "Repositorio:        $REPO ($rama)"
+        echo "Remoto:             $remoto"
+        echo "Último commit:      $ult"
+        echo "Cambios locales:    $camb"
+        echo "Commits sin subir:  $pend" ;;
+    lista)
+        verificar_repo || exit 1
+        git -C "$REPO" log -n 15 --oneline --decorate ;;
+    comprobar)
+        verificar_repo || exit 1
+        echo "Comprobando integridad local (git fsck)..."
+        git -C "$REPO" fsck --no-progress || exit 1
+        echo "Comprobando conexión con GitHub (origin)..."
+        if hay_remoto; then
+            echo "Conexión OK."
+        else
+            echo "No se pudo contactar con origin." >&2
+            exit 1
+        fi ;;
+    *)
+        sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+        exit 1 ;;
 esac

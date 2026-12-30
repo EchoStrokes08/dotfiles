@@ -3,15 +3,26 @@
 # El agente normal lo dibuja Quickshell (Autorizacion.qml). Solo puede haber uno por sesión,
 # así que hyprpolkitagent ya no arranca de entrada: este script lo lanza si Quickshell no tiene
 # el suyo registrado (no cargó, se cayó…), para no quedarse nunca sin forma de autorizar.
-#   polkit-respaldo.sh          espera a Quickshell al iniciar y luego vigila cada minuto
+#   polkit-respaldo.sh          espera a Quickshell al iniciar y luego vigila con backoff
 #   polkit-respaldo.sh estado   dice quién atiende ahora las peticiones
 
 registrado() {
-    local out
-    out=$(LC_ALL=C.UTF-8 timeout 3 qs ipc call polkit registrado 2>/dev/null | tail -n1 | tr -d '[:space:]')
-    [ "$out" = "si" ]
+    local out intentos=1
+    pgrep -x qs >/dev/null 2>&1 && intentos=3
+    for i in $(seq "$intentos"); do
+        out=$(LC_ALL=C.UTF-8 timeout 5 qs ipc call polkit registrado 2>/dev/null | tail -n1 | tr -d '[:space:]')
+        [ "$out" = "si" ] && return 0
+        [ "$i" -lt "$intentos" ] && sleep 2
+    done
+    return 1
 }
+
 respaldo_activo() { systemctl --user is-active --quiet hyprpolkitagent; }
+
+agente_duplicado_reciente() {
+    journalctl --user -u hyprpolkitagent --since "5 minutes ago" --no-pager -o cat 2>/dev/null \
+        | grep -q "An authentication agent already exists"
+}
 
 if [ "${1:-}" = "estado" ]; then
     if registrado; then echo "quickshell"
@@ -30,14 +41,28 @@ for _ in $(seq 20); do
     sleep 1
 done
 
+espera=60
 while :; do
-    if ! registrado && ! respaldo_activo; then
+    if registrado || respaldo_activo; then
+        espera=60
+    else
         # Segunda comprobación para no reaccionar a una recarga QML momentánea
         sleep 2
-        if ! registrado && ! respaldo_activo; then
+        if registrado || respaldo_activo; then
+            espera=60
+        elif agente_duplicado_reciente; then
+            # Ya existe otro agente registrado en polkitd: evita reiniciar en bucle y generar coredumps
+            espera=$(( espera * 2 ))
+            [ "$espera" -gt 600 ] && espera=600
+        else
             systemctl --user reset-failed hyprpolkitagent 2>/dev/null || true
-            systemctl --user start hyprpolkitagent
+            if systemctl --user start hyprpolkitagent 2>/dev/null; then
+                espera=60
+            else
+                espera=$(( espera * 2 ))
+                [ "$espera" -gt 600 ] && espera=600
+            fi
         fi
     fi
-    sleep 60
+    sleep "$espera"
 done

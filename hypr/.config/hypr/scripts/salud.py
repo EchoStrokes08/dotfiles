@@ -53,25 +53,27 @@ def terminal(orden):
 
 # ── comprobaciones ───────────────────────────────────────────────────────
 def respaldo():
-    try:
-        ultima = int(Path("/var/lib/respaldo/ultima").read_text().strip() or 0)
-    except (OSError, ValueError):
-        ultima = 0
-    edad = time.time() - ultima
-    estado = "ok" if edad < 3 * 86400 else "aviso" if edad < 8 * 86400 else "mal"
-    accion = {"texto": "Copiar ahora", "cmd": respaldo_brujula.comando_terminal()}
-    try:
-        dispositivo = respaldo_brujula.disco(respaldo_brujula.uuid_configurado())
-    except (OSError, ValueError, subprocess.SubprocessError):
-        dispositivo = None
-    if dispositivo is not None and not respaldo_brujula.puntos_montaje(dispositivo):
-        detalle = f"Última copia: {hace(edad) if ultima else 'nunca'}. Pulsa «Copiar ahora» para montar el disco."
-        return c("respaldo", "Copia de seguridad", "mal" if estado == "mal" else "aviso", "sin montar",
-                 detalle, accion, "f0e26")
+    ultima = respaldo_brujula.ultima_copia()
+    pendientes = respaldo_brujula.cambios_pendientes()
+    sin_subir = respaldo_brujula.commits_sin_subir()
+    accion = {"texto": "Subir a GitHub", "cmd": respaldo_brujula.comando_terminal()}
     if not ultima:
-        return c("respaldo", "Copia de seguridad", "mal", "nunca", "No hay registro de ninguna copia. Conecta el disco TOSHIBA.", accion, "f0e26")
-    return c("respaldo", "Copia de seguridad", estado, hace(edad),
-             "Al día." if estado == "ok" else "Conecta el disco TOSHIBA: la copia empieza sola.", accion, "f0e26")
+        return c("respaldo", "Copia de seguridad", "aviso", "sin registro",
+                 "Aún no hay registro de respaldo en GitHub. Pulsa «Subir a GitHub».", accion, "f0e26")
+    edad = max(0, time.time() - ultima)
+    if sin_subir > 0 or pendientes > 0:
+        partes = []
+        if pendientes > 0:
+            partes.append(f"{pendientes} {'archivo modificado' if pendientes == 1 else 'archivos modificados'}")
+        if sin_subir > 0:
+            partes.append(f"{sin_subir} {'commit sin subir' if sin_subir == 1 else 'commits sin subir'}")
+        valor = f"{sin_subir} sin subir" if sin_subir > 0 and pendientes == 0 else f"{pendientes + sin_subir} pendientes"
+        estado = "mal" if edad >= 8 * 86400 else "aviso"
+        return c("respaldo", "Copia de seguridad", estado, valor,
+                 f"{' y '.join(partes)}. Último respaldo: {hace(edad)}. Falta commit/push a GitHub.", accion, "f0e26")
+    estado = "ok" if edad < 3 * 86400 else "aviso" if edad < 8 * 86400 else "mal"
+    detalle = "Sincronizado con GitHub." if estado == "ok" else "Sin sincronizar hace días. Pulsa «Subir a GitHub»."
+    return c("respaldo", "Copia de seguridad", estado, hace(edad), detalle, accion, "f0e26")
 
 
 def disco():

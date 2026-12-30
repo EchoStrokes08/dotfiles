@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# optimizar-sistema.sh: optimizaciones de nivel sistema raíz para ORION (Arch Linux · Ryzen 5 7520U · Radeon 610M).
+# optimizar-sistema.sh: optimizaciones completas de nivel sistema raíz para ORION
+# (Arch Linux · Ryzen 5 7520U · Radeon 610M).
 # Idempotente: puedes ejecutarlo varias veces; solo toca lo que aún no esté configurado.
 #
-#   ~/dotfiles/instalar/optimizar-sistema.sh --simular   muestra cada cambio sin tocar nada
-#   ~/dotfiles/instalar/optimizar-sistema.sh             aplica ajustes de rendimiento/estabilidad (sin borrar paquetes)
-#   ~/dotfiles/instalar/optimizar-sistema.sh --limpiar   aplica ajustes + limpieza quirúrgica de paquetes/caché/coredumps
+#   ~/dotfiles/instalar/optimizar-sistema.sh --simular            muestra cada cambio sin tocar nada
+#   ~/dotfiles/instalar/optimizar-sistema.sh                      aplica todos los ajustes (sin borrar paquetes)
+#   ~/dotfiles/instalar/optimizar-sistema.sh --limpiar            aplica ajustes + limpieza quirúrgica y restos USB
+#   ~/dotfiles/instalar/optimizar-sistema.sh --simular --limpiar  simula también la limpieza
 set -uo pipefail
 
 SIMULAR=0; LIMPIAR=0
@@ -13,7 +15,7 @@ for arg in "$@"; do
         --simular) SIMULAR=1 ;;
         --limpiar) LIMPIAR=1 ;;
         -h|--help)
-            sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
             exit 0 ;;
         *) echo "Opción desconocida: $arg (usa --simular o --limpiar)" >&2; exit 2 ;;
     esac
@@ -26,22 +28,46 @@ aviso() { printf '%s  ! %s%s\n' "$AMA" "$*" "$R"; }
 err()   { printf '%s  ✗ %s%s\n' "$ROJ" "$*" "$R"; }
 run()   { if [ "$SIMULAR" = 1 ]; then printf '  %s[simular]%s %s\n' "$B" "$R" "$*"; return 0; fi; "$@"; }
 
-escribir() {  # escribir RUTA (contenido por stdin)
-    local dst=$1 tmp; tmp=$(mktemp); cat > "$tmp"
+escribir() {  # escribir RUTA [MODO] (contenido por stdin)
+    local dst=$1 modo=${2:-644} tmp
+    tmp=$(mktemp); cat > "$tmp"
     if cmp -s "$tmp" "$dst" 2>/dev/null; then ok "$dst ya estaba bien"; rm -f "$tmp"; return 0; fi
     if [ "$SIMULAR" = 1 ]; then
-        printf '  %s[simular]%s escribir %s:\n' "$B" "$R" "$dst"
+        printf '  %s[simular]%s escribir %s (modo %s):\n' "$B" "$R" "$dst" "$modo"
         sed 's/^/      /' "$tmp"; rm -f "$tmp"; return 0
     fi
-    sudo install -Dm644 "$tmp" "$dst" && rm -f "$tmp" && ok "escrito $dst"
+    sudo install -Dm"$modo" "$tmp" "$dst" && rm -f "$tmp" && ok "escrito $dst"
 }
 
 [ "$EUID" -ne 0 ] || { err "Ejecútalo SIN sudo (lo pedirá cuando haga falta)."; exit 1; }
 [ "$SIMULAR" = 1 ] || sudo -v || exit 1
 
 FS_RAIZ=$(findmnt -no FSTYPE / 2>/dev/null || echo "ext4")
+GRUB_CAMBIO=0
 
-# ── 1. Locale completo ──────────────────────────────────────────────────
+# Helper para actualizar flags dentro de GRUB_CMDLINE_LINUX_DEFAULT
+CUR_GRUB_CMD=""
+NEW_GRUB_CMD=""
+if [ -r /etc/default/grub ]; then
+    CUR_GRUB_CMD=$(grep -E '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub | sed -E 's/^GRUB_CMDLINE_LINUX_DEFAULT="(.*)"$/\1/')
+    NEW_GRUB_CMD="$CUR_GRUB_CMD"
+fi
+
+grub_asegurar_flag() {
+    local flag=$1
+    [[ " $NEW_GRUB_CMD " == *" $flag "* ]] || NEW_GRUB_CMD="$NEW_GRUB_CMD $flag"
+}
+
+grub_reemplazar_kv() {
+    local clave=$1 valor=$2
+    if grep -qE "(^|[[:space:]])${clave}=" <<<"$NEW_GRUB_CMD"; then
+        NEW_GRUB_CMD=$(echo "$NEW_GRUB_CMD" | sed -E "s|(^|[[:space:]])${clave}=[^[:space:]]+|\1${clave}=${valor}|g")
+    else
+        NEW_GRUB_CMD="$NEW_GRUB_CMD ${clave}=${valor}"
+    fi
+}
+
+# ── 1. Locale completo y reparación de /etc/locale.conf ─────────────────
 paso "1. Locale completo (es_CO, es_MX y en_US UTF-8)"
 LOC_CAMBIO=0
 for loc in "es_CO.UTF-8 UTF-8" "es_MX.UTF-8 UTF-8" "en_US.UTF-8 UTF-8"; do
@@ -59,8 +85,25 @@ if [ "$LOC_CAMBIO" = 1 ]; then
     run sudo locale-gen && ok "locale-gen completado"
 fi
 
-# ── 2. Arranque ultrarrápido ────────────────────────────────────────────
-paso "2. Arranque ultrarrápido (sin esperar red en Ollama ni initrd pesado)"
+# Corrige typo LANG=es.CO.UTF-8 u otros valores no válidos conservando otras líneas LC_*
+LOC_CONF_ACTUAL=$(cat /etc/locale.conf 2>/dev/null || true)
+LOC_LANG=$(awk -F= '/^LANG=/{print $2; exit}' /etc/locale.conf 2>/dev/null || true)
+if [ "$LOC_LANG" != "es_CO.UTF-8" ]; then
+    TMP_LOC=$(mktemp)
+    {
+        echo "LANG=es_CO.UTF-8"
+        if [ -n "$LOC_CONF_ACTUAL" ]; then
+            printf '%s\n' "$LOC_CONF_ACTUAL" | grep -vE '^[[:space:]]*LANG=' | grep -vE '^[[:space:]]*$' || true
+        fi
+    } > "$TMP_LOC"
+    escribir /etc/locale.conf < "$TMP_LOC"
+    rm -f "$TMP_LOC"
+else
+    ok "/etc/locale.conf ya tiene LANG=es_CO.UTF-8"
+fi
+
+# ── 2. Arranque ultrarrápido, reparación mkinitcpio y Ollama ────────────
+paso "2. Arranque ultrarrápido, Ollama y mkinitcpio"
 escribir /etc/systemd/system/ollama.service.d/sin-esperar-red.conf <<'EOF'
 # Ollama escucha en localhost: no necesita retrasar el arranque esperando red.
 # Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
@@ -68,6 +111,15 @@ escribir /etc/systemd/system/ollama.service.d/sin-esperar-red.conf <<'EOF'
 Wants=
 After=local-fs.target
 EOF
+
+escribir /etc/systemd/system/ollama.service.d/orion-memoria.conf <<'EOF'
+# Mantiene ollama bajo demanda: descarga el modelo de RAM tras 5 min de inactividad.
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+[Service]
+Environment="OLLAMA_KEEP_ALIVE=5m"
+Environment="OLLAMA_FLASH_ATTENTION=1"
+EOF
+
 if systemctl is-enabled --quiet NetworkManager-wait-online.service 2>/dev/null; then
     run sudo systemctl disable NetworkManager-wait-online.service && ok "NetworkManager-wait-online.service deshabilitado (~4 s menos)"
 else
@@ -81,42 +133,62 @@ if [ -r /etc/mkinitcpio.conf ]; then
         run sudo sed -i -E 's|^MODULES=\(.*\)|MODULES=(amdgpu nvme)|' /etc/mkinitcpio.conf
         MK_CAMBIO=1
     fi
-    if ! grep -qE '^COMPRESSION="zstd"$' /etc/mkinitcpio.conf; then
-        if grep -qE '^#?COMPRESSION=' /etc/mkinitcpio.conf; then
-            run sudo sed -i -E 's|^#?COMPRESSION=.*|COMPRESSION="zstd"|' /etc/mkinitcpio.conf
+
+    # Asegura EXACTAMENTE una línea activa COMPRESSION="zstd" y una COMPRESSION_OPTIONS=(-3 -T0),
+    # sin tocar las líneas comentadas de ejemplo (#COMPRESSION=...).
+    CNT_COMP=$(grep -cE '^COMPRESSION=' /etc/mkinitcpio.conf || true)
+    CNT_COMP_OK=$(grep -cE '^COMPRESSION="zstd"$' /etc/mkinitcpio.conf || true)
+    CNT_OPTS=$(grep -cE '^COMPRESSION_OPTIONS=' /etc/mkinitcpio.conf || true)
+    CNT_OPTS_OK=$(grep -cE '^COMPRESSION_OPTIONS=\(-3 -T0\)$' /etc/mkinitcpio.conf || true)
+
+    if [ "$CNT_COMP" -ne 1 ] || [ "$CNT_COMP_OK" -ne 1 ] || [ "$CNT_OPTS" -ne 1 ] || [ "$CNT_OPTS_OK" -ne 1 ]; then
+        if [ "$SIMULAR" = 1 ]; then
+            printf '  %s[simular]%s limpiar duplicados y dejar 1x COMPRESSION="zstd" y 1x COMPRESSION_OPTIONS=(-3 -T0) en /etc/mkinitcpio.conf (actuales: %s/%s)\n' "$B" "$R" "$CNT_COMP" "$CNT_OPTS"
         else
-            [ "$SIMULAR" = 1 ] && echo "  [simular] añadir COMPRESSION=\"zstd\" a /etc/mkinitcpio.conf" || printf '\nCOMPRESSION="zstd"\n' | sudo tee -a /etc/mkinitcpio.conf >/dev/null
+            TMP_MK=$(mktemp)
+            grep -vE '^(COMPRESSION|COMPRESSION_OPTIONS)=' /etc/mkinitcpio.conf > "$TMP_MK"
+            printf '\nCOMPRESSION="zstd"\nCOMPRESSION_OPTIONS=(-3 -T0)\n' >> "$TMP_MK"
+            sudo install -Dm644 "$TMP_MK" /etc/mkinitcpio.conf
+            rm -f "$TMP_MK"
+            ok "/etc/mkinitcpio.conf limpiado (1x zstd, 1x -3 -T0)"
         fi
         MK_CAMBIO=1
     fi
-    if ! grep -qE '^COMPRESSION_OPTIONS=\(-3 -T0\)$' /etc/mkinitcpio.conf; then
-        if grep -qE '^#?COMPRESSION_OPTIONS=' /etc/mkinitcpio.conf; then
-            run sudo sed -i -E 's|^#?COMPRESSION_OPTIONS=.*|COMPRESSION_OPTIONS=(-3 -T0)|' /etc/mkinitcpio.conf
-        else
-            [ "$SIMULAR" = 1 ] && echo "  [simular] añadir COMPRESSION_OPTIONS=(-3 -T0) a /etc/mkinitcpio.conf" || printf 'COMPRESSION_OPTIONS=(-3 -T0)\n' | sudo tee -a /etc/mkinitcpio.conf >/dev/null
-        fi
-        MK_CAMBIO=1
-    fi
+
     if [ "$MK_CAMBIO" = 1 ]; then
         run sudo mkinitcpio -P && ok "initramfs regenerado con amdgpu+nvme y zstd -3 -T0"
     else
-        ok "mkinitcpio.conf ya optimizado"
+        ok "mkinitcpio.conf ya optimizado y sin duplicados"
     fi
 fi
 
-# ── 3. Kernel 7.x por defecto, ryzen_smu en ambos kernels y qalc ────────
-paso "3. Kernel principal (ryzen_smu) y dependencias faltantes"
+# ── 3. Paquetes del sistema, Kernel 7.x, GRUB y AppArmor ────────────────
+paso "3. Paquetes de rendimiento, seguridad y mantenimiento"
+PAQ_DESEADOS=(
+    linux-lts-headers
+    libqalculate
+    scx-scheds
+    scx-tools
+    ananicy-cpp
+    rtkit
+    realtime-privileges
+    apparmor
+    smartmontools
+    nvme-cli
+    rebuild-detector
+    libva-utils
+)
 PAQ_INST=()
-pacman -Qq linux-lts-headers >/dev/null 2>&1 || PAQ_INST+=(linux-lts-headers)
-pacman -Qq libqalculate >/dev/null 2>&1 || PAQ_INST+=(libqalculate)
+for p in "${PAQ_DESEADOS[@]}"; do
+    pacman -Qq "$p" >/dev/null 2>&1 || PAQ_INST+=("$p")
+done
 if [ "${#PAQ_INST[@]}" -gt 0 ]; then
     run sudo pacman -S --needed --noconfirm "${PAQ_INST[@]}" && ok "instalados: ${PAQ_INST[*]}"
 else
-    ok "linux-lts-headers y libqalculate ya instalados"
+    ok "todos los paquetes de rendimiento y seguridad ya instalados"
 fi
 
 if [ -r /etc/default/grub ]; then
-    GRUB_CAMBIO=0
     if [ -f /boot/vmlinuz-linux ] && ! grep -qE '^GRUB_TOP_LEVEL="/boot/vmlinuz-linux"$' /etc/default/grub; then
         if grep -qE '^#?GRUB_TOP_LEVEL=' /etc/default/grub; then
             run sudo sed -i -E 's|^#?GRUB_TOP_LEVEL=.*|GRUB_TOP_LEVEL="/boot/vmlinuz-linux"|' /etc/default/grub
@@ -125,25 +197,111 @@ if [ -r /etc/default/grub ]; then
         fi
         GRUB_CAMBIO=1
     fi
-    CUR_CMD=$(grep -E '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub | sed -E 's/^GRUB_CMDLINE_LINUX_DEFAULT="(.*)"$/\1/')
-    NEW_CMD="$CUR_CMD"
-    for flag in "amd_pstate=active" "amdgpu.ppfeaturemask=0xffffffff" "nowatchdog" "nmi_watchdog=0"; do
-        [[ " $NEW_CMD " == *" $flag "* ]] || NEW_CMD="$NEW_CMD $flag"
+    for flag in \
+        "amd_pstate=active" \
+        "amdgpu.ppfeaturemask=0xffffffff" \
+        "nowatchdog" \
+        "nmi_watchdog=0" \
+        "lsm=landlock,lockdown,yama,integrity,apparmor,bpf"; do
+        grub_asegurar_flag "$flag"
     done
-    NEW_CMD=$(echo "$NEW_CMD" | xargs)
-    if [ "$NEW_CMD" != "$CUR_CMD" ]; then
-        run sudo sed -i -E "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"$NEW_CMD\"|" /etc/default/grub
-        GRUB_CAMBIO=1
-    fi
-    if [ "$GRUB_CAMBIO" = 1 ]; then
-        run sudo grub-mkconfig -o /boot/grub/grub.cfg && ok "GRUB actualizado (linux principal + flags AMD)"
+fi
+
+if [ -r /etc/apparmor/parser.conf ] || [ "$SIMULAR" = 1 ]; then
+    if [ -r /etc/apparmor/parser.conf ] && ! grep -qE '^[[:space:]]*write-cache([[:space:]]|$)' /etc/apparmor/parser.conf; then
+        if grep -qE '^[[:space:]]*#[[:space:]]*write-cache' /etc/apparmor/parser.conf; then
+            run sudo sed -i -E 's|^[[:space:]]*#[[:space:]]*(write-cache.*)|\1|' /etc/apparmor/parser.conf
+        else
+            [ "$SIMULAR" = 1 ] && echo "  [simular] añadir write-cache a /etc/apparmor/parser.conf" || printf '\nwrite-cache\n' | sudo tee -a /etc/apparmor/parser.conf >/dev/null
+        fi
+        ok "AppArmor write-cache activado"
     else
-        ok "GRUB ya optimizado"
+        ok "AppArmor write-cache ya activo (o pendiente de instalar paquete)"
+    fi
+fi
+if [ "$SIMULAR" = 1 ] || pacman -Qq apparmor >/dev/null 2>&1; then
+    run sudo systemctl enable --quiet apparmor.service && ok "apparmor.service habilitado"
+fi
+
+# ── 4. sched-ext (scx_lavd), ananicy-cpp, Audio RT y límites nofile ─────
+paso "4. Planificador sched-ext (scx_lavd), ananicy-cpp, Audio RT y límites nofile"
+escribir /etc/scx_loader/config.toml <<'EOF'
+# Planificador BPF sched-ext orientado a baja latencia e interactividad (ORION).
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+default_sched = "scx_lavd"
+default_mode = "Auto"
+
+[scheds.scx_lavd]
+auto_mode = ["--autopilot"]
+gaming_mode = ["--performance"]
+lowlatency_mode = ["--performance"]
+powersave_mode = ["--powersave"]
+EOF
+
+if [ "$SIMULAR" = 1 ] || pacman -Qq scx-tools >/dev/null 2>&1; then
+    run sudo systemctl enable --quiet scx_loader.service && ok "scx_loader.service habilitado (scx_lavd)"
+    if [ -d /sys/kernel/sched_ext ] && [ "$SIMULAR" = 0 ]; then
+        sudo systemctl restart scx_loader.service && ok "scx_loader activo en kernel actual" || aviso "scx_loader falló al iniciar ahora; se activará tras reiniciar"
+    elif [ ! -d /sys/kernel/sched_ext ]; then
+        aviso "Este kernel no expone /sys/kernel/sched_ext todavía; scx_lavd se activará al arrancar linux 7.x"
     fi
 fi
 
-# ── 4. Red (BBR), inotify, VFS, NVMe ext4 y Wi-Fi MT7921 ───────────────
-paso "4. Red (BBR), memoria/VFS, NVMe y Wi-Fi MediaTek MT7921"
+escribir /etc/ananicy.d/99-orion.rules <<'EOF'
+# Prioridades personalizadas para escritorio fluido y compilación en segundo plano (ORION).
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+{ "name": "Hyprland", "type": "LowLatency_RT", "nice": -5 }
+{ "name": "qs", "type": "LowLatency_RT", "nice": -3 }
+{ "name": "pipewire", "type": "LowLatency_RT", "nice": -11 }
+{ "name": "pipewire-pulse", "type": "LowLatency_RT", "nice": -11 }
+{ "name": "wireplumber", "type": "LowLatency_RT", "nice": -11 }
+{ "name": "easyeffects", "type": "LowLatency_RT", "nice": -5 }
+{ "name": "cc1plus", "type": "BG_CPUIO" }
+{ "name": "cc1", "type": "BG_CPUIO" }
+{ "name": "clang", "type": "BG_CPUIO" }
+{ "name": "rustc", "type": "BG_CPUIO" }
+{ "name": "ld", "type": "BG_CPUIO" }
+{ "name": "mold", "type": "BG_CPUIO" }
+{ "name": "makepkg", "type": "BG_CPUIO" }
+{ "name": "ninja", "type": "BG_CPUIO" }
+{ "name": "make", "type": "BG_CPUIO" }
+EOF
+
+if [ "$SIMULAR" = 1 ] || pacman -Qq ananicy-cpp >/dev/null 2>&1; then
+    run sudo systemctl enable --now --quiet ananicy-cpp.service && ok "ananicy-cpp.service habilitado y activo"
+fi
+
+if [ "$SIMULAR" = 1 ] || pacman -Qq rtkit >/dev/null 2>&1; then
+    run sudo systemctl start rtkit-daemon.service && ok "rtkit-daemon.service activo (activación D-Bus)"
+fi
+
+if id -nG "$USER" | grep -qw realtime; then
+    ok "$USER ya pertenece al grupo realtime"
+elif getent group realtime >/dev/null 2>&1 || [ "$SIMULAR" = 1 ]; then
+    run sudo usermod -aG realtime "$USER" && ok "$USER añadido al grupo realtime (activo al iniciar sesión)"
+fi
+
+escribir /etc/security/limits.d/99-orion-limits.conf <<'EOF'
+# Límites altos de archivos abiertos para Steam/Proton (Esync), IDEs y desarrollo.
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+* soft nofile 65536
+* hard nofile 524288
+EOF
+
+escribir /etc/systemd/system.conf.d/99-orion-nofile.conf <<'EOF'
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+[Manager]
+DefaultLimitNOFILE=65536:524288
+EOF
+
+escribir /etc/systemd/user.conf.d/99-orion-nofile.conf <<'EOF'
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+[Manager]
+DefaultLimitNOFILE=65536:524288
+EOF
+
+# ── 5. Red (BBR), DNS sin LLMNR, hosts, Wi-Fi MT7921, NVMe y UFW ───────
+paso "5. Red (BBR), DNS sin LLMNR, hosts, Wi-Fi MT7921, NVMe y silencio UFW"
 escribir /etc/sysctl.d/99-orion-rendimiento.conf <<'EOF'
 # Optimizaciones de red, inotify y caché VFS para ORION.
 # Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
@@ -153,8 +311,61 @@ net.ipv4.tcp_fastopen = 3
 fs.inotify.max_user_watches = 524288
 fs.inotify.max_user_instances = 1024
 vm.vfs_cache_pressure = 50
+vm.swappiness = 180
+vm.watermark_boost_factor = 0
+vm.watermark_scale_factor = 125
+vm.page-cluster = 0
 EOF
-run sudo sysctl --system >/dev/null && ok "sysctl aplicado (BBR, inotify, vfs_cache_pressure=50)"
+run sudo sysctl --system >/dev/null && ok "sysctl aplicado (BBR, inotify, vfs_cache_pressure=50, zram)"
+
+# Desactiva LLMNR (cierra puerto 5355) en systemd-resolved
+RES_CONF=/etc/systemd/resolved.conf.d/dns-cifrado.conf
+RES_CAMBIO=0
+if [ -f "$RES_CONF" ]; then
+    if ! grep -qE '^[[:space:]]*LLMNR=no([[:space:]]|$)' "$RES_CONF"; then
+        TMP_RES=$(mktemp)
+        if grep -qE '^[[:space:]]*#?[[:space:]]*LLMNR=' "$RES_CONF"; then
+            sed -E 's|^[[:space:]]*#?[[:space:]]*LLMNR=.*|LLMNR=no|' "$RES_CONF" > "$TMP_RES"
+        else
+            cat "$RES_CONF" > "$TMP_RES"
+            printf 'LLMNR=no\n' >> "$TMP_RES"
+        fi
+        escribir "$RES_CONF" < "$TMP_RES"
+        rm -f "$TMP_RES"
+        RES_CAMBIO=1
+    else
+        ok "$RES_CONF ya tiene LLMNR=no"
+    fi
+else
+    escribir "$RES_CONF" <<'EOF'
+# DNS cifrado (DNS-over-TLS) sin LLMNR.
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+[Resolve]
+DNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net 1.1.1.1#cloudflare-dns.com 2606:4700:4700::1111#cloudflare-dns.com
+FallbackDNS=
+Domains=~.
+DNSOverTLS=yes
+DNSSEC=no
+LLMNR=no
+EOF
+    RES_CAMBIO=1
+fi
+[ "$RES_CAMBIO" = 1 ] && run sudo systemctl restart systemd-resolved.service && ok "systemd-resolved reiniciado (LLMNR desactivado)"
+
+# Entrada 127.0.1.1 en /etc/hosts
+MI_HOST=$(tr -d '[:space:]' </etc/hostname 2>/dev/null || hostname 2>/dev/null || true)
+if [ -n "$MI_HOST" ]; then
+    if grep -qE "^127\.0\.1\.1[[:space:]]+.*\\b${MI_HOST}\\b" /etc/hosts 2>/dev/null; then
+        ok "/etc/hosts ya mapea $MI_HOST"
+    else
+        if [ "$SIMULAR" = 1 ]; then
+            printf '  %s[simular]%s añadir "127.0.1.1 %s.localdomain %s" a /etc/hosts\n' "$B" "$R" "$MI_HOST" "$MI_HOST"
+        else
+            printf '127.0.1.1\t%s.localdomain %s\n' "$MI_HOST" "$MI_HOST" | sudo tee -a /etc/hosts >/dev/null
+            ok "añadido 127.0.1.1 $MI_HOST a /etc/hosts"
+        fi
+    fi
+fi
 
 escribir /etc/NetworkManager/conf.d/wifi-rendimiento.conf <<'EOF'
 # Evita microcortes y latencia en MediaTek MT7921 desactivando power-save Wi-Fi.
@@ -163,6 +374,45 @@ escribir /etc/NetworkManager/conf.d/wifi-rendimiento.conf <<'EOF'
 wifi.powersave = 2
 EOF
 run sudo nmcli general reload conf 2>/dev/null || true
+
+# Silenciar spam normal de UFW (multicast IPv6 Syncthing e IGMP del router)
+UFW_CAMBIO=0
+if command -v ufw >/dev/null 2>&1; then
+    if [ "$SIMULAR" = 1 ] || ! sudo ufw status 2>/dev/null | grep -q 'ff12::8384'; then
+        run sudo ufw allow proto udp from fe80::/10 to ff12::8384 port 21027 comment 'Syncthing IPv6 (red local)' >/dev/null
+        ok "regla UFW añadida para descubrimiento IPv6 local de Syncthing"
+        UFW_CAMBIO=1
+    else
+        ok "regla UFW para Syncthing IPv6 ya existe"
+    fi
+fi
+
+if [ -r /etc/ufw/before.rules ]; then
+    if grep -qE '^-A ufw-before-input -p igmp -d 224\.0\.0\.0/4 -j ACCEPT' /etc/ufw/before.rules 2>/dev/null; then
+        ok "/etc/ufw/before.rules ya permite IGMP multicast local"
+    else
+        if [ "$SIMULAR" = 1 ]; then
+            printf '  %s[simular]%s respaldar /etc/ufw/before.rules y añadir "-A ufw-before-input -p igmp -d 224.0.0.0/4 -j ACCEPT" antes del primer COMMIT\n' "$B" "$R"
+        else
+            [ -f /etc/ufw/before.rules.bak-orion ] || sudo cp /etc/ufw/before.rules /etc/ufw/before.rules.bak-orion
+            TMP_UFW=$(mktemp)
+            sudo awk '
+                !done && /^COMMIT$/ {
+                    print ""
+                    print "# Permitir IGMP del router local sin llenar el journal (ORION)"
+                    print "-A ufw-before-input -p igmp -d 224.0.0.0/4 -j ACCEPT"
+                    done=1
+                }
+                { print }
+            ' /etc/ufw/before.rules > "$TMP_UFW"
+            sudo install -Dm640 "$TMP_UFW" /etc/ufw/before.rules
+            rm -f "$TMP_UFW"
+            ok "/etc/ufw/before.rules actualizado (IGMP sin spam)"
+        fi
+        UFW_CAMBIO=1
+    fi
+fi
+[ "$UFW_CAMBIO" = 1 ] && command -v ufw >/dev/null 2>&1 && run sudo ufw reload >/dev/null && ok "UFW recargado"
 
 if [ "$FS_RAIZ" = "ext4" ] && grep -qE '[[:space:]]/[[:space:]]+ext4[[:space:]]+.*relatime' /etc/fstab; then
     if [ "$SIMULAR" = 1 ]; then
@@ -181,8 +431,100 @@ else
     ok "/etc/fstab sin cambios ($FS_RAIZ)"
 fi
 
-# ── 5. Límites de journald/coredump, pacman y makepkg ───────────────────
-paso "5. Límites de disco (journald/coredump), pacman y makepkg"
+# ── 6. Hibernación real en ext4 (/swapfile 16 GiB, pri=1) ───────────────
+paso "6. Hibernación funcional ($FS_RAIZ)"
+if [ "$FS_RAIZ" = "ext4" ]; then
+    SWAP_DISCO=$(swapon --show=NAME --noheadings 2>/dev/null | grep -v zram || true)
+    if [ ! -f /swapfile ] && [ -z "$SWAP_DISCO" ]; then
+        if [ "$SIMULAR" = 1 ]; then
+            printf '  %s[simular]%s crear /swapfile de 16 GiB con dd, chmod 600 y mkswap\n' "$B" "$R"
+        else
+            sudo dd if=/dev/zero of=/swapfile bs=1M count=16384 status=progress && \
+            sudo chmod 600 /swapfile && \
+            sudo mkswap /swapfile >/dev/null && \
+            ok "/swapfile de 16 GiB creado"
+        fi
+    else
+        ok "swap en disco ya existe (${SWAP_DISCO:-/swapfile})"
+    fi
+
+    if [ -f /swapfile ] || [ "$SIMULAR" = 1 ]; then
+        if ! grep -qE '^[[:space:]]*/swapfile[[:space:]]' /etc/fstab; then
+            if [ "$SIMULAR" = 1 ]; then
+                printf '  %s[simular]%s añadir "/swapfile none swap defaults,pri=1 0 0" a /etc/fstab\n' "$B" "$R"
+            else
+                [ -f /etc/fstab.bak-orion ] || sudo cp /etc/fstab /etc/fstab.bak-orion
+                printf '\n# Hibernación: swapfile de 16 GiB con prioridad inferior a zram.\n/swapfile\tnone\tswap\tdefaults,pri=1\t0 0\n' | sudo tee -a /etc/fstab >/dev/null
+                if sudo findmnt --verify --tab-file /etc/fstab >/dev/null 2>&1; then
+                    ok "/swapfile añadido a /etc/fstab"
+                else
+                    err "findmnt --verify falló al añadir /swapfile; restaurando respaldo"
+                    sudo cp /etc/fstab.bak-orion /etc/fstab
+                fi
+            fi
+        else
+            ok "/swapfile ya figura en /etc/fstab"
+        fi
+
+        if [ "$SIMULAR" = 0 ] && ! swapon --show=NAME --noheadings 2>/dev/null | grep -qx /swapfile; then
+            sudo swapon -p 1 /swapfile && ok "/swapfile activado (pri=1)"
+        fi
+
+        RAIZ_UUID=$(findmnt -no UUID / 2>/dev/null || true)
+        if [ -f /swapfile ] && [ -n "$RAIZ_UUID" ] && command -v filefrag >/dev/null 2>&1; then
+            RESUME_OFF=$(sudo filefrag -v /swapfile 2>/dev/null | awk '$1=="0:" {gsub(/\./,"",$4); print $4; exit}')
+            if [ -n "$RESUME_OFF" ]; then
+                grub_reemplazar_kv "resume" "UUID=${RAIZ_UUID}"
+                grub_reemplazar_kv "resume_offset" "$RESUME_OFF"
+            fi
+        elif [ "$SIMULAR" = 1 ] && [ -n "$RAIZ_UUID" ]; then
+            printf '  %s[simular]%s calcular resume_offset con filefrag y añadir resume=UUID=%s resume_offset=<OFFSET> a GRUB\n' "$B" "$R" "$RAIZ_UUID"
+        fi
+    fi
+
+    escribir /etc/systemd/sleep.conf.d/hibernar.conf <<'EOF'
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+[Sleep]
+HibernateDelaySec=2h
+EOF
+else
+    ok "raíz $FS_RAIZ: la hibernación se gestiona en sistema-base.sh"
+fi
+
+# Aplicar cambios consolidados a GRUB una sola vez
+if [ -r /etc/default/grub ]; then
+    NEW_GRUB_CMD=$(echo "$NEW_GRUB_CMD" | xargs)
+    if [ "$NEW_GRUB_CMD" != "$CUR_GRUB_CMD" ]; then
+        if [ "$SIMULAR" = 1 ]; then
+            printf '  %s[simular]%s GRUB_CMDLINE_LINUX_DEFAULT="%s"\n' "$B" "$R" "$NEW_GRUB_CMD"
+        else
+            sudo sed -i -E "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"$NEW_GRUB_CMD\"|" /etc/default/grub
+        fi
+        GRUB_CAMBIO=1
+    fi
+fi
+
+# ── 7. Salud NVMe (smartd), journald/coredump, pacman y makepkg ─────────
+paso "7. Salud NVMe (smartd), límites de disco, pacman y makepkg"
+escribir /usr/local/bin/aviso-disco 755 <<'EOF'
+#!/bin/sh
+# Lo llama smartd (-M exec) cuando el SSD da un aviso.
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+dbus-send --system / net.nuetzlich.SystemNotifications.Notify \
+    "string:⚠ Disco: ${SMARTD_FAILTYPE:-aviso}" "string:${SMARTD_MESSAGE:-smartd detectó un problema} · haz respaldo: respaldo ahora"
+EOF
+
+DISCO_NVME=$(lsblk -dno NAME,TYPE | awk '$2=="disk" && $1 ~ /^nvme/ {print "/dev/"$1; exit}')
+escribir /etc/smartd.conf <<EOF
+# smartd: vigila la salud del SSD y avisa en el escritorio (/usr/local/bin/aviso-disco).
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+${DISCO_NVME:-DEVICESCAN} -a -W 0,60,75 -m <nomailer> -M exec /usr/local/bin/aviso-disco
+EOF
+
+if [ "$SIMULAR" = 1 ] || pacman -Qq smartmontools >/dev/null 2>&1; then
+    run sudo systemctl enable --now --quiet smartd.service && ok "smartd.service habilitado y activo"
+fi
+
 escribir /etc/systemd/journald.conf.d/limite.conf <<'EOF'
 [Journal]
 SystemMaxUse=150M
@@ -217,12 +559,15 @@ MAKEFLAGS="-j${CORES}"
 OPTIONS=(strip docs !libtool !staticlibs emptydirs zipman purge !debug lto)
 EOF
 
-# ── 6. Limpieza quirúrgica (solo con --limpiar) ─────────────────────────
+# ── 8. Limpieza quirúrgica (solo con --limpiar) ─────────────────────────
 if [ "$LIMPIAR" = 1 ]; then
-    paso "6. Limpieza quirúrgica"
+    paso "8. Limpieza quirúrgica y retirada de respaldo USB heredado"
     CANDIDATOS=(wlogout hyprshot keyd discord)
     [ "$FS_RAIZ" = "ext4" ] && CANDIDATOS+=(grub-btrfs snapper snap-pac)
-    # Paquetes -debug y huérfanos reales
+    if grep -q "AuthenticAMD" /proc/cpuinfo 2>/dev/null; then
+        CANDIDATOS+=(intel-ucode)
+    fi
+
     mapfile -t DEBUG_PKGS < <(pacman -Qq 2>/dev/null | grep -E -- '-debug$' || true)
     QUITAR=()
     for pkg in "${CANDIDATOS[@]}" "${DEBUG_PKGS[@]}"; do
@@ -230,12 +575,35 @@ if [ "$LIMPIAR" = 1 ]; then
     done
     if [ "${#QUITAR[@]}" -gt 0 ]; then
         run sudo pacman -Rns --noconfirm "${QUITAR[@]}" && ok "eliminados: ${QUITAR[*]}"
+        [[ " ${QUITAR[*]} " == *" intel-ucode "* ]] && GRUB_CAMBIO=1
     else
-        ok "no había paquetes redundantes ni -debug instalados"
+        ok "no había paquetes redundantes, intel-ucode ni -debug instalados"
     fi
+
+    # Retirar restos del antiguo respaldo USB/restic a nivel sistema
+    RESTOS_USB=(
+        /etc/systemd/system/respaldo.timer
+        /etc/systemd/system/respaldo.service
+        /etc/udev/rules.d/90-respaldo.rules
+        /usr/local/bin/respaldo
+    )
+    HAY_RESTOS=0
+    for f in "${RESTOS_USB[@]}"; do
+        [ -e "$f" ] || [ -L "$f" ] && HAY_RESTOS=1
+    done
+    if [ "$HAY_RESTOS" = 1 ]; then
+        run sudo systemctl disable --now respaldo.timer 2>/dev/null || true
+        run sudo rm -f "${RESTOS_USB[@]}"
+        run sudo udevadm control --reload 2>/dev/null || true
+        run sudo systemctl daemon-reload
+        ok "restos del antiguo respaldo USB/restic retirados"
+    else
+        ok "sin restos del antiguo respaldo USB/restic en sistema"
+    fi
+
     mapfile -t HUERFANOS < <(pacman -Qdtq 2>/dev/null || true)
     if [ "${#HUERFANOS[@]}" -gt 0 ]; then
-        aviso "Huérfanos detectados (revisa antes de quitar): ${HUERFANOS[*]}"
+        aviso "Huérfanos detectados (revisa antes de quitar, ej. go/pnpm pueden ser útiles): ${HUERFANOS[*]}"
     fi
     if command -v paccache >/dev/null 2>&1; then
         run sudo paccache -rk1 && run sudo paccache -ruk0 && ok "caché de pacman limpia"
@@ -245,15 +613,22 @@ if [ "$LIMPIAR" = 1 ]; then
         run sudo rm -f /var/lib/systemd/coredump/*hyprpolkitagent* && ok "coredumps antiguos de hyprpolkitagent eliminados"
     fi
 else
-    paso "6. Limpieza quirúrgica (omitida)"
-    echo "  Ejecuta con --limpiar para quitar paquetes redundantes/-debug y limpiar caché/coredumps."
+    paso "8. Limpieza quirúrgica (omitida)"
+    echo "  Ejecuta con --limpiar para quitar intel-ucode, restos USB, caché y coredumps."
+fi
+
+# Regenerar GRUB una sola vez si cambió cualquier parámetro o se quitó intel-ucode
+if [ "$GRUB_CAMBIO" = 1 ]; then
+    run sudo grub-mkconfig -o /boot/grub/grub.cfg && ok "GRUB regenerado (linux principal + AMD + AppArmor + hibernación)"
+else
+    ok "GRUB ya actualizado"
 fi
 
 paso "Listo"
 if [ "$SIMULAR" = 1 ]; then
-    echo "  Esto fue una simulación. Para aplicar:"
+    echo "  Esto fue una simulación. Para aplicar todo:"
     echo "    ~/dotfiles/instalar/optimizar-sistema.sh --limpiar"
 else
-    echo "  Reinicia para aplicar kernel 7.x, flags de GRUB, initramfs optimizado y fstab noatime."
+    echo "  Reinicia para aplicar kernel 7.x, AppArmor, sched-ext (scx_lavd), hibernación y límites nofile."
     echo "  Luego comprueba con:  ~/.config/hypr/scripts/orion-bench.sh"
 fi

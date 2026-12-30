@@ -39,7 +39,7 @@ cd ~/dotfiles
 
 La [instalación explicada](docs/manual-tecnico.md#3-instalación-y-portabilidad) detalla las etapas,
 las opciones para instalar solo la configuración del usuario, los respaldos de archivos en conflicto
-y los requisitos que dependen de cada máquina. El respaldo externo se instala por separado.
+y los requisitos que dependen de cada máquina. El respaldo automático a GitHub se activa con `respaldo/instalar.sh`.
 
 ## Qué incluye
 
@@ -55,7 +55,7 @@ y salud; dictado, OCR, IA local y agente con memoria semántica, integración m�
 | Productividad | Proyectos, notas, plantillas, concentración y agente con memoria |
 | Apariencia | Ayu, matugen, wallpapers y temas de arranque y aplicaciones |
 | Herramientas | Kitty, Zsh, Neovim, Yazi, capturas, dictado y OCR |
-| Integraciones | Audio, móvil, sincronización, red privada y respaldo externo |
+| Integraciones | Audio, móvil, sincronización, red privada y respaldo automático en GitHub |
 
 El [mapa técnico del repositorio](docs/manual-tecnico.md#4-mapa-del-repositorio) explica cada
 paquete y los componentes opcionales o de respaldo.

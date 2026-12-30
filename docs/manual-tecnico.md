@@ -523,8 +523,7 @@ y cada 3 h. El resumen diario empieza desde las 5:00 y las sugerencias de Brúju
 | `~/Documents/notas.md` | Notas escritas explícitamente por el usuario |
 | cliphist, Atuin y datos de apps | Historial personal persistente; no son archivos de configuración para publicar |
 | `~/Imágenes/screenshots`, `~/Videos/Replays`, `~/Videos/Grabaciones` | Capturas y grabaciones guardadas explícitamente |
-| `/etc/respaldo/` | Configuración, exclusiones y clave de restic |
-| `/var/lib/respaldo/` | Marca de última copia, metadatos y errores |
+| `~/.local/state/respaldo/` | Marca de última copia en GitHub, último commit y registro de errores |
 
 El soporte XDG depende de cada componente: no todos los scripts sustituyen rutas fijas por variables.
 Privacidad oculta títulos y vistas previas, aporta silencio y detiene replay, pero no convierte
@@ -732,32 +731,31 @@ no sustituye el manual del proyecto de audífonos.
 
 ### Tres mecanismos diferentes
 
-Git conserva versiones que se hayan registrado; Snapper conserva snapshots de Btrfs en el mismo
-SSD; restic conserva copias cifradas en un dispositivo externo. Syncthing sincroniza archivos y
-puede propagar borrados: no sustituye por sí solo esas copias.
+Git conserva el historial completo de tus dotfiles y sincroniza el respaldo automático con GitHub;
+Snapper conserva snapshots de Btrfs en el mismo SSD (cuando la raíz es Btrfs). Syncthing
+sincroniza archivos y puede propagar borrados: no sustituye por sí solo el historial de Git.
 
-`respaldo/respaldo.sh` se instala en `/usr/local/bin/respaldo` y escala a sudo. Su configuración
-selecciona UUID, carpeta y usuario. En este equipo se usa TOSHIBA EXT y `OSCAR/hyprland`.
-Automático omite la copia si falta el disco o la última tiene menos de 20 h. Un retorno 0 del timer
-sin disco significa «nada que hacer», no «se creó una copia». Revisa marca y snapshots reales.
+`respaldo/respaldo.sh` se instala como usuario normal en `~/.local/bin/respaldo` (sin `sudo`) y lo
+ejecuta el timer de usuario `respaldo.timer` cada 6 horas y al arrancar. Antes de hacer commit,
+actualiza `instalar/paquetes.txt`, `instalar/aur.txt`, `instalar/flatpak.txt` e
+`instalar/servicios-activos.txt`. Además aplica una guardia de tamaño de 25 MiB y `.gitignore` para
+evitar subir capturas o secretos accidentales.
 
-Copia Documents, Projects, proyectos, Imágenes, Pictures, `.config`, `.local/share`, SSH/GPG,
-dotfiles, `/etc`, `/usr/local` y el inventario de paquetes/servicios si existen, con exclusiones.
-No incluye automáticamente cualquier proyecto creado en otra carpeta de home. La retención de
-copias con tag auto es 7 diarias, 4 semanales y 12 mensuales. Código 3 de restic indica archivos
-no leídos: el wrapper registra la copia y deja advertencia; consulta `errores.log`.
+Si `origin` avanzó en paralelo, intenta `git pull --rebase --autostash` y reintenta `git push`.
+Los fallos se registran en `~/.local/state/respaldo/errores.log` sin perder el commit local.
 
 ```bash
 respaldo estado
 respaldo lista
-respaldo ahora
-respaldo montar
+respaldo ahora "mensaje opcional"
 respaldo comprobar
 ```
 
-Para ensayar recuperación, monta y copia un archivo sintético de una copia existente a **otro
-destino**; verifica contenido o hash. `Ctrl+C` cierra el montaje. Guarda la clave fuera del
-portátil mediante tu procedimiento privado: no la incluyas en capturas ni documentación pública.
+Para activar el timer en una instalación existente (también lo habilita `instalar.sh`):
+
+```bash
+~/dotfiles/respaldo/instalar.sh
+```
 
 ### Actualización guiada
 

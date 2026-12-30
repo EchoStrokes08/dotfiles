@@ -72,37 +72,64 @@ class Salud(unittest.TestCase):
 
 
 class Respaldo(unittest.TestCase):
-    def test_monta_el_uuid_configurado_antes_de_copiar(self):
-        disco = {"path": "/dev/sdb1", "uuid": "CONFIGURADO", "fstype": "ntfs", "mountpoints": []}
-        punto = "/run/media/oscar/TOSHIBA EXT"
-        lsblk = ["lsblk", "--json", "--list", "--paths", "-o", "PATH,UUID,FSTYPE,MOUNTPOINTS"]
+    def test_ejecuta_script_github(self):
         with tempfile.TemporaryDirectory() as t:
-            configuracion = Path(t) / "config"
-            configuracion.write_text('UUID="configurado"\n')
-            ejecutable = Path(t) / "respaldo"
-            ejecutable.touch()
-            with patch.object(respaldo, "CONFIG", configuracion), patch.object(respaldo, "RESPALDO", ejecutable), \
-                    patch.object(subprocess, "check_output", side_effect=[
-                        json.dumps({"blockdevices": [{"path": "/dev/sda1"}, disco]}),
-                        json.dumps({"blockdevices": [{**disco, "mountpoints": [punto]}]}), "rw,nosuid\n",
-                    ]) as consulta, patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as ejecuta, \
-                    redirect_stdout(io.StringIO()):
+            script = Path(t) / "respaldo.sh"
+            script.touch()
+            with patch.object(respaldo, "RESPALDO", script), \
+                    patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as ejecuta:
                 self.assertEqual(respaldo.copiar(), 0)
-        self.assertEqual(consulta.call_args_list, [
-            call(lsblk, text=True, timeout=5), call(lsblk, text=True, timeout=5),
-            call(["findmnt", "-fno", "OPTIONS", "--mountpoint", punto], text=True, timeout=5),
-        ])
-        self.assertEqual(ejecuta.call_args_list, [call(["udisksctl", "mount", "-b", "/dev/sdb1"]),
-                                                  call([str(ejecutable), "ahora"])])
+            ejecuta.assert_called_once_with([str(script), "ahora"])
 
-    def test_no_copia_si_ntfs_sigue_sin_montar(self):
-        disco = {"path": "/dev/sdb1", "fstype": "ntfs", "mountpoints": []}
-        with patch.object(respaldo, "RESPALDO", Path(__file__)), patch.object(respaldo, "uuid_configurado", return_value="uuid"), \
-                patch.object(respaldo, "disco", return_value=disco), redirect_stdout(io.StringIO()) as salida, \
-                patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1)) as ejecuta:
+    def test_falla_si_falta_script(self):
+        with patch.object(respaldo, "RESPALDO", Path("/no/existe/respaldo.sh")), redirect_stdout(io.StringIO()) as salida:
             self.assertEqual(respaldo.copiar(), 1)
-        ejecuta.assert_called_once_with(["udisksctl", "mount", "-b", "/dev/sdb1"])
-        self.assertIn("chkdsk", salida.getvalue())
+        self.assertIn("respaldo.sh", salida.getvalue())
+
+    def test_propaga_error_push(self):
+        with tempfile.TemporaryDirectory() as t:
+            script = Path(t) / "respaldo.sh"
+            script.touch()
+            with patch.object(respaldo, "RESPALDO", script), \
+                    patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1)):
+                self.assertEqual(respaldo.copiar(), 1)
+
+    def test_estados_salud_respaldo(self):
+        ahora = int(time.time())
+        with patch.object(respaldo, "ultima_copia", return_value=ahora - 600), \
+                patch.object(respaldo, "cambios_pendientes", return_value=0), \
+                patch.object(respaldo, "commits_sin_subir", return_value=0):
+            r = salud.respaldo()
+        self.assertEqual(r["estado"], "ok")
+        self.assertEqual(r["accion"]["texto"], "Subir a GitHub")
+
+        with patch.object(respaldo, "ultima_copia", return_value=ahora - 600), \
+                patch.object(respaldo, "cambios_pendientes", return_value=3), \
+                patch.object(respaldo, "commits_sin_subir", return_value=1):
+            r = salud.respaldo()
+        self.assertEqual(r["estado"], "aviso")
+        self.assertIn("3 archivos modificados", r["detalle"])
+        self.assertIn("1 commit sin subir", r["detalle"])
+
+        with patch.object(respaldo, "ultima_copia", return_value=0), \
+                patch.object(respaldo, "cambios_pendientes", return_value=0), \
+                patch.object(respaldo, "commits_sin_subir", return_value=0):
+            r = salud.respaldo()
+        self.assertEqual(r["estado"], "aviso")
+        self.assertEqual(r["valor"], "sin registro")
+
+    def test_sintaxis_scripts_sistema(self):
+        raiz = Path(__file__).resolve().parents[1]
+        for rel in [
+            "instalar/optimizar-sistema.sh",
+            "instalar/sistema-base.sh",
+            "respaldo/respaldo.sh",
+            "respaldo/instalar.sh",
+            "hypr/.config/hypr/scripts/polkit-respaldo.sh",
+            "hypr/.config/hypr/scripts/orion-bench.sh",
+        ]:
+            r = subprocess.run(["bash", "-n", str(raiz / rel)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, msg=f"{rel}: {r.stderr}")
 
 
 class Actualizar(unittest.TestCase):
