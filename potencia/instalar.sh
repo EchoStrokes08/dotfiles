@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instala y configura todo lo de rendimiento en juegos que necesita root:
-#   1. Paquetes (gamescope, gamemode, lib32-gamemode, vulkan-radeon, lib32-vulkan-radeon, ryzenadj)
+#   1. Paquetes (gamescope, gamemode, lib32-gamemode, vulkan-radeon, lib32-vulkan-radeon, mangohud, lib32-mangohud, ryzenadj opcional)
 #   2. Usuario en el grupo «gamemode» (renice, gpuclockctl y procsysctl sin contraseña)
 #   3. Módulo ntsync (sincronización NT nativa en kernel 6.18+ para Proton/Wine)
 #   4. Ajustes sysctl de baja latencia en /etc/sysctl.d/99-juego-rendimiento.conf (sin tocar 99-vm-zram.conf)
@@ -63,10 +63,17 @@ if (( QUITAR == 1 )); then
     exit 0
 fi
 
+es_mendocino() {
+    grep -qE '^cpu family[[:space:]]*:[[:space:]]*23$' /proc/cpuinfo 2>/dev/null \
+        && grep -qE '^model[[:space:]]*:[[:space:]]*160$' /proc/cpuinfo 2>/dev/null
+}
+
 echo "── 1. Paquetes de juegos y Vulkan"
-PAQ=(gamescope gamemode lib32-gamemode vulkan-radeon lib32-vulkan-radeon)
+PAQ=(gamescope gamemode lib32-gamemode vulkan-radeon lib32-vulkan-radeon mangohud lib32-mangohud)
 run sudo pacman -S --needed --noconfirm "${PAQ[@]}" || exit 1
-if command -v yay >/dev/null 2>&1; then
+if es_mendocino; then
+    echo "  ✓ CPU Mendocino detectada (ryzenadj/ryzen_smu no soportados): se omite ryzenadj"
+elif command -v yay >/dev/null 2>&1; then
     run yay -S --needed --noconfirm ryzenadj || echo "  ! No se pudo instalar ryzenadj (se instalará igual juego-potencia para GPU DPM)"
 elif ! command -v ryzenadj >/dev/null 2>&1; then
     echo "  ! Falta yay y ryzenadj no está instalado (se instalará igual juego-potencia para GPU DPM)"
@@ -116,7 +123,9 @@ else
 fi
 
 echo "── 6. Comprobación de ryzenadj"
-if (( SIMULAR == 1 )); then
+if es_mendocino; then
+    echo "  ✓ CPU Mendocino (family 23, model 160): juego-potencia gestionará GPU DPM y scx_lavd en modo Gaming."
+elif (( SIMULAR == 1 )); then
     echo "  [simular] comprobar sudo ryzenadj -i (y fallback opcional a ryzen_smu-dkms-git)"
 elif command -v ryzenadj >/dev/null 2>&1; then
     lee() { sudo ryzenadj -i 2>/dev/null | grep -q 'STAPM LIMIT'; }

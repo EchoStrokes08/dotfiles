@@ -63,6 +63,7 @@ jq
 kdeconnect
 kitty
 lib32-gamemode
+lib32-mangohud
 lib32-vulkan-radeon
 libadwaita
 libinput-tools
@@ -75,6 +76,7 @@ linux-lts
 linux-lts-headers
 lsp-plugins-lv2
 man-db
+mangohud
 man-pages
 matugen
 mesa

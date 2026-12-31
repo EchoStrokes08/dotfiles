@@ -35,8 +35,9 @@ frec_activa() {  # frec_activa ARCHIVO_PP_DPM
 diagnostico() {
     local modo="${1:-completo}"
     local perfil plataforma drv gov epp boost
-    local gpu_nivel sclk mclk fclk
-    local pot_estado="no instalado" pot_accion="" pot_temp="" pot_corte="" pot_ryzen="" pot_gpu=""
+    local gpu_nivel sclk mclk fclk ppfeature
+    local pot_estado="no instalado" pot_accion="" pot_temp="" pot_corte="" pot_ryzen="" pot_gpu="" pot_scx=""
+    local scx_info="inactivo" mh_estado="no instalado"
     local gm_svc="inactivo" gm_grp="no"
     local ds="n/d" tear="n/d" vrr="n/d"
     local split_lock="n/d" max_map="n/d" ntsync="ausente"
@@ -56,8 +57,9 @@ diagnostico() {
         sclk=$(frec_activa "$gdev/pp_dpm_sclk")
         mclk=$(frec_activa "$gdev/pp_dpm_mclk")
         fclk=$(frec_activa "$gdev/pp_dpm_fclk")
+        ppfeature=$(cat /sys/module/amdgpu/parameters/ppfeaturemask 2>/dev/null || echo "n/d")
     else
-        gpu_nivel="n/d"; sclk="n/d"; mclk="n/d"; fclk="n/d"
+        gpu_nivel="n/d"; sclk="n/d"; mclk="n/d"; fclk="n/d"; ppfeature="n/d"
     fi
 
     if [ -r "$potencia_estado" ]; then
@@ -66,7 +68,8 @@ diagnostico() {
         pot_corte=$(leer_kv "$potencia_estado" corte_por_calor)
         pot_ryzen=$(leer_kv "$potencia_estado" ryzenadj)
         pot_gpu=$(leer_kv "$potencia_estado" gpu_gestionada)
-        pot_estado="activo (${pot_accion:-?}, ${pot_temp:-?}°C, corte=${pot_corte:-?}, ryzenadj=${pot_ryzen:-?}, gpu=${pot_gpu:-?})"
+        pot_scx=$(leer_kv "$potencia_estado" scx_modo)
+        pot_estado="activo (${pot_accion:-?}, ${pot_temp:-?}°C, corte=${pot_corte:-?}, ryzenadj=${pot_ryzen:-?}, gpu=${pot_gpu:-?}${pot_scx:+, scx=$pot_scx})"
     elif systemctl list-unit-files juego-potencia.service >/dev/null 2>&1 \
          && [ "$(systemctl is-active juego-potencia.service 2>/dev/null)" = active ]; then
         pot_estado="activo (sin archivo de estado)"
@@ -74,11 +77,32 @@ diagnostico() {
         faltan+=("servicio juego-potencia")
     fi
 
+    if grep -qx 'ProtectHome=yes' /etc/systemd/system/juego-potencia.service 2>/dev/null; then
+        pot_estado="$pot_estado [ProtectHome=yes]"
+        faltan+=("juego-potencia.service desactualizado (ProtectHome=yes)")
+    fi
+
     if [ "$modo" = "--resumen" ]; then
         ds=$(hyprctl getoption render:direct_scanout 2>/dev/null | awk '/^int:/ { print $2; exit }')
         printf 'perfil=%s · gpu=%s · direct_scanout=%s · juego-potencia=%s\n' \
             "$perfil" "$gpu_nivel" "${ds:-n/d}" "$pot_estado"
         return 0
+    fi
+
+    if [ -n "$gpu" ] && [ -r /sys/module/amdgpu/parameters/ppfeaturemask ] && [ "$ppfeature" != "0xffffffff" ]; then
+        faltan+=("amdgpu.ppfeaturemask=0xffffffff")
+    fi
+
+    if command -v scxctl >/dev/null 2>&1 && scx_info=$(timeout 2 scxctl get 2>/dev/null) && [ -n "$scx_info" ]; then
+        :
+    elif [ -r /sys/kernel/sched_ext/root/ops ]; then
+        scx_info=$(cat /sys/kernel/sched_ext/root/ops 2>/dev/null || echo "activo")
+    else
+        scx_info="inactivo"
+    fi
+
+    if command -v mangohud >/dev/null 2>&1; then
+        mh_estado="instalado"
     fi
 
     if systemctl --user is-active --quiet gamemoded.service 2>/dev/null; then gm_svc="activo"; fi
@@ -109,16 +133,17 @@ diagnostico() {
     echo "DIAGNÓSTICO DE RENDIMIENTO EN JUEGOS"
     echo "Energía:       perfil=$perfil · plataforma=$plataforma"
     echo "CPU:           driver=$drv · governor=$gov · epp=$epp · boost=$boost"
-    echo "GPU (card${gpu:-?}):   nivel=$gpu_nivel · sclk=$sclk · mclk=$mclk · fclk=$fclk"
+    echo "GPU (card${gpu:-?}):   nivel=$gpu_nivel · sclk=$sclk · mclk=$mclk · fclk=$fclk · ppfeaturemask=$ppfeature"
     echo "juego-potencia: $pot_estado"
+    echo "sched-ext:     $scx_info"
     echo "GameMode:      servicio=$gm_svc · grupo gamemode=$gm_grp"
     echo "Hyprland:      direct_scanout=${ds:-n/d} · allow_tearing=${tear:-n/d} · vrr=${vrr:-n/d}"
     echo "Kernel:        split_lock_mitigate=$split_lock · vm.max_map_count=$max_map · ntsync=$ntsync"
-    echo "Gamescope:     $gs · cap_sys_nice=$gs_cap"
+    echo "Gamescope:     $gs · cap_sys_nice=$gs_cap · mangohud=$mh_estado"
     if (( ${#faltan[@]} > 0 )); then
         echo
         echo "Ajustes de sistema pendientes: ${faltan[*]}"
-        echo "Aplícalos con:  ~/dotfiles/potencia/instalar.sh"
+        echo "Aplícalos con:  ~/dotfiles/potencia/instalar.sh && ~/dotfiles/instalar/optimizar-sistema.sh"
     else
         echo
         echo "Todos los ajustes de sistema están activos."

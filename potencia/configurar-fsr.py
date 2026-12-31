@@ -11,8 +11,9 @@ import shutil
 import subprocess
 import tempfile
 
-# Excepción ya acordada: conservar la imagen original de Geometry Dash.
+# Excepción ya acordada: conservar la imagen original de Geometry Dash (modo nativo optimizado).
 EXCLUIDOS = {"322170"}
+NATIVOS = {"322170"}
 HERRAMIENTAS = re.compile(r"^(?:Proton(?:\b|_)|Steam Linux Runtime\b|Steamworks Common Redistributables\b|SteamVR\b)", re.I)
 PATRON = re.compile(r'\s+|//[^\n]*|"(?:\\.|[^"\\])*"|[{}]|.', re.DOTALL)
 
@@ -51,11 +52,14 @@ def analizar(texto):
     return objeto()[0]
 
 
-def configurar(texto, ids, comando):
+def configurar(texto, ids, comando, comandos_conocidos=None):
     nodo = analizar(texto)
     for clave in ("UserLocalConfigStore", "Software", "Valve", "Steam"):
         nodo = nodo[clave][0]
     nodo, _, cierre_apps = nodo["apps"]
+    conocidos = {"", "gamemoderun %command%", comando}
+    if comandos_conocidos:
+        conocidos.update(comandos_conocidos)
     cambios = []
     nuevos = []
     for appid in ids:
@@ -68,7 +72,7 @@ def configurar(texto, ids, comando):
         if "LaunchOptions" in hijos:
             previo, inicio, fin = hijos["LaunchOptions"]
             # Respeta opciones particulares que no pertenecen a este ajuste.
-            if previo not in ("", "gamemoderun %command%", comando):
+            if previo not in conocidos:
                 continue
             if previo != comando:
                 cambios.append((inicio, fin, json.dumps(comando)))
@@ -96,15 +100,19 @@ def configurar(texto, ids, comando):
     return texto
 
 
-def juegos_instalados(steam):
+def _bibliotecas(steam):
     bibliotecas = {steam.resolve()}
     archivo = steam / "steamapps/libraryfolders.vdf"
     if archivo.is_file():
         for datos, _, _ in analizar(archivo.read_text())["libraryfolders"][0].values():
             if isinstance(datos, dict) and "path" in datos:
                 bibliotecas.add(Path(datos["path"][0]).resolve())
+    return bibliotecas
+
+
+def juegos_instalados(steam):
     juegos = {}
-    for biblioteca in sorted(bibliotecas):
+    for biblioteca in sorted(_bibliotecas(steam)):
         for manifiesto in sorted((biblioteca / "steamapps").glob("appmanifest_*.acf")):
             datos = analizar(manifiesto.read_text())["AppState"][0]
             appid = datos["appid"][0]
@@ -114,6 +122,20 @@ def juegos_instalados(steam):
             if appid in EXCLUIDOS or HERRAMIENTAS.match(nombre) or not (int(datos["StateFlags"][0]) & 4):
                 continue
             juegos[appid] = nombre
+    return juegos
+
+
+def juegos_nativos(steam):
+    juegos = {}
+    for biblioteca in sorted(_bibliotecas(steam)):
+        for manifiesto in sorted((biblioteca / "steamapps").glob("appmanifest_*.acf")):
+            datos = analizar(manifiesto.read_text())["AppState"][0]
+            appid = datos["appid"][0]
+            nombre = datos["name"][0]
+            if not re.fullmatch(r"[1-9][0-9]*", appid):
+                continue
+            if appid in NATIVOS and not HERRAMIENTAS.match(nombre) and (int(datos["StateFlags"][0]) & 4):
+                juegos[appid] = nombre
     return juegos
 
 
@@ -145,24 +167,38 @@ def main():
 
 def aplicar(args):
     steam = Path.home() / ".local/share/Steam"
-    comando = str(Path.home() / ".config/hypr/scripts/juego-fsr.sh") + " %command%"
+    lanzador = str(Path.home() / ".config/hypr/scripts/juego-fsr.sh")
+    comando = lanzador + " %command%"
+    comando_nativo = "FSR_RES=native " + comando
+    conocidos = {comando, comando_nativo}
     if not (Path.home() / ".config/hypr/scripts/juego-fsr.sh").is_file():
         raise ValueError("No se encuentra el lanzador juego-fsr.sh")
     planes = []
     juegos = juegos_instalados(steam)
+    nativos = juegos_nativos(steam)
     for ruta in sorted((steam / "userdata").glob("*/config/localconfig.vdf")):
         original = ruta.read_text()
         apps = analizar(original)["UserLocalConfigStore"][0]["Software"][0]["Valve"][0]["Steam"][0]["apps"][0]
-        ids = list(juegos)
-        if ids:
-            planes.append((ruta, original, configurar(original, ids, comando)))
+        nuevo = original
+        if juegos:
+            nuevo = configurar(nuevo, list(juegos), comando, conocidos)
+        if nativos:
+            nuevo = configurar(nuevo, list(nativos), comando_nativo, conocidos)
+        if juegos or nativos:
+            planes.append((ruta, original, nuevo))
             if args.simular:
-                for appid in ids:
+                for appid in juegos:
                     previo = apps.get(appid, ({}, 0, 0))[0].get("LaunchOptions", ("", 0, 0))[0]
-                    if previo not in ("", "gamemoderun %command%", comando):
+                    if previo not in ("", "gamemoderun %command%", comando, comando_nativo):
                         print(f"Se conserva la configuración propia: {juegos[appid]}")
                     else:
                         print(f"FSR 720p: {juegos[appid]}")
+                for appid in nativos:
+                    previo = apps.get(appid, ({}, 0, 0))[0].get("LaunchOptions", ("", 0, 0))[0]
+                    if previo not in ("", "gamemoderun %command%", comando, comando_nativo):
+                        print(f"Se conserva la configuración propia: {nativos[appid]}")
+                    else:
+                        print(f"Nativo optimizado: {nativos[appid]}")
     if not planes:
         if not args.automatico:
             print("No hay juegos instalados pendientes de configurar")
@@ -191,7 +227,7 @@ def aplicar(args):
             Path(temporal).unlink(missing_ok=True)
         print(f"Copia de seguridad: {copia}")
     if not args.automatico:
-        print("Listo. Abre Steam y lanza el juego. Geometry Dash conserva su resolución original.")
+        print("Listo. Abre Steam y lanza el juego. Geometry Dash conserva su resolución original optimizada.")
 
 
 if __name__ == "__main__":

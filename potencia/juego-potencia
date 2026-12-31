@@ -149,6 +149,31 @@ gpu_restaurar() {
     rm -f "$GPU_PREVIO"
 }
 
+scx_modo_actual() {
+    command -v scxctl >/dev/null 2>&1 || { echo "n/d"; return 0; }
+    systemctl is-active --quiet scx_loader.service 2>/dev/null || { echo "inactivo"; return 0; }
+    local salida modo
+    salida=$(timeout 2 scxctl get 2>/dev/null || true)
+    modo=$(awk '{ for (i = 1; i < NF; i++) if ($i == "in" && $(i + 2) == "mode") { print $(i + 1); exit } }' <<<"$salida")
+    echo "${modo:-n/d}"
+}
+
+scx_cambiar_modo() {
+    local modo=$1
+    command -v scxctl >/dev/null 2>&1 || return 1
+    systemctl is-active --quiet scx_loader.service 2>/dev/null || return 1
+    timeout 2 scxctl switch --mode "$modo" >/dev/null 2>&1 \
+        || timeout 2 scxctl switch --mode "${modo,,}" >/dev/null 2>&1
+}
+
+scx_subir() {
+    scx_cambiar_modo Gaming
+}
+
+scx_restaurar() {
+    scx_cambiar_modo Auto
+}
+
 asegurar_boost() {
     [ -w "$BOOST_SYS" ] || return 0
     if [ "$(cat "$BOOST_SYS" 2>/dev/null)" = "0" ]; then
@@ -182,6 +207,7 @@ aplicar_fabrica() {
         fi
     fi
     gpu_restaurar || true
+    scx_restaurar || true
 }
 
 ec_s=0; ec_l=0; ec_f=0
@@ -213,13 +239,14 @@ aplicar_subido() {   # nunca por debajo de fábrica ni de lo que dé el EC en mo
 
 escribir_estado() {  # escritura atómica legible por cualquier usuario
     local accion=$1 juego=$2 ac=$3 temp=$4 cortado=$5 ryzen_estado=$6 gpu_gest=$7
-    local gpu_nivel plataforma epp tmp
+    local gpu_nivel plataforma epp scx_modo tmp
     gpu_nivel=$(gpu_nivel_actual)
     plataforma=$(cat "$PLATAFORMA_SYS" 2>/dev/null || echo "n/d")
     epp=$(cat "$EPP_SYS" 2>/dev/null || echo "n/d")
+    scx_modo=$(scx_modo_actual)
     tmp=$(mktemp "$(dirname "$ESTADO")/.juego-potencia.XXXXXX") || return 1
-    printf 'accion=%s\njuego=%s\ncargador=%s\ntemperatura=%s\ncorte_por_calor=%s\nryzenadj=%s\ngpu_gestionada=%s\ngpu_nivel=%s\nperfil_plataforma=%s\nepp=%s\n' \
-        "$accion" "$juego" "$ac" "$temp" "$cortado" "$ryzen_estado" "$gpu_gest" "$gpu_nivel" "$plataforma" "$epp" > "$tmp"
+    printf 'accion=%s\njuego=%s\ncargador=%s\ntemperatura=%s\ncorte_por_calor=%s\nryzenadj=%s\ngpu_gestionada=%s\ngpu_nivel=%s\nperfil_plataforma=%s\nepp=%s\nscx_modo=%s\n' \
+        "$accion" "$juego" "$ac" "$temp" "$cortado" "$ryzen_estado" "$gpu_gest" "$gpu_nivel" "$plataforma" "$epp" "$scx_modo" > "$tmp"
     chmod 644 "$tmp" && mv -f "$tmp" "$ESTADO"
 }
 
@@ -253,7 +280,7 @@ servicio() {
     fi
 
     trap 'aplicar_fabrica; escribir_estado fabrica 0 0 "$(temperatura)" 0 "$ryzen_estado" "$gpu_gest"; exit 0' TERM INT
-    local cortado=0 actual=fabrica vueltas=0 juego perfil_perf ac temp accion
+    local cortado=0 actual=fabrica vueltas=0 scx_cambiado=0 juego perfil_perf ac temp accion
     while :; do
         juego=0; hay_juego && juego=1
         perfil_perf=0; en_rendimiento && perfil_perf=1
@@ -265,7 +292,14 @@ servicio() {
                 # En la transición fábrica → subir, leer límites del EC (ya en platform_profile=performance)
                 if [ "$actual" != subir ] && [ "$ryzen_ok" = "1" ]; then capturar_ec; fi
                 aplicar_subido "$ryzen_ok"
+                if [ "$scx_cambiado" = 0 ]; then
+                    if scx_subir; then scx_cambiado=1; fi
+                fi
             else
+                if [ "$scx_cambiado" = 1 ]; then
+                    scx_restaurar || true
+                    scx_cambiado=0
+                fi
                 aplicar_fabrica
             fi
             [ "$accion" != "$actual" ] && echo "$actual → $accion (juego=$juego perfil_perf=$perfil_perf cargador=$ac ${temp}°C corte=$cortado)"

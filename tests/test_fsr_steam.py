@@ -114,6 +114,27 @@ class ConfiguracionFsr(unittest.TestCase):
                 self.assertEqual(config.read_text(), cambiado)
                 self.assertEqual(len(list(config.parent.glob("*.antes-fsr-*"))), 1)
 
+    def test_geometry_dash_recibe_modo_nativo_optimizado(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            steam = home / ".local/share/Steam"
+            config = steam / "userdata/1/config/localconfig.vdf"
+            config.parent.mkdir(parents=True)
+            config.write_text(self.vdf('   "Playtime" "162"'))
+            lanzador = home / ".config/hypr/scripts/juego-fsr.sh"
+            lanzador.parent.mkdir(parents=True)
+            lanzador.touch()
+            self.manifiesto(steam, "322170", "Geometry Dash")
+            self.manifiesto(steam, "9999999", "Juego 3D")
+            with patch.object(fsr.Path, "home", return_value=home), patch.object(fsr, "steam_abierto", return_value=False), \
+                 patch.dict(fsr.os.environ, {"XDG_STATE_HOME": str(home / "state")}), \
+                 patch("sys.argv", ["configurar-fsr.py", "--automatico"]), redirect_stdout(io.StringIO()):
+                fsr.main()
+            datos = fsr.analizar(config.read_text())["UserLocalConfigStore"][0]["Software"][0]["Valve"][0]["Steam"][0]["apps"][0]
+            cmd = str(lanzador) + " %command%"
+            self.assertEqual(datos["322170"][0]["LaunchOptions"][0], "FSR_RES=native " + cmd)
+            self.assertEqual(datos["9999999"][0]["LaunchOptions"][0], cmd)
+
     def test_rechaza_documentos_incompletos_o_ambiguos(self):
         for texto in ('"raiz" {', '"a" "1" "a" "2"', '"a" valor'):
             with self.subTest(texto=texto), self.assertRaises(ValueError):

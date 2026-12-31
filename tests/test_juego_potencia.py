@@ -55,6 +55,10 @@ class Decidir(unittest.TestCase):
             self.assertIn("accion=subir", r.stdout)
             self.assertIn("gpu_gestionada=1", r.stdout)
 
+    def test_sintaxis_bash_valida(self):
+        r = subprocess.run(["bash", "-n", str(SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_limites_por_defecto_y_validacion_config(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = pathlib.Path(tmp) / "juego-potencia"

@@ -161,7 +161,7 @@ else echo "$*" >> "$REGISTRO"; fi''')
         self.assertNotIn("--immediate-flips", args)
 
     def test_fsr_sharpness_rt_vrr_y_variables_mesa(self):
-        self.mock("gamescope", 'printf "%s\\n" "$@" > "$PERFIL_PRUEBA"; printf "%s|%s\\n" "$AMD_VULKAN_ICD" "$MESA_SHADER_CACHE_MAX_SIZE" > "$PERFIL_PRUEBA.env"')
+        self.mock("gamescope", 'printf "%s\\n" "$@" > "$PERFIL_PRUEBA"; printf "%s|%s|%s|%s\\n" "$AMD_VULKAN_ICD" "$MESA_SHADER_CACHE_MAX_SIZE" "$mesa_glthread" "$WINEDEBUG" > "$PERFIL_PRUEBA.env"')
         self.mock("hyprctl", '''echo '[{"focused": true, "width": 1920, "height": 1080, "vrr": true}]' ''')
         r = subprocess.run(["bash", str(FSR), "juego"],
                            env={**self.env, "FSR_RES": "1280x720", "FSR_SHARPNESS": "5", "FSR_RT": "1", "FSR_VRR": "auto"},
@@ -170,7 +170,44 @@ else echo "$*" >> "$REGISTRO"; fi''')
         args = self.perfil.read_text().splitlines()
         for flag in ("--sharpness", "5", "--immediate-flips", "--rt", "--adaptive-sync"):
             self.assertIn(flag, args)
-        self.assertEqual((self.base / "perfil.env").read_text().strip(), "RADV|12G")
+        self.assertEqual((self.base / "perfil.env").read_text().strip(), "RADV|12G|true|-all")
+
+    def test_fsr_vrr_auto_detecta_vrr_capable_con_misc_vrr(self):
+        self.mock("gamescope", 'printf "%s\\n" "$@" > "$PERFIL_PRUEBA"')
+        self.mock("hyprctl", '''if [ "$1" = monitors ]; then
+    echo '[{"focused": true, "width": 1920, "height": 1080, "vrr": false, "hardwareDetails": {"vrrCapable": true}}]'
+elif [ "$1" = getoption ] && [ "$2" = misc:vrr ]; then
+    echo 'int: 2'
+fi''')
+        r = subprocess.run(["bash", str(FSR), "juego"],
+                           env={**self.env, "FSR_RES": "1280x720", "FSR_RT": "0", "FSR_VRR": "auto"},
+                           capture_output=True, timeout=5)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("--adaptive-sync", self.perfil.read_text().splitlines())
+
+    def test_fsr_overlay_desactivado_y_hud_activo(self):
+        self.mock("gamescope", 'printf "%s\\n" "$@" > "$PERFIL_PRUEBA"; printf "%s" "${LD_PRELOAD-UNSET}" > "$PERFIL_PRUEBA.env"')
+        self.mock("mangoapp", "exit 0")
+        self.mock("mangohud", 'printf "MANGOHUD|%s\\n" "$*" > "$PERFIL_PRUEBA"')
+        self.mock("gamemoderun", 'printf "%s\\n" "$@" > "$PERFIL_PRUEBA.gm"; exec "$@"')
+        self.mock("hyprctl", '''echo '[{"focused": true, "width": 1920, "height": 1080, "vrr": false}]' ''')
+        r = subprocess.run(["bash", str(FSR), "juego"],
+                           env={**self.env, "FSR_RES": "1280x720", "FSR_RT": "0",
+                                "FSR_OVERLAY": "0", "FSR_HUD": "1",
+                                "LD_PRELOAD": "/ruta/gameoverlayrenderer.so"},
+                           capture_output=True, timeout=5)
+        self.assertEqual(r.returncode, 0)
+        args = self.perfil.read_text().splitlines()
+        self.assertIn("--mangoapp", args)
+        self.assertNotIn("LD_PRELOAD=/ruta/gameoverlayrenderer.so", args)
+        self.assertEqual((self.base / "perfil.env").read_text(), "UNSET")
+
+        rn = subprocess.run(["bash", str(FSR), "juego_nativo"],
+                            env={**self.env, "FSR_RES": "native", "FSR_OVERLAY": "0", "FSR_HUD": "1",
+                                 "LD_PRELOAD": "/ruta/gameoverlayrenderer.so"},
+                            capture_output=True, timeout=5)
+        self.assertEqual(rn.returncode, 0)
+        self.assertEqual(self.perfil.read_text().strip(), "MANGOHUD|juego_nativo")
 
     def test_fsr_rt_auto_detecta_cap_sys_nice(self):
         self.mock("gamescope", 'printf "%s\\n" "$@" > "$PERFIL_PRUEBA"')
@@ -198,7 +235,7 @@ else echo "$*" >> "$REGISTRO"; fi''')
 
     def test_fsr_rechaza_opciones_invalidas(self):
         for extra in ({"FSR_TEARING": "2"}, {"FSR_SHARPNESS": "21"}, {"FSR_SHARPNESS": "abc"},
-                      {"FSR_RT": "si"}, {"FSR_VRR": "talvez"}):
+                      {"FSR_RT": "si"}, {"FSR_VRR": "talvez"}, {"FSR_OVERLAY": "2"}, {"FSR_HUD": "si"}):
             r = subprocess.run(["bash", str(FSR), "juego"], env={**self.env, **extra},
                                capture_output=True, timeout=5)
             self.assertEqual(r.returncode, 2, extra)

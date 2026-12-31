@@ -248,7 +248,7 @@ if [ "$SIMULAR" = 1 ] || pacman -Qq scx-tools >/dev/null 2>&1; then
 fi
 
 escribir /etc/ananicy.d/99-orion.rules <<'EOF'
-# Prioridades personalizadas para escritorio fluido y compilación en segundo plano (ORION).
+# Prioridades personalizadas para escritorio fluido, juegos y compilación en segundo plano (ORION).
 # Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
 { "name": "Hyprland", "type": "LowLatency_RT", "nice": -5 }
 { "name": "qs", "type": "LowLatency_RT", "nice": -3 }
@@ -256,6 +256,28 @@ escribir /etc/ananicy.d/99-orion.rules <<'EOF'
 { "name": "pipewire-pulse", "type": "LowLatency_RT", "nice": -11 }
 { "name": "wireplumber", "type": "LowLatency_RT", "nice": -11 }
 { "name": "easyeffects", "type": "LowLatency_RT", "nice": -5 }
+# Juegos y capas Proton/gamescope: máxima prioridad en CPU/IO
+{ "name": "gamescope", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "gamescope-wl", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "wineserver", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "wine64-preloader", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "wine-preloader", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "reaper", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "GeometryDash.exe", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "ItTakesTwo.exe", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "OLGame.exe", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+# Evita que hijos de Hyprland hereden nice -5 y compitan con juegos
+{ "name": "opera", "nice": 0 }
+{ "name": "firefox", "nice": 0 }
+{ "name": "vesktop", "nice": 0 }
+{ "name": "zapzap", "nice": 0 }
+{ "name": "electron", "nice": 0 }
+{ "name": "kdeconnectd", "nice": 0 }
+{ "name": "udiskie", "nice": 0 }
+# Tareas en segundo plano que no deben robar CPU/IO durante partidas
+{ "name": "steamwebhelper", "type": "BG_CPUIO" }
+{ "name": "fossilize_replay", "type": "BG_CPUIO" }
+{ "name": "syncthing", "type": "BG_CPUIO" }
 { "name": "cc1plus", "type": "BG_CPUIO" }
 { "name": "cc1", "type": "BG_CPUIO" }
 { "name": "clang", "type": "BG_CPUIO" }
@@ -268,7 +290,13 @@ escribir /etc/ananicy.d/99-orion.rules <<'EOF'
 EOF
 
 if [ "$SIMULAR" = 1 ] || pacman -Qq ananicy-cpp >/dev/null 2>&1; then
+    if command -v yay >/dev/null 2>&1 && ! pacman -Qq cachyos-ananicy-rules >/dev/null 2>&1; then
+        run yay -S --needed --noconfirm cachyos-ananicy-rules && ok "cachyos-ananicy-rules instalado" || aviso "No se pudo instalar cachyos-ananicy-rules (se usan las reglas 99-orion.rules)"
+    fi
     run sudo systemctl enable --now --quiet ananicy-cpp.service && ok "ananicy-cpp.service habilitado y activo"
+    if [ "$SIMULAR" = 0 ]; then
+        sudo systemctl restart ananicy-cpp.service && ok "ananicy-cpp reiniciado con nuevas reglas" || true
+    fi
 fi
 
 if [ "$SIMULAR" = 1 ] || pacman -Qq rtkit >/dev/null 2>&1; then
@@ -310,14 +338,29 @@ swap-priority = 100
 EOF
 
 JP_SRC="$HOME/dotfiles/potencia/juego-potencia.service"
+JP_BIN_SRC="$HOME/dotfiles/potencia/juego-potencia"
+JP_CAMBIO=0
 if [ -f /etc/systemd/system/juego-potencia.service ] && [ -f "$JP_SRC" ]; then
     if ! cmp -s "$JP_SRC" /etc/systemd/system/juego-potencia.service; then
         escribir /etc/systemd/system/juego-potencia.service < "$JP_SRC"
         run sudo systemctl daemon-reload
         ok "juego-potencia.service actualizado con endurecimiento systemd"
+        JP_CAMBIO=1
     else
         ok "juego-potencia.service ya endurecido"
     fi
+fi
+if [ -f /usr/local/bin/juego-potencia ] && [ -f "$JP_BIN_SRC" ]; then
+    if ! cmp -s "$JP_BIN_SRC" /usr/local/bin/juego-potencia; then
+        escribir /usr/local/bin/juego-potencia 755 < "$JP_BIN_SRC"
+        ok "/usr/local/bin/juego-potencia actualizado"
+        JP_CAMBIO=1
+    else
+        ok "/usr/local/bin/juego-potencia ya estaba al día"
+    fi
+fi
+if [ "$JP_CAMBIO" = 1 ] && [ "$SIMULAR" = 0 ]; then
+    sudo systemctl restart juego-potencia.service && ok "juego-potencia.service reiniciado" || true
 fi
 
 escribir /etc/sysctl.d/99-orion-rendimiento.conf <<'EOF'

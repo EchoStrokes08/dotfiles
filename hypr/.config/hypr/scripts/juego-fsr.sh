@@ -9,7 +9,9 @@
 #   FSR_TEARING=0|1       --immediate-flips (por defecto 1 = menor latencia)
 #   FSR_SHARPNESS=0..20   Nitidez FSR (0 = máxima, 20 = mínima; vacío = valor de gamescope)
 #   FSR_RT=auto|0|1       --rt (auto = solo si gamescope tiene cap_sys_nice)
-#   FSR_VRR=auto|0|1      --adaptive-sync (auto = solo si el monitor enfocado tiene vrr activo)
+#   FSR_VRR=auto|0|1      --adaptive-sync (auto = vrr activo o vrrCapable con misc:vrr 1|2)
+#   FSR_OVERLAY=0|1       Steam Overlay vía LD_PRELOAD (1 = activo, 0 = desactivado para más FPS)
+#   FSR_HUD=0|1           MangoHud / mangoapp (1 = mostrar FPS/frametimes/temps si está instalado)
 set -uo pipefail
 res="${FSR_RES:-1280x720}"
 fps="${FSR_FPS:-0}"
@@ -17,6 +19,8 @@ tearing="${FSR_TEARING:-1}"
 sharpness="${FSR_SHARPNESS:-}"
 rt="${FSR_RT:-auto}"
 vrr="${FSR_VRR:-auto}"
+overlay="${FSR_OVERLAY:-1}"
+hud="${FSR_HUD:-0}"
 
 if (( $# == 0 )); then
     echo "Uso: $0 ejecutable [argumentos…]" >&2
@@ -46,26 +50,59 @@ if [[ "$vrr" != auto && "$vrr" != 0 && "$vrr" != 1 ]]; then
     echo "FSR_VRR debe ser auto, 0 o 1" >&2
     exit 2
 fi
+if [[ "$overlay" != 0 && "$overlay" != 1 ]]; then
+    echo "FSR_OVERLAY debe ser 0 o 1" >&2
+    exit 2
+fi
+if [[ "$hud" != 0 && "$hud" != 1 ]]; then
+    echo "FSR_HUD debe ser 0 o 1" >&2
+    exit 2
+fi
 
 export AMD_VULKAN_ICD="${AMD_VULKAN_ICD:-RADV}"
 export MESA_SHADER_CACHE_MAX_SIZE="${MESA_SHADER_CACHE_MAX_SIZE:-12G}"
+export MESA_GLSL_CACHE_MAX_SIZE="${MESA_GLSL_CACHE_MAX_SIZE:-12G}"
+export mesa_glthread="${mesa_glthread:-true}"
+export PROTON_ENABLE_NVAPI="${PROTON_ENABLE_NVAPI:-0}"
+export WINEDEBUG="${WINEDEBUG:--all}"
+export DXVK_LOG_LEVEL="${DXVK_LOG_LEVEL:-none}"
+export VKD3D_DEBUG="${VKD3D_DEBUG:-none}"
 if [ -e /dev/ntsync ]; then
     export PROTON_USE_NTSYNC="${PROTON_USE_NTSYNC:-1}"
 fi
 
-if [[ "$res" == native ]]; then exec gamemoderun "$@"; fi
+if [[ "$res" == native ]]; then
+    cmd=("$@")
+    if [[ "$hud" == 1 ]] && command -v mangohud >/dev/null 2>&1; then
+        cmd=(mangohud "${cmd[@]}")
+    fi
+    if [[ "$overlay" == 0 ]]; then
+        exec env -u LD_PRELOAD gamemoderun "${cmd[@]}"
+    fi
+    exec gamemoderun "${cmd[@]}"
+fi
 
 gamescope_bin=$(command -v gamescope 2>/dev/null || true)
 if [ -n "$gamescope_bin" ]; then
-    read -r W H MON_VRR < <(hyprctl monitors -j 2>/dev/null | python3 -c '
+    read -r W H MON_VRR MON_VRR_CAPABLE < <(hyprctl monitors -j 2>/dev/null | python3 -c '
 import json, sys
 m = [x for x in json.load(sys.stdin) if x["focused"]][0]
 assert int(m["width"]) > 0 and int(m["height"]) > 0
-print(int(m["width"]), int(m["height"]), 1 if m.get("vrr") else 0)' 2>/dev/null || echo "1920 1080 0")
+vrr_cap = 1 if m.get("hardwareDetails", {}).get("vrrCapable") else 0
+print(int(m["width"]), int(m["height"]), 1 if m.get("vrr") else 0, vrr_cap)' 2>/dev/null || echo "1920 1080 0 0")
+    if [[ "$vrr" == auto && "${MON_VRR:-0}" == 0 && "${MON_VRR_CAPABLE:-0}" == 1 ]]; then
+        misc_vrr=$(hyprctl getoption misc:vrr 2>/dev/null | awk '/^int:/ { print $2; exit }')
+        if [[ "$misc_vrr" == 1 || "$misc_vrr" == 2 ]]; then
+            MON_VRR=1
+        fi
+    fi
     extras=()
     if (( 10#$fps > 0 )); then extras+=(-r "$fps"); fi
     if [[ -n "$sharpness" ]]; then extras+=(--sharpness "$(( 10#$sharpness ))"); fi
     if [[ "$tearing" == 1 ]]; then extras+=(--immediate-flips); fi
+    if [[ "$hud" == 1 ]] && command -v mangoapp >/dev/null 2>&1; then
+        extras+=(--mangoapp)
+    fi
     if [[ "$rt" == 1 ]]; then
         extras+=(--rt)
     elif [[ "$rt" == auto ]] && command -v getcap >/dev/null 2>&1 \
@@ -76,14 +113,25 @@ print(int(m["width"]), int(m["height"]), 1 if m.get("vrr") else 0)' 2>/dev/null 
         extras+=(--adaptive-sync)
     fi
     # gamescope con cap_sys_nice (AT_SECURE=1) hace que ld.so borre LD_PRELOAD (Steam Overlay).
-    # Se limpia antes de gamescope y se reinyecta tras «--» solo para el juego.
-    if [[ -n "${LD_PRELOAD:-}" ]]; then
+    # Con FSR_OVERLAY=1 se limpia antes de gamescope y se reinyecta tras «--» solo para el juego.
+    if [[ "$overlay" == 1 && -n "${LD_PRELOAD:-}" ]]; then
         preload="$LD_PRELOAD"
         exec env -u LD_PRELOAD "$gamescope_bin" -w "${res%x*}" -h "${res#*x}" -W "${W:-1920}" -H "${H:-1080}" "${extras[@]}" \
             -F fsr -f -- env "LD_PRELOAD=$preload" gamemoderun "$@"
+    fi
+    if [[ "$overlay" == 0 && -n "${LD_PRELOAD:-}" ]]; then
+        exec env -u LD_PRELOAD "$gamescope_bin" -w "${res%x*}" -h "${res#*x}" -W "${W:-1920}" -H "${H:-1080}" "${extras[@]}" \
+            -F fsr -f -- gamemoderun "$@"
     fi
     exec "$gamescope_bin" -w "${res%x*}" -h "${res#*x}" -W "${W:-1920}" -H "${H:-1080}" "${extras[@]}" \
         -F fsr -f -- gamemoderun "$@"
 fi
 echo "FSR no disponible: falta Gamescope. Se abre el juego sin reescalado, con GameMode." >&2
-exec gamemoderun "$@"
+cmd=("$@")
+if [[ "$hud" == 1 ]] && command -v mangohud >/dev/null 2>&1; then
+    cmd=(mangohud "${cmd[@]}")
+fi
+if [[ "$overlay" == 0 ]]; then
+    exec env -u LD_PRELOAD gamemoderun "${cmd[@]}"
+fi
+exec gamemoderun "${cmd[@]}"
