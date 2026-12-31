@@ -17,11 +17,11 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: vertical ? opciones.length * 48 + 8 : 44
     radius: EstiloPanel.rTarjeta
-    // Carril hundido limpio
-    color: Qt.alpha(Paleta.fondo, EstiloPanel.fondoClaro ? .06 : .48)
-    border { width: 1; color: EstiloPanel.borde }
+    // Carril de cristal ahumado
+    color: Qt.alpha(Paleta.fondo, EstiloPanel.fondoClaro ? .08 : .42)
+    border { width: 1; color: EstiloPanel.bordeFuerte }
 
-    // Píldora elevada que se desliza hasta la opción elegida (sin rayita redundante ni doble halo)
+    // Píldora elevada con lavado superior sutil del acento
     Item {
         id: pildora
         visible: nav.actual >= 0 && nav.actual < nav.opciones.length
@@ -35,14 +35,17 @@ Rectangle {
             anchors.fill: parent
             visible: EstiloPanel.profundidad
             radius: EstiloPanel.rControl
-            offset.y: 2; blur: 10; spread: -4
-            color: EstiloPanel.sombraSuave
+            offset.y: 2; blur: 12; spread: -4
+            color: Qt.alpha(nav.tinte, .24)
         }
         Rectangle {
             anchors.fill: parent
             radius: EstiloPanel.rControl
-            color: EstiloPanel.elevada
-            border { width: 1; color: Qt.alpha(nav.tinte, .32) }
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.tint(EstiloPanel.elevada, Qt.alpha(nav.tinte, EstiloPanel.fondoClaro ? .14 : .18)) }
+                GradientStop { position: 1; color: EstiloPanel.elevada }
+            }
+            border { width: 1; color: Qt.alpha(nav.tinte, .48) }
         }
         Rectangle {
             visible: EstiloPanel.profundidad
@@ -50,7 +53,7 @@ Rectangle {
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: .5; color: EstiloPanel.brilloSuperior }
+                GradientStop { position: .5; color: Qt.tint(EstiloPanel.brilloSuperior, Qt.alpha(nav.tinte, .28)) }
                 GradientStop { position: 1; color: "transparent" }
             }
         }

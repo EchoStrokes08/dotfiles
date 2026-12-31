@@ -458,6 +458,42 @@ Singleton {
 ''')
         self.assertNotIn("Binding loop", salida)
 
+    def test_selector_panel_muestra_opciones_de_objetos_sin_errores(self):
+        salida = self.ejecutar('''
+    id: prueba
+    FloatingWindow {
+        implicitWidth: 420; implicitHeight: 600; visible: true
+        SelectorPanel {
+            id: sel
+            x: 20; y: 20; width: 112
+            model: [
+                {texto: "Pausar…", valor: ""},
+                {texto: "30 minutos", valor: "30"},
+                {texto: "Hasta fin de concentración", valor: "concentracion"}
+            ]
+            textRole: "texto"; valueRole: "valor"
+        }
+        Timer { interval: 100; running: true; onTriggered: sel.popup.open() }
+        Timer { interval: 300; running: true; onTriggered: {
+            prueba.comprobar(sel.count === 3, "count esperado 3, got " + sel.count);
+            prueba.comprobar(sel.popup.visible, "popup debe abrirse");
+            prueba.comprobar(sel.popup.width >= 112, "ancho popup >= 112, got " + sel.popup.width);
+            prueba.comprobar(sel.popup.height > 60, "alto popup > 60, got " + sel.popup.height);
+            const lv = sel.popup.contentItem;
+            const esperados = ["Pausar…", "30 minutos", "Hasta fin de concentración"];
+            for (let i = 0; i < esperados.length; i++) {
+                const item = lv.itemAtIndex(i);
+                prueba.comprobar(!!item, "falta item " + i);
+                const texto = item.contentItem.children[0].text;
+                prueba.comprobar(texto === esperados[i], "item " + i + " esperado '" + esperados[i] + "', got '" + texto + "'");
+            }
+            console.log("ORION_OK"); Qt.quit();
+        } }
+    }
+''')
+        self.assertNotIn("Unable to assign", salida)
+        self.assertNotIn("TypeError", salida)
+
     @unittest.skipUnless(shutil.which("sddm-greeter-qt6"), "Requiere sddm-greeter-qt6 instalado")
     def test_tema_sddm_carga_sin_errores_qml(self):
         tema = RAIZ / "hypr/.config/hypr/temas-arranque/sddm-ayu"

@@ -53,7 +53,7 @@ hl.layer_rule({
     name         = "quickshell-blur",
     match        = { namespace = "^quickshell-(barra|osd|notificaciones|centro|audifonos|unidad|descarga|grabacion|ayuda-super)$" },
     blur         = true,
-    ignore_alpha = 0.6,
+    ignore_alpha = 0.45,
 })
 -- Paneles con velo (lanzador y todos los de Superpuesta.qml): el velo cubre la pantalla entera (0.25–0.28),
 -- así que con un umbral bajo se desenfoca TODO el fondo de forma uniforme al abrirlos («escritorio que respira»).

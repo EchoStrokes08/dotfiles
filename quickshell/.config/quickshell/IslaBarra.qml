@@ -5,9 +5,9 @@ import QtQuick.Effects
 Item {
     id: isla
     property color acento: Paleta.acento
-    property real tinte: .028            // sutil presencia del acento en el degradado
+    property real tinte: .045            // sutil presencia del acento en el degradado
     implicitHeight: 34
-    readonly property real solidez: !EstiloPanel.profundidad ? 1 : EstiloPanel.fondoClaro ? .95 : .92
+    readonly property real solidez: !EstiloPanel.conBlur ? 1 : EstiloPanel.fondoClaro ? .86 : .78
 
     transform: Translate { id: caida }
     property real aparicion: 1
@@ -36,8 +36,8 @@ Item {
         anchors.fill: parent
         visible: EstiloPanel.profundidad
         radius: height / 2
-        offset.y: 3
-        blur: 14
+        offset.y: 4
+        blur: 18
         spread: -4
         color: EstiloPanel.sombraSuave
     }
@@ -51,12 +51,12 @@ Item {
             }
             GradientStop {
                 position: 1
-                color: Qt.alpha(Paleta.fondo, Math.min(1, isla.solidez + .04))
+                color: Qt.alpha(Paleta.fondo, Math.min(1, isla.solidez + .08))
             }
         }
         border { width: 1; color: EstiloPanel.bordeFuerte }
     }
-    // Filo especular superior sutil (sin bisel interior doble)
+    // Filo especular prismático superior
     Rectangle {
         visible: EstiloPanel.profundidad
         x: isla.height * .6; y: 1
@@ -64,7 +64,9 @@ Item {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: .5; color: Qt.tint(EstiloPanel.brilloSuperior, Qt.alpha(isla.acento, .16)) }
+            GradientStop { position: .25; color: Qt.alpha(isla.acento, .42) }
+            GradientStop { position: .50; color: EstiloPanel.brilloSuperior }
+            GradientStop { position: .75; color: Qt.alpha(Paleta.acento2, .34) }
             GradientStop { position: 1; color: "transparent" }
         }
     }

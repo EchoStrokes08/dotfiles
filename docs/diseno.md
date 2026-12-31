@@ -81,9 +81,10 @@ El texto a distintas opacidades sobre el fondo del panel. Usa el token, no `Qt.a
 
 ## Cristal
 
-- Paneles al 93 % con blur detrás (`EstiloPanel.opacidadPanel`), opacos cuando no hay blur (batería, perfiles lectura, mínimo y rendimiento, juego). Nunca por debajo.
-- Las ventanas son opacas. Solo kitty tiene su fondo translúcido (90 %).
-- Una sola luz del acento arriba a la izquierda en `FondoPanel`.
+- Paneles al 82 % en oscuro y 86 % en claro con blur de 3 pasadas detrás (`EstiloPanel.opacidadPanel`), opacos cuando no hay blur (batería, perfiles lectura, mínimo y rendimiento, juego). Nunca por debajo de 80 %.
+- Las ventanas son opacas. Solo kitty tiene su fondo translúcido (85 %).
+- Refracción ambiental duotono (`acento` arriba-izquierda y `acento2` abajo-derecha) y filo especular prismático en `FondoPanel` e `IslaBarra`.
+- `tema.py` usa `matugen --type scheme-fidelity --prefer saturation` para extraer duotonos vivos y fieles al wallpaper manteniendo las superficies neutras (`#121519` / `#f5f6f8`).
 
 ## Movimiento
 

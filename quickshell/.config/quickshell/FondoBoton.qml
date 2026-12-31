@@ -35,12 +35,13 @@ Item {
 
     RectangularShadow {
         anchors.fill: parent
-        visible: EstiloPanel.profundidad && f.destacado
+        visible: EstiloPanel.profundidad && (f.destacado || f.encima)
         radius: f.radio
         offset.y: 3
-        blur: 14
-        spread: -6
-        color: EstiloPanel.sombraSuave
+        blur: f.destacado ? 18 : 14
+        spread: -5
+        color: f.destacado ? Qt.alpha(f.tinte, EstiloPanel.fondoClaro ? .22 : .28) : EstiloPanel.sombraSuave
+        Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
     }
     Rectangle {
         anchors.fill: parent
@@ -49,10 +50,27 @@ Item {
             ? (f.pulsado || f.encima ? EstiloPanel.seleccionadoEncima : EstiloPanel.seleccionado)
             : f.pulsado ? EstiloPanel.rellenoActivo
             : f.encima ? EstiloPanel.elevada : EstiloPanel.superficie
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: f.destacado
+                    ? Qt.tint(f.pulsado || f.encima ? EstiloPanel.seleccionadoEncima : EstiloPanel.seleccionado, Qt.alpha(f.tinte, f.encima ? .16 : .11))
+                    : f.pulsado ? EstiloPanel.rellenoActivo
+                    : f.encima ? Qt.tint(EstiloPanel.elevada, Qt.alpha(f.tinte, .07))
+                    : EstiloPanel.superficie
+            }
+            GradientStop {
+                position: 1
+                color: f.destacado
+                    ? (f.pulsado || f.encima ? EstiloPanel.seleccionadoEncima : EstiloPanel.seleccionado)
+                    : f.pulsado ? EstiloPanel.rellenoActivo
+                    : f.encima ? EstiloPanel.elevada : EstiloPanel.superficie
+            }
+        }
         border.width: f.foco ? 2 : 1
         border.color: f.foco ? f.tinte
-            : f.destacado ? Qt.alpha(f.tinte, f.encima ? .62 : .48)
-            : f.encima ? EstiloPanel.bordeFuerte : EstiloPanel.borde
+            : f.destacado ? Qt.alpha(f.tinte, f.encima ? .70 : .54)
+            : f.encima ? Qt.alpha(f.tinte, .32) : EstiloPanel.borde
         Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
         Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
     }
@@ -61,11 +79,11 @@ Item {
         visible: EstiloPanel.profundidad
         x: f.radio * .7; y: 1
         width: Math.max(0, parent.width - f.radio * 1.4); height: 1
-        opacity: f.destacado ? .9 : f.encima ? .65 : .38
+        opacity: f.destacado ? 1 : f.encima ? .75 : .42
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0;  color: "transparent" }
-            GradientStop { position: .5; color: EstiloPanel.brilloSuperior }
+            GradientStop { position: .5; color: f.destacado || f.encima ? Qt.tint(EstiloPanel.brilloSuperior, Qt.alpha(f.tinte, .26)) : EstiloPanel.brilloSuperior }
             GradientStop { position: 1;  color: "transparent" }
         }
     }

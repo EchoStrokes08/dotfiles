@@ -36,6 +36,8 @@ Button {
     enabled: !ocupado
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
+    scale: down ? .97 : 1
+    Behavior on scale { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
     Accessible.checkable: cosa !== "" && disponible
     Accessible.checked: activo
     Accessible.name: nombre
@@ -64,8 +66,20 @@ Button {
             radius: Math.max(0, EstiloPanel.rTarjeta - 1)
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0;   color: Qt.alpha(Paleta.acento, .07) }
-                GradientStop { position: .55; color: "transparent" }
+                GradientStop { position: 0;   color: Qt.alpha(Paleta.acento, .20) }
+                GradientStop { position: 1;   color: Qt.alpha(Paleta.acento2, .06) }
+            }
+            border { width: 1; color: Qt.alpha(Paleta.acento, .55) }
+        }
+        Rectangle {
+            visible: EstiloPanel.profundidad && control.disponible && control.activo
+            x: EstiloPanel.rTarjeta * .7; y: 1
+            width: Math.max(0, parent.width - EstiloPanel.rTarjeta * 1.4); height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "transparent" }
+                GradientStop { position: .5; color: Qt.alpha(EstiloPanel.fondoClaro ? "white" : Paleta.texto, .35) }
+                GradientStop { position: 1; color: "transparent" }
             }
         }
         encima: control.hovered
@@ -83,8 +97,8 @@ Button {
             RectangularShadow {
                 anchors.fill: parent
                 visible: EstiloPanel.profundidad && control.disponible && control.activo && !control.error
-                radius: width / 2; blur: 12; spread: -3
-                color: Qt.alpha(Paleta.acento, .40)
+                radius: width / 2; blur: 14; spread: -2
+                color: Qt.alpha(Paleta.acento, .48)
             }
             Rectangle {
                 anchors.fill: parent
@@ -92,6 +106,10 @@ Button {
                 color: control.error ? Qt.alpha(Paleta.peligro, .16)
                     : control.disponible && control.activo ? Paleta.acento
                     : EstiloPanel.rellenoActivo
+                border {
+                    width: control.disponible && control.activo ? 0 : 1
+                    color: control.error ? Qt.alpha(Paleta.peligro, .42) : EstiloPanel.borde
+                }
                 Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                 Text {
                     anchors.centerIn: parent
@@ -131,8 +149,8 @@ Button {
             RectangularShadow {
                 anchors.fill: parent
                 visible: EstiloPanel.profundidad && control.disponible && control.activo && !control.error
-                radius: width / 2; blur: 12; spread: -3
-                color: Qt.alpha(Paleta.acento, .40)
+                radius: width / 2; blur: 14; spread: -2
+                color: Qt.alpha(Paleta.acento, .48)
             }
             Rectangle {
                 anchors.fill: parent
@@ -140,6 +158,10 @@ Button {
                 color: control.error ? Qt.alpha(Paleta.peligro, .16)
                     : control.disponible && control.activo ? Paleta.acento
                     : EstiloPanel.rellenoActivo
+                border {
+                    width: control.disponible && control.activo ? 0 : 1
+                    color: control.error ? Qt.alpha(Paleta.peligro, .42) : EstiloPanel.borde
+                }
                 Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                 Text {
                     anchors.centerIn: parent

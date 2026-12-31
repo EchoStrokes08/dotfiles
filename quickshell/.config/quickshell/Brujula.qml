@@ -19,7 +19,6 @@ Superpuesta {
     espacio: "brujula"
     anchoTarjeta: Math.min(980, (screen?.width ?? 1280) - 40)
     alturaRelativa: 0.05
-    opacidadTarjeta: 0.96
 
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts/"
     readonly property var paginas: ["hoy", "linea", "contexto", "sesion", "salud"]

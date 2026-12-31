@@ -24,23 +24,23 @@ hl.config({
         -- Sombra amplia y suave, equilibrada con los paneles de Quickshell
         shadow = {
             enabled      = true,
-            range        = 30,
+            range        = 36,
             render_power = 3,
         },
 
         -- Blur sedoso en cristal aprovechando los 2048 MiB de VRAM de la Radeon 610M: 3 pasadas + new_optimizations.
         blur = {
             enabled           = true,
-            size              = 7,
+            size              = 10,
             passes            = 3,
             new_optimizations = true,
             ignore_opacity    = true,
-            popups            = false,
-            noise             = 0.015,
-            contrast          = 0.98,
-            brightness        = 0.88,
-            vibrancy          = 0.24,
-            vibrancy_darkness = 0.1,
+            popups            = true,
+            noise             = 0.018,
+            contrast          = 1.04,
+            brightness        = 0.90,
+            vibrancy          = 0.34,
+            vibrancy_darkness = 0.14,
         },
     },
 
@@ -88,18 +88,18 @@ hl.config({
 -- borde activo y su resplandor los colores de la portada; borde_musica() vuelve a los del tema.
 local musica = nil
 local function colores()
-    local acento, acento2 = c.rgba("acento", "dd"), c.rgba("acento2", "cc")
-    local brillo = c.rgba("acento", "2e")
+    local acento, acento2 = c.rgba("acento", "ee"), c.rgba("acento2", "dd")
+    local brillo = c.rgba("acento", "44")
     if musica then acento, acento2, brillo = musica[1], musica[2], musica[3] end
     hl.config({
         general = { col = {
             -- borde activo: degradado acento → acento2 en diagonal (gira una vez al enfocar: borderangle en
             -- animaciones.lua). El inactivo, casi invisible: la ventana activa se reconoce por su luz
             active_border   = { colors = { acento, acento2 }, angle = 45 },
-            inactive_border = c.rgba("texto", "12"),
+            inactive_border = c.rgba("texto", "18"),
         } },
         -- La ventana activa proyecta un resplandor suave del acento; las demás, una sombra neutra
-        decoration = { shadow = { color = brillo, color_inactive = c.rgba("fondo", "88") } },
+        decoration = { shadow = { color = brillo, color_inactive = c.rgba("fondo", "99") } },
         group = {
             col = {
                 -- borde de una ventana agrupada: acento2, para distinguirla de una normal (acento)

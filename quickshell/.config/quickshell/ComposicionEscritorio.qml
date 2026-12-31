@@ -28,8 +28,8 @@ Item {
         height: Math.min(parent.height, contenido.height + escena.margen * 2 + parent.height * .20)
         gradient: Gradient {
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: .45; color: Qt.alpha("black", .52) }
-            GradientStop { position: 1; color: Qt.alpha("black", .80) }
+            GradientStop { position: .45; color: Qt.alpha("black", .30) }
+            GradientStop { position: 1; color: Qt.alpha("black", .62) }
         }
     }
 
@@ -48,31 +48,39 @@ Item {
             Layout.alignment: Qt.AlignBottom
             spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+            Rectangle {
+                implicitWidth: Math.min(izquierda.width, filaFecha.implicitWidth + 24)
+                implicitHeight: 32
+                radius: height / 2
+                color: Qt.alpha("black", .32)
+                border { width: 1; color: Qt.alpha("white", .14) }
+                RowLayout {
+                    id: filaFecha
+                    anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    spacing: 8
 
-                Rectangle {
-                    implicitWidth: 6; implicitHeight: 6; radius: height / 2
-                    color: escena.luz
-                }
-                Text {
-                    Layout.preferredWidth: implicitWidth
-                    Layout.maximumWidth: Math.max(1, izquierda.width - 32)
-                    text: escena.fecha.charAt(0).toUpperCase() + escena.fecha.slice(1)
-                    elide: Text.ElideRight
-                    color: escena.claro
-                    font { family: Paleta.fuente; pixelSize: escena.compacto ? 14 : 16; weight: Font.DemiBold }
-                }
-                Text {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    visible: !escena.compacto && izquierda.width >= 460
-                    text: "·  " + escena.saludo + (escena.nombre ? ", " + escena.nombre.charAt(0).toUpperCase() + escena.nombre.slice(1) : "")
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    color: escena.tenue
-                    font { family: Paleta.fuente; pixelSize: 13 }
+                    Rectangle {
+                        implicitWidth: 6; implicitHeight: 6; radius: height / 2
+                        color: escena.luz
+                    }
+                    Text {
+                        Layout.preferredWidth: implicitWidth
+                        Layout.maximumWidth: Math.max(1, izquierda.width - 56)
+                        text: escena.fecha.charAt(0).toUpperCase() + escena.fecha.slice(1)
+                        elide: Text.ElideRight
+                        color: escena.claro
+                        font { family: Paleta.fuente; pixelSize: escena.compacto ? 14 : 16; weight: Font.DemiBold }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        visible: !escena.compacto && izquierda.width >= 460
+                        text: "·  " + escena.saludo + (escena.nombre ? ", " + escena.nombre.charAt(0).toUpperCase() + escena.nombre.slice(1) : "")
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: escena.tenue
+                        font { family: Paleta.fuente; pixelSize: 13 }
+                    }
                 }
             }
 
@@ -88,8 +96,8 @@ Item {
                         required property int index
                         text: modelData
                         color: index === 0 ? escena.claro
-                            : index === 1 ? Qt.alpha(escena.claro, .48)
-                            : Qt.alpha(escena.claro, .90)
+                            : index === 1 ? escena.luz
+                            : escena.reflejo
                         font {
                             family: Paleta.fuente
                             pixelSize: parent.cifra
@@ -104,35 +112,44 @@ Item {
             }
 
             Rectangle {
-                implicitWidth: 56
+                implicitWidth: 64
                 implicitHeight: 2
                 radius: EstiloPanel.rPunto
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: escena.luz }
+                    GradientStop { position: .6; color: escena.reflejo }
                     GradientStop { position: 1; color: "transparent" }
                 }
             }
 
-            RowLayout {
-                Layout.fillWidth: true
+            Rectangle {
                 Layout.topMargin: 4
-                spacing: 8
                 visible: !!escena.clima
+                implicitWidth: Math.min(izquierda.width, filaClimaEscena.implicitWidth + 24)
+                implicitHeight: 32
+                radius: height / 2
+                color: Qt.alpha("black", .32)
+                border { width: 1; color: Qt.alpha("white", .14) }
+                RowLayout {
+                    id: filaClimaEscena
+                    anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    spacing: 8
 
-                Glifo { text: escena.clima?.icono ?? ""; alto: 20; color: escena.luz; font.pixelSize: 16 }
-                Text {
-                    text: escena.clima?.grados ?? ""
-                    color: escena.claro
-                    font { family: Paleta.fuente; pixelSize: 16; bold: true; features: { "tnum": 1 } }
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: escena.clima?.detalle ?? ""
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    color: escena.tenue
-                    font { family: Paleta.fuente; pixelSize: 13 }
+                    Glifo { text: escena.clima?.icono ?? ""; alto: 20; color: escena.luz; font.pixelSize: 16 }
+                    Text {
+                        text: escena.clima?.grados ?? ""
+                        color: escena.claro
+                        font { family: Paleta.fuente; pixelSize: 16; bold: true; features: { "tnum": 1 } }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: escena.clima?.detalle ?? ""
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: escena.tenue
+                        font { family: Paleta.fuente; pixelSize: 13 }
+                    }
                 }
             }
 
@@ -185,7 +202,7 @@ Item {
             FondoPanel {
                 anchors.fill: parent
                 radio: EstiloPanel.rTarjeta
-                opacidad: 0.93
+                opacidad: EstiloPanel.opacidadPanel
             }
 
             ColumnLayout {

@@ -73,9 +73,9 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        // < 0.3 de opacidad: así el blur de Hyprland (ignore_alpha 0.3) solo actúa bajo la tarjeta
+        // < 0.35 de opacidad: así el blur de Hyprland (ignore_alpha 0.45) solo actúa bajo la tarjeta
         color: "black"
-        opacity: v.abierto ? 0.28 : 0
+        opacity: v.abierto ? 0.32 : 0
         Behavior on opacity { NumberAnimation { duration: EstiloPanel.normal } }
         MouseArea { anchors.fill: parent; onClicked: v.abierto = false }
     }
@@ -134,7 +134,7 @@ PanelWindow {
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: .5; color: Qt.alpha(Qt.lighter(v.acentoPanel, 1.3), .45) }
+                    GradientStop { position: .5; color: Qt.alpha(Qt.lighter(v.acentoPanel, 1.3), .62) }
                     GradientStop { position: 1; color: "transparent" }
                 }
             }

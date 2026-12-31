@@ -38,7 +38,8 @@ Item {
         anchors.fill: parent
         anchors.topMargin: 4; anchors.bottomMargin: 4
         radius: height / 2
-        color: Qt.alpha(Paleta.texto, zona.containsMouse ? 0.08 : 0)
+        color: zona.containsMouse ? EstiloPanel.rellenoActivo : "transparent"
+        border { width: zona.containsMouse ? 1 : 0; color: EstiloPanel.borde }
         Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
     }
 
@@ -53,6 +54,8 @@ Item {
             text: modulo.icono
             color: modulo.color
             font.pixelSize: modulo.tamIcono
+            scale: zona.containsMouse ? 1.06 : 1
+            Behavior on scale { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
         }
         Glifo {
             visible: modulo.texto !== ""

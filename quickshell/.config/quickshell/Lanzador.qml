@@ -700,54 +700,76 @@ PanelWindow {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
             spacing: 8
 
-            // Campo de búsqueda integrado (sin caja con doble borde)
-            RowLayout {
+            // Campo de búsqueda integrado con anillo de resplandor ambiental al enfocar
+            Rectangle {
                 Layout.fillWidth: true
-                Layout.leftMargin: 4
-                Layout.rightMargin: 4
-                implicitHeight: 48
-                spacing: 12
-                Rectangle {   // medalla del modo en cristal teñido
-                    implicitWidth: 36; implicitHeight: 36; radius: EstiloPanel.rControl
-                    color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .11 : .13)
-                    border { width: 1; color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .24 : .28) }
-                    Text {
-                        anchors.centerIn: parent
-                        text: ventana.g(({ apps: 0xF0349, calc: 0xF00EC, dolar: 0xF01C1, web: 0xF059F, emoji: 0xF0785, archivos: 0xF024B, recordar: 0xF0020, agenda: 0xF00F0, externo: 0xF0349, ia: 0xF06A9, nota: 0xF039A, plantillas: 0xF0219, avisos: 0xF009A })[ventana.modo] ?? 0xF0349)
-                        color: Paleta.acento
-                        font { family: Paleta.mono; pixelSize: 16 }
-                    }
+                implicitHeight: 52
+                radius: EstiloPanel.rTarjeta
+                color: EstiloPanel.superficie
+                border {
+                    width: 1
+                    color: buscador.activeFocus ? Qt.alpha(Paleta.acento, .48) : EstiloPanel.borde
                 }
-                TextInput {
-                    id: buscador
-                    Layout.fillWidth: true
-                    color: Paleta.texto
-                    selectionColor: Qt.alpha(Paleta.acento, 0.35)
-                    font { family: Paleta.fuente; pixelSize: 16 }
-                    clip: true
-                    onTextChanged: lista.currentIndex = 0
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: buscador.text === ""
-                        text: "Busca apps, acciones, proyectos… o usa un prefijo"
-                        color: EstiloPanel.apagado
-                        font: buscador.font
-                    }
-
-                    Keys.onEscapePressed: { if (contexto.referencia) { if (!contexto.ocupado) { contexto.referencia=null; buscador.forceActiveFocus(); } } else ventana.abierto=false; }
-                    Keys.onReturnPressed: (event) => { if (event.modifiers & Qt.AltModifier) ventana.accionesPara(ventana.resultados[lista.currentIndex]); else ventana.elegir(ventana.resultados[lista.currentIndex]); }
-                    Keys.onEnterPressed: ventana.elegir(ventana.resultados[lista.currentIndex])
-                    Keys.onDownPressed: lista.incrementCurrentIndex()
-                    Keys.onUpPressed: lista.decrementCurrentIndex()
-                    Keys.onTabPressed: lista.incrementCurrentIndex()
-                    Keys.onBacktabPressed: lista.decrementCurrentIndex()
+                Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
+                RectangularShadow {
+                    anchors.fill: parent
+                    z: -1
+                    visible: EstiloPanel.profundidad
+                    opacity: buscador.activeFocus ? 1 : 0
+                    radius: EstiloPanel.rTarjeta
+                    blur: 18; spread: -4
+                    color: EstiloPanel.brilloAcento
+                    Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido } }
                 }
-                Rectangle {
-                    visible: ventana.resultados.length > 0
-                    implicitWidth: Math.max(24, numResultados.implicitWidth + 14); implicitHeight: 22; radius: height / 2
-                    color: EstiloPanel.rellenoActivo
-                    Text { id: numResultados; anchors.centerIn: parent; text: ventana.resultados.length; color: EstiloPanel.tenue; font { family: Paleta.mono; pixelSize: 11; weight: Font.DemiBold } }
+                RowLayout {
+                    anchors { fill: parent; leftMargin: 8; rightMargin: 12 }
+                    spacing: 12
+                    Rectangle {   // medalla del modo en cristal teñido
+                        implicitWidth: 36; implicitHeight: 36; radius: EstiloPanel.rControl
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .18 : .22) }
+                            GradientStop { position: 1; color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .06 : .08) }
+                        }
+                        border { width: 1; color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .32 : .38) }
+                        Text {
+                            anchors.centerIn: parent
+                            text: ventana.g(({ apps: 0xF0349, calc: 0xF00EC, dolar: 0xF01C1, web: 0xF059F, emoji: 0xF0785, archivos: 0xF024B, recordar: 0xF0020, agenda: 0xF00F0, externo: 0xF0349, ia: 0xF06A9, nota: 0xF039A, plantillas: 0xF0219, avisos: 0xF009A })[ventana.modo] ?? 0xF0349)
+                            color: Paleta.acento
+                            font { family: Paleta.mono; pixelSize: 16 }
+                        }
+                    }
+                    TextInput {
+                        id: buscador
+                        Layout.fillWidth: true
+                        color: Paleta.texto
+                        selectionColor: Qt.alpha(Paleta.acento, 0.35)
+                        font { family: Paleta.fuente; pixelSize: 16 }
+                        clip: true
+                        onTextChanged: lista.currentIndex = 0
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: buscador.text === ""
+                            text: "Busca apps, acciones, proyectos… o usa un prefijo"
+                            color: EstiloPanel.apagado
+                            font: buscador.font
+                        }
+
+                        Keys.onEscapePressed: { if (contexto.referencia) { if (!contexto.ocupado) { contexto.referencia=null; buscador.forceActiveFocus(); } } else ventana.abierto=false; }
+                        Keys.onReturnPressed: (event) => { if (event.modifiers & Qt.AltModifier) ventana.accionesPara(ventana.resultados[lista.currentIndex]); else ventana.elegir(ventana.resultados[lista.currentIndex]); }
+                        Keys.onEnterPressed: ventana.elegir(ventana.resultados[lista.currentIndex])
+                        Keys.onDownPressed: lista.incrementCurrentIndex()
+                        Keys.onUpPressed: lista.decrementCurrentIndex()
+                        Keys.onTabPressed: lista.incrementCurrentIndex()
+                        Keys.onBacktabPressed: lista.decrementCurrentIndex()
+                    }
+                    Rectangle {
+                        visible: ventana.resultados.length > 0
+                        implicitWidth: Math.max(24, numResultados.implicitWidth + 14); implicitHeight: 22; radius: height / 2
+                        color: EstiloPanel.rellenoActivo
+                        border { width: 1; color: EstiloPanel.borde }
+                        Text { id: numResultados; anchors.centerIn: parent; text: ventana.resultados.length; color: EstiloPanel.secundario; font { family: Paleta.mono; pixelSize: 11; weight: Font.DemiBold } }
+                    }
                 }
             }
             Rectangle {
@@ -774,8 +796,9 @@ PanelWindow {
                         required property var modelData
                         implicitWidth: filaChip.implicitWidth + 16; implicitHeight: 24; radius: height / 2
                         color: zonaChip.containsMouse ? EstiloPanel.elevada : EstiloPanel.relleno
-                        border { width: 1; color: zonaChip.containsMouse ? EstiloPanel.bordeFuerte : EstiloPanel.borde }
+                        border { width: 1; color: zonaChip.containsMouse ? Qt.alpha(Paleta.acento, .48) : EstiloPanel.borde }
                         Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
+                        Behavior on border.color { ColorAnimation { duration: EstiloPanel.rapido } }
                         Row {
                             id: filaChip
                             anchors.centerIn: parent

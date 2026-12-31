@@ -22,14 +22,29 @@ navigation-view listview > row,
 
 entry {
     border-radius: 12px;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+entry:focus-within {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
 }
 button {
     border-radius: 10px;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+button:hover {
+    border-color: color-mix(in srgb, var(--accent-bg-color) 34%, transparent);
+}
+switch:checked {
+    background-color: var(--accent-bg-color);
+}
+headerbar {
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--window-fg-color) 12%, transparent);
 }
 popover > contents {
     border-radius: 16px;
     padding: 6px;
-    border: 1px solid color-mix(in srgb, var(--window-fg-color) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--window-fg-color) 16%, transparent);
+    box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--window-fg-color) 16%, transparent), 0 10px 28px rgba(0, 0, 0, 0.38);
 }
 popover modelbutton {
     border-radius: 10px;

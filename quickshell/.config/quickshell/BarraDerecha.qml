@@ -270,7 +270,8 @@ RowLayout {
         gestorAyuda: ayuda
         icono: mudo ? derecha.g(0xF075F) : derecha.g(vol < 0.34 ? 0xF057F : vol < 0.67 ? 0xF0580 : 0xF057E)
         texto: mudo ? "" : Math.round(vol * 100) + "%"
-        color: mudo ? Paleta.peligro : Paleta.texto
+        color: mudo ? Paleta.peligro : Paleta.acento2
+        colorTexto: mudo ? Paleta.peligro : Paleta.texto
         ayuda: (salida?.description ?? "") + "\nClic: sonido · Clic derecho: silenciar · Rueda: volumen"
         onClic: boton => derecha.ejecutar(boton === Qt.RightButton ? "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" : "qs ipc call notificaciones sonido")   // el OSD reacciona solo
         onRueda: (arriba) => derecha.ejecutar(arriba ? "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+" : "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
@@ -330,7 +331,7 @@ RowLayout {
         gestorAyuda: ayuda
         icono: derecha.g(tipo === "wifi" ? 0xF0928 : tipo === "ethernet" ? 0xF0200 : 0xF092D)
         texto: tipo === "" ? "sin red" : ""     // el nombre de la red, en la ayuda
-        color: tipo === "" ? Paleta.peligro : Paleta.texto
+        color: tipo === "" ? Paleta.peligro : Paleta.exito
         ayuda: (tipo === "wifi" ? nombre + "\n" : "") + (detalle || "Sin conexión") + "\nClic: redes Wi-Fi · clic derecho: nmtui"
         onClic: (b) => derecha.ejecutar(b === Qt.RightButton ? "kitty -e nmtui" : "qs ipc call conexiones wifi")
     }
@@ -366,7 +367,7 @@ RowLayout {
         gestorAyuda: ayuda
         tamIcono: 16
         icono: derecha.g(perfil === PowerProfile.Performance ? 0xF04C5 : perfil === PowerProfile.PowerSaver ? 0xF0F86 : 0xF0F85)
-        color: perfil === PowerProfile.Performance ? Paleta.peligro : perfil === PowerProfile.PowerSaver ? Paleta.exito : Paleta.texto
+        color: perfil === PowerProfile.Performance ? Paleta.peligro : perfil === PowerProfile.PowerSaver ? Paleta.exito : Paleta.acento2
         ayuda: "Modo de energía: " + (perfil === PowerProfile.Performance ? "rendimiento" : perfil === PowerProfile.PowerSaver ? "ahorro" : "equilibrado")
              + "\nClic: elegir perfil · SUPER+SHIFT+P: alternar"
         onClic: derecha.ejecutar("qs ipc call notificaciones toggle")
@@ -481,20 +482,53 @@ RowLayout {
     DivisorBarra {}
 
     // ── Notificaciones (Notificaciones.qml) ──────────────────────────────
-    Modulo {
+    Item {
+        id: contNoti
         readonly property int cuantas: Notificaciones.lista.length
         readonly property bool dnd: Notificaciones.noMolestar
-        gestorAyuda: ayuda
-        relleno: 11
-        tamIcono: 16
-        icono: derecha.g(dnd ? 0xF009B : cuantas > 0 ? 0xF116B : 0xF009A)
-        texto: !dnd && cuantas > 0 ? String(cuantas) : ""
-        color: dnd ? Paleta.gris : cuantas > 0 ? Paleta.acento : Paleta.texto
-        ayuda: (dnd ? "No molestar activo" : cuantas > 0 ? cuantas + " notificaciones" : "Sin notificaciones")
-             + "\nClic: avisos · Clic derecho: no molestar"
-        onClic: (b) => {
-            if (b === Qt.RightButton) Notificaciones.alternarNoMolestar();
-            else derecha.ejecutar("qs ipc call notificaciones avisos");
+        implicitWidth: modNoti.implicitWidth + (insigniaNoti.visible ? insigniaNoti.implicitWidth + 4 : 0)
+        implicitHeight: 34
+        Modulo {
+            id: modNoti
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            gestorAyuda: ayuda
+            relleno: 8
+            tamIcono: 16
+            icono: derecha.g(contNoti.dnd ? 0xF009B : contNoti.cuantas > 0 ? 0xF116B : 0xF009A)
+            texto: ""
+            color: contNoti.dnd ? Paleta.gris : contNoti.cuantas > 0 ? Paleta.acento : Paleta.texto
+            ayuda: (contNoti.dnd ? "No molestar activo" : contNoti.cuantas > 0 ? contNoti.cuantas + " notificaciones" : "Sin notificaciones")
+                 + "\nClic: avisos · Clic derecho: no molestar"
+            onClic: (b) => {
+                if (b === Qt.RightButton) Notificaciones.alternarNoMolestar();
+                else derecha.ejecutar("qs ipc call notificaciones avisos");
+            }
+        }
+        Rectangle {
+            id: insigniaNoti
+            visible: !contNoti.dnd && contNoti.cuantas > 0
+            anchors { left: modNoti.right; verticalCenter: parent.verticalCenter }
+            implicitWidth: Math.max(18, cuentaNoti.implicitWidth + 8)
+            implicitHeight: 18
+            radius: height / 2
+            color: Paleta.acento
+            Text {
+                id: cuentaNoti
+                anchors.centerIn: parent
+                text: contNoti.cuantas > 99 ? "99+" : String(contNoti.cuantas)
+                color: Paleta.sobreAcento
+                font { family: Paleta.mono; pixelSize: 11; bold: true; features: { "tnum": 1 } }
+            }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: (e) => {
+                    if (e.button === Qt.RightButton) Notificaciones.alternarNoMolestar();
+                    else derecha.ejecutar("qs ipc call notificaciones avisos");
+                }
+            }
         }
     }
 }

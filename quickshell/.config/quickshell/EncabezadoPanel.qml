@@ -1,6 +1,7 @@
 // EncabezadoPanel: medalla de cristal teñido, nombre del panel (titulo), sección y botón circular de cerrar.
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 
 RowLayout {
@@ -14,17 +15,29 @@ RowLayout {
     implicitHeight: 44
     spacing: 12
 
-    // Medalla del panel: cristal sutil teñido con el acento (sin borde chillón)
-    Rectangle {
+    // Medalla del panel: cristal teñido con gradiente vertical y halo ambiental
+    Item {
         implicitWidth: 40; implicitHeight: 40
-        radius: EstiloPanel.rControl
-        color: Qt.alpha(cabecera.tinte, EstiloPanel.fondoClaro ? .11 : .13)
-        border { width: 1; color: Qt.alpha(cabecera.tinte, EstiloPanel.fondoClaro ? .24 : .28) }
-        Text {
-            anchors.centerIn: parent
-            text: cabecera.simbolo
-            color: cabecera.tinte
-            font { family: Paleta.fuente; pixelSize: 20 }
+        RectangularShadow {
+            anchors.fill: parent
+            visible: EstiloPanel.profundidad
+            radius: EstiloPanel.rControl; offset.y: 2; blur: 14; spread: -4
+            color: Qt.alpha(cabecera.tinte, EstiloPanel.fondoClaro ? .18 : .26)
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: EstiloPanel.rControl
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.alpha(cabecera.tinte, EstiloPanel.fondoClaro ? .20 : .24) }
+                GradientStop { position: 1; color: Qt.alpha(cabecera.tinte, EstiloPanel.fondoClaro ? .06 : .08) }
+            }
+            border { width: 1; color: Qt.alpha(cabecera.tinte, EstiloPanel.fondoClaro ? .36 : .42) }
+            Text {
+                anchors.centerIn: parent
+                text: cabecera.simbolo
+                color: cabecera.tinte
+                font { family: Paleta.fuente; pixelSize: 20 }
+            }
         }
     }
     // Nombre del panel y, debajo, dónde estás dentro de él

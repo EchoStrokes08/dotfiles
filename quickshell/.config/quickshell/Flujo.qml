@@ -152,13 +152,10 @@ Superpuesta {
             Layout.fillWidth:true; Layout.preferredHeight:Math.min(350, (screen?.height ?? 720) - 290); spacing: 12
             RowLayout {
                 Layout.fillWidth:true
-                ComboBox {
+                SelectorPanel {
                     id:tarea; Layout.fillWidth:true; Layout.minimumWidth:0; implicitHeight:40
                     model:["Comparar documentos","Programar con un área principal","Investigar en columnas","Concentrarme en una ventana"]
                     onCurrentIndexChanged:flujo.plan=null
-                    font { family:EstiloPanel.fuente; pixelSize:13 }
-                    palette { text:Paleta.texto; buttonText:Paleta.texto; button:EstiloPanel.elevada; base:EstiloPanel.superficie; window:EstiloPanel.superficie; windowText:Paleta.texto; highlight:Qt.alpha(Paleta.acento,.3); highlightedText:Paleta.texto }
-                    background:Rectangle { radius: 12; color:EstiloPanel.superficie; border { width:tarea.activeFocus ? 2 : 1; color:tarea.activeFocus ? Paleta.acento : EstiloPanel.bordeFuerte } }
                 }
                 Boton { Layout.fillWidth:false; Layout.preferredWidth:150; Layout.minimumWidth:140; text:"Previsualizar"; destacado:true; onClicked:flujo.ejecutar(["organizar","prever","--tarea="+flujo.tareas[tarea.currentIndex]]) }
             }

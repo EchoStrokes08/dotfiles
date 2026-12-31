@@ -62,21 +62,23 @@ Item {
         RectangularShadow {
             anchors.fill: parent
             visible: EstiloPanel.profundidad
-            radius: 12; offset.y: 2; blur: 10; spread: -4
-            color: Qt.alpha(Paleta.acento, .18)
+            radius: 12; offset.y: 2; blur: 14; spread: -2
+            color: Qt.alpha(Paleta.acento, .40)
         }
         Rectangle {
             anchors.fill: parent
             radius: 12
-            color: EstiloPanel.seleccionado
-            border { width: 1; color: EstiloPanel.bordeSeleccion }
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.lighter(Paleta.acento, 1.12) }
+                GradientStop { position: 1; color: Paleta.acento }
+            }
             Rectangle {
                 visible: EstiloPanel.profundidad
                 x: 8; y: 1; width: Math.max(0, parent.width - 16); height: 1
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: .5; color: EstiloPanel.brilloSuperior }
+                    GradientStop { position: .5; color: Qt.alpha("white", .55) }
                     GradientStop { position: 1; color: "transparent" }
                 }
             }
@@ -115,17 +117,17 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     text: boton.modelData.id
-                    color: boton.modelData.urgent ? Paleta.peligro
-                         : boton.modelData.active ? Paleta.texto
+                    color: boton.modelData.active ? Paleta.sobreAcento
+                         : boton.modelData.urgent ? Paleta.peligro
                          : boton.ocupado ? EstiloPanel.secundario : Qt.alpha(Paleta.gris, .85)
                     font { family: Paleta.fuente; pixelSize: 13; weight: boton.modelData.active ? Font.Bold : Font.DemiBold; features: { "tnum": 1 } }
                     Behavior on color { ColorAnimation { duration: EstiloPanel.normal } }
                 }
-                // Indicador de espacio ocupado: trazo mínimo de 6×2 (sin mover la línea base del número); urgente = punto pulsante
+                // Indicador de espacio ocupado: trazo luminoso de 8×2 en acento2; urgente = punto pulsante
                 Item {
                     visible: boton.ocupado && !boton.modelData.active
                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 4 }
-                    width: boton.modelData.urgent ? 4 : 6; height: boton.modelData.urgent ? 4 : 2
+                    width: boton.modelData.urgent ? 4 : 8; height: boton.modelData.urgent ? 4 : 2
                     property real latido: 0
                     SequentialAnimation on latido {
                         running: boton.modelData.urgent && EstiloPanel.movimiento
@@ -135,13 +137,13 @@ Item {
                     }
                     RectangularShadow {
                         anchors.fill: parent
-                        visible: EstiloPanel.profundidad && boton.modelData.urgent
-                        radius: width / 2; blur: 6 + 6 * parent.latido; spread: 1
-                        color: Qt.alpha(Paleta.peligro, .5 + .4 * parent.latido)
+                        visible: EstiloPanel.profundidad
+                        radius: width / 2; blur: boton.modelData.urgent ? 6 + 6 * parent.latido : 6; spread: boton.modelData.urgent ? 1 : 0
+                        color: boton.modelData.urgent ? Qt.alpha(Paleta.peligro, .5 + .4 * parent.latido) : Qt.alpha(Paleta.acento2, .45)
                     }
                     Rectangle {
                         anchors.fill: parent; radius: height / 2
-                        color: boton.modelData.urgent ? Paleta.peligro : Qt.alpha(Paleta.acento, .75)
+                        color: boton.modelData.urgent ? Paleta.peligro : Paleta.acento2
                     }
                 }
                 MouseArea {

@@ -16,15 +16,20 @@ Item {
         anchors.fill: pista
         visible: EstiloPanel.profundidad && sw.activo
         radius: pista.radius
-        blur: 12; spread: -4
-        color: Qt.alpha(sw.acento, .32)
+        blur: 14; spread: -3
+        color: EstiloPanel.brilloAcento
     }
     Rectangle {
         id: pista
         anchors.fill: parent
         radius: height / 2
         color: sw.activo ? sw.acento : EstiloPanel.rellenoActivo
-        border { width: 1; color: sw.activo ? Qt.alpha(sw.acento, .85) : EstiloPanel.bordeFuerte }
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: sw.activo ? sw.acento : EstiloPanel.rellenoActivo }
+            GradientStop { position: 1; color: sw.activo ? Qt.lighter(sw.acento, 1.15) : EstiloPanel.rellenoActivo }
+        }
+        border { width: 1; color: sw.activo ? Qt.alpha(sw.acento, .88) : EstiloPanel.bordeFuerte }
         Behavior on color { ColorAnimation { duration: EstiloPanel.normal } }
         Behavior on border.color { ColorAnimation { duration: EstiloPanel.normal } }
     }

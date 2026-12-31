@@ -252,24 +252,67 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Rectangle {
+                Item {
+                    id: avatarCC
                     visible: contenido.width >= 320
-                    implicitWidth: 36; implicitHeight: 36; radius: EstiloPanel.rControl
-                    color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .11 : .13)
-                    border { width: 1; color: Qt.alpha(Paleta.acento, EstiloPanel.fondoClaro ? .24 : .28) }
+                    implicitWidth: 40; implicitHeight: 40
+                    readonly property string usuario: Quickshell.env("USER") || "U"
+                    FileView { id: caraCC; path: Quickshell.env("HOME") + "/.face"; printErrors: false }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: height / 2
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: Qt.alpha(Paleta.acento, .75) }
+                            GradientStop { position: 1; color: Qt.alpha(Paleta.acento2, .65) }
+                        }
+                    }
+                    Rectangle {
+                        anchors { fill: parent; margins: 2 }
+                        radius: height / 2
+                        color: EstiloPanel.elevada
+                    }
+                    MarcoFondo {
+                        anchors { fill: parent; margins: 2 }
+                        radio: height / 2
+                        Image {
+                            id: fotoCC
+                            anchors.fill: parent
+                            source: caraCC.loaded ? "file://" + Quickshell.env("HOME") + "/.face" : ""
+                            fillMode: Image.PreserveAspectCrop
+                            sourceSize { width: 80; height: 80 }
+                            asynchronous: true
+                        }
+                    }
                     Text {
                         anchors.centerIn: parent
-                        text: ventana.g(ventana.seccion === "avisos" ? 0xF009A : ventana.seccion === "sonido" ? 0xF057E : 0xF062E)
+                        visible: fotoCC.status !== Image.Ready
+                        text: avatarCC.usuario.charAt(0).toUpperCase()
                         color: Paleta.acento
-                        font { family: Paleta.mono; pixelSize: EstiloPanel.t20 }
+                        font { family: Paleta.fuente; pixelSize: 16; weight: Font.Bold }
                     }
                 }
-                Text {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: ventana.seccion === "avisos" ? "Avisos" : ventana.seccion === "sonido" ? "Sonido" : "Centro de control"
-                    elide: Text.ElideRight
-                    color: Paleta.texto
-                    font { family: Paleta.fuente; pixelSize: EstiloPanel.t20; weight: Font.DemiBold }
+                    spacing: 0
+                    Text {
+                        Layout.fillWidth: true
+                        text: ventana.seccion === "avisos" ? "Avisos" : ventana.seccion === "sonido" ? "Sonido" : "Centro de control"
+                        elide: Text.ElideRight
+                        color: Paleta.texto
+                        font { family: Paleta.fuente; pixelSize: EstiloPanel.t16; weight: Font.DemiBold }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: {
+                            const perfil = EstadoEscritorio.perfil.charAt(0).toUpperCase() + EstadoEscritorio.perfil.slice(1);
+                            const red = ventana.redActual || "Sin red";
+                            return perfil + " · " + red;
+                        }
+                        elide: Text.ElideRight
+                        color: EstiloPanel.tenue
+                        font { family: Paleta.fuente; pixelSize: EstiloPanel.t11 }
+                    }
                 }
                 Repeater {
                     model: [{icono: "󰌾", nombre: "Bloquear", peligro: false, accion: () => ventana.ejecutar("loginctl lock-session", true)},
@@ -288,12 +331,12 @@ PanelWindow {
                         background: Rectangle {
                             radius: width / 2
                             color: parent.hovered
-                                ? (modelData.peligro ? Qt.alpha(Paleta.peligro, .16) : EstiloPanel.elevada)
+                                ? (modelData.peligro ? Qt.alpha(Paleta.peligro, .18) : Qt.alpha(Paleta.acento, .16))
                                 : EstiloPanel.relleno
                             border {
                                 width: parent.activeFocus ? 2 : 1
                                 color: parent.activeFocus ? Paleta.acento
-                                    : parent.hovered ? (modelData.peligro ? Qt.alpha(Paleta.peligro, .38) : EstiloPanel.bordeFuerte)
+                                    : parent.hovered ? (modelData.peligro ? Qt.alpha(Paleta.peligro, .48) : Qt.alpha(Paleta.acento, .42))
                                     : EstiloPanel.borde
                             }
                             Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
@@ -345,8 +388,8 @@ PanelWindow {
                     compacto: true
                 }
                 BotonCompacto {
-                    implicitWidth: 136
-                    text: ventana.controlesVisibles ? "Menos controles  ⌃" : "Más controles  ⌄"
+                    implicitWidth: 140
+                    text: (ventana.controlesVisibles ? "Menos controles  " + ventana.g(0xF0143) : "Más controles  " + ventana.g(0xF0140))
                     Accessible.name: ventana.controlesVisibles ? "Plegar controles rápidos" : "Mostrar controles rápidos"
                     onClicked: ventana.preferenciaControles = !ventana.controlesVisibles
                 }
@@ -423,7 +466,7 @@ PanelWindow {
                         onIconoPulsado: { if (ventana.salida?.audio) ventana.salida.audio.muted = !mudo; }
                     }
                     BotonCompacto {
-                        text: ventana.sonidoAmpliado ? "⌃" : "⌄"
+                        text: ventana.g(ventana.sonidoAmpliado ? 0xF0143 : 0xF0140)
                         implicitWidth: 32; implicitHeight: 32
                         leftPadding: 0; rightPadding: 0
                         Accessible.name: ventana.sonidoAmpliado ? "Cerrar mezclador y dispositivos" : "Mezclador y dispositivos"
@@ -449,14 +492,14 @@ PanelWindow {
                 Flickable {
                     id: mezclador
                     readonly property bool muestraApps: ventana.sonidoAmpliado && !EstadoEscritorio.privacidad && ventana.apps.length > 0
-                    readonly property bool muestraSalidas: ventana.sonidoAmpliado && ventana.salidas.length > 1
+                    readonly property bool muestraSalidas: ventana.sonidoAmpliado && ventana.salidas.length > 0
                     readonly property bool muestraMicro: ventana.entrada?.audio !== undefined
                         && (ventana.sonidoAmpliado || microfono.mudo || ventana.microEnUso)
-                    visible: muestraApps || muestraSalidas || muestraMicro
+                    visible: ventana.sonidoAmpliado || muestraMicro
                     Layout.fillWidth: true
                     // En Inicio el mezclador se desplaza dentro de su tarjeta y deja espacio para los avisos.
                     Layout.preferredHeight: ventana.seccion === "sonido" ? contentHeight
-                        : Math.min(contentHeight, ventana.inicioCompacto ? 48 : 120)
+                        : Math.min(contentHeight, ventana.inicioCompacto ? 72 : 140)
                     contentWidth: width
                     contentHeight: detallesSonido.implicitHeight
                     interactive: contentHeight > height
@@ -467,12 +510,19 @@ PanelWindow {
                         id: detallesSonido
                         width: mezclador.contentWidth
                         spacing: 8
+                        Text {
+                            Layout.fillWidth: true
+                            visible: ventana.sonidoAmpliado && !mezclador.muestraApps
+                            text: EstadoEscritorio.privacidad ? "Aplicaciones ocultas por privacidad" : "Sin aplicaciones reproduciendo audio"
+                            color: EstiloPanel.tenue
+                            font { family: Paleta.fuente; pixelSize: 11; italic: true }
+                        }
                         Repeater {
                             model: mezclador.muestraApps ? ventana.apps : []
                             Deslizador {
                                 required property var modelData
                                 Layout.fillWidth: true
-                                Layout.leftMargin: 14
+                                Layout.leftMargin: 12
                                 icono: ventana.g(0xF075A)
                                 etiqueta: modelData.properties["application.name"] || modelData.description || modelData.name
                                 apagado: modelData.audio.muted
@@ -482,7 +532,7 @@ PanelWindow {
                             }
                         }
 
-                        // Salida de audio: un chip por dispositivo; clic = sonar por ahí (solo si hay más de uno)
+                        // Salida de audio: un chip por dispositivo; clic = sonar por ahí
                         Flow {
                             Layout.fillWidth: true
                             spacing: 4
@@ -492,9 +542,9 @@ PanelWindow {
                                 Rectangle {
                                     required property var modelData
                                     readonly property bool actual: modelData === ventana.salida
-                                    width: filaSalida.implicitWidth + 22; height: 28; radius: height / 2
+                                    width: filaSalida.implicitWidth + 24; height: 28; radius: height / 2
                                     color: actual ? Qt.alpha(Paleta.acento, 0.22) : Qt.alpha(Paleta.texto, zonaSalida.containsMouse ? 0.10 : 0.05)
-                                    border { width: 1; color: actual ? Qt.alpha(Paleta.acento, .55) : EstiloPanel.borde }
+                                    border { width: 1; color: actual ? Qt.alpha(Paleta.acento, .65) : EstiloPanel.borde }
                                     Row {
                                         id: filaSalida
                                         anchors.centerIn: parent
@@ -529,11 +579,22 @@ PanelWindow {
                 }
             }
 
-            RowLayout {
+            TarjetaPanel {
                 Layout.fillWidth: true
                 visible: reproductor.jugador !== null && ventana.seccion === "notificaciones"
-                Musica { id: reproductor; Layout.fillWidth: true; compacto: !ventana.musicaAmpliada }
-                BotonCompacto { text: ventana.musicaAmpliada ? "⌃" : "⌄"; Accessible.name: "Detalle de música"; onClicked: ventana.musicaAmpliada = !ventana.musicaAmpliada }
+                relleno: EstiloPanel.e2
+                acento: Paleta.acento2
+                RowLayout {
+                    Layout.fillWidth: true
+                    Musica { id: reproductor; Layout.fillWidth: true; compacto: !ventana.musicaAmpliada }
+                    BotonCompacto {
+                        text: ventana.g(ventana.musicaAmpliada ? 0xF0143 : 0xF0140)
+                        implicitWidth: 32; implicitHeight: 32
+                        leftPadding: 0; rightPadding: 0
+                        Accessible.name: "Detalle de música"
+                        onClicked: ventana.musicaAmpliada = !ventana.musicaAmpliada
+                    }
+                }
             }
             Item { visible: ventana.seccion === "sonido"; Layout.fillHeight: true }
             // ── Avisos ───────────────────────────────────────────────────
@@ -640,12 +701,34 @@ PanelWindow {
                         width: ListView.view.width
                         datos: modelData
                     }
-                    Text {
+                    Column {
                         anchors.centerIn: parent
                         visible: parent.count === 0
-                        text: ventana.g(0xF009A) + "  Sin notificaciones"
-                        color: Paleta.gris
-                        font { family: Paleta.fuente; pixelSize: 13; italic: true }
+                        spacing: 8
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 44; height: 44; radius: height / 2
+                            color: EstiloPanel.rellenoActivo
+                            border { width: 1; color: EstiloPanel.bordeFuerte }
+                            Text {
+                                anchors.centerIn: parent
+                                text: ventana.g(0xF009A)
+                                color: EstiloPanel.tenue
+                                font { family: Paleta.mono; pixelSize: 20 }
+                            }
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Sin notificaciones"
+                            color: EstiloPanel.secundario
+                            font { family: Paleta.fuente; pixelSize: 13; weight: Font.Medium }
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Todo al día por aquí"
+                            color: EstiloPanel.tenue
+                            font { family: Paleta.fuente; pixelSize: 11 }
+                        }
                     }
                 }
             }
@@ -864,38 +947,49 @@ PanelWindow {
                     id: columnaMas
                     width: parent.width
                     spacing: 8
-                    Etiqueta { text: "ACTIVIDADES" }
-                    Text { Layout.fillWidth: true; text: "La reunión activa privacidad y No molestar, y pausa el replay. Concentración oculta distracciones. Terminar restaura sus políticas."; wrapMode: Text.Wrap; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 12 } }
-                    RowLayout {
+                    TarjetaPanel {
                         Layout.fillWidth: true
-                        BotonPanel { text: Reunion.activa ? "Terminar reunión" : "Reunión · 30 min"; onClicked: AccionesServicio.ejecutar({tipo:"actividad",id:"reunion"},Reunion.activa ? "terminar" : "iniciar",{minutos:30}) }
-                        BotonPanel { text: Concentracion.activo ? "Terminar concentración" : "Concentración · 25 min"; onClicked: AccionesServicio.ejecutar({tipo:"actividad",id:"concentracion"},Concentracion.activo ? "terminar" : "iniciar",{minutos:25}) }
-                    }
-                    Etiqueta { text: "APARIENCIA" }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Text { Layout.fillWidth: true; text: "Continuar proyecto en el lanzador"; color: Paleta.texto; font.family: Paleta.fuente }
-                        Interruptor {
-                            activo: PreferenciasUI.mostrarContinuidad
-                            Accessible.name: "Continuar proyecto en el lanzador"
-                            onAlternado: { PreferenciasUI.mostrarContinuidad = !activo; PreferenciasUI.guardar(); }
+                        relleno: EstiloPanel.e3
+                        espaciado: 8
+                        Etiqueta { text: "ACTIVIDADES" }
+                        Text { Layout.fillWidth: true; text: "La reunión activa privacidad y No molestar, y pausa el replay. Concentración oculta distracciones. Terminar restaura sus políticas."; wrapMode: Text.Wrap; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 12 } }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            BotonPanel { text: Reunion.activa ? "Terminar reunión" : "Reunión · 30 min"; onClicked: AccionesServicio.ejecutar({tipo:"actividad",id:"reunion"},Reunion.activa ? "terminar" : "iniciar",{minutos:30}) }
+                            BotonPanel { text: Concentracion.activo ? "Terminar concentración" : "Concentración · 25 min"; onClicked: AccionesServicio.ejecutar({tipo:"actividad",id:"concentracion"},Concentracion.activo ? "terminar" : "iniciar",{minutos:25}) }
                         }
                     }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Text { text: "Perfil visual"; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 12 } }
-                    SelectorPanel {
+                    TarjetaPanel {
                         Layout.fillWidth: true
-                        model: [{nombre:"Cristal",id:"cristal"},{nombre:"Lectura · opaco",id:"lectura"},{nombre:"Mínimo · sin movimiento",id:"minimo"},{nombre:"Sin efectos ni huecos",id:"rendimiento"}]
-                        textRole: "nombre"; valueRole: "id"
-                        currentIndex: model.findIndex(p => p.id === EstadoEscritorio.perfil)
-                        onActivated: ventana.escritorio(["perfil",currentValue])
+                        relleno: EstiloPanel.e3
+                        espaciado: 8
+                        acento: Paleta.acento
+                        Etiqueta { text: "APARIENCIA" }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { Layout.fillWidth: true; text: "Continuar proyecto en el lanzador"; color: Paleta.texto; font.family: Paleta.fuente }
+                            Interruptor {
+                                activo: PreferenciasUI.mostrarContinuidad
+                                Accessible.name: "Continuar proyecto en el lanzador"
+                                onAlternado: { PreferenciasUI.mostrarContinuidad = !activo; PreferenciasUI.guardar(); }
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text { text: "Perfil visual"; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 12 } }
+                            SelectorPanel {
+                                Layout.fillWidth: true
+                                model: [{nombre:"Cristal",id:"cristal"},{nombre:"Lectura · opaco",id:"lectura"},{nombre:"Mínimo · sin movimiento",id:"minimo"},{nombre:"Sin efectos ni huecos",id:"rendimiento"}]
+                                textRole: "nombre"; valueRole: "id"
+                                currentIndex: model.findIndex(p => p.id === EstadoEscritorio.perfil)
+                                onActivated: ventana.escritorio(["perfil",currentValue])
+                            }
+                        }
+                        AjustesApariencia { Layout.fillWidth: true }
+                        BotonPanel { text: "Cambiar foto de perfil"; simbolo: ventana.g(0xF0004); onClicked: ventana.ejecutar("~/.config/hypr/scripts/avatar.sh elegir", true) }
+                        Text { Layout.fillWidth: true; text: "Automatizaciones: " + EstadoEscritorio.motivos; wrapMode: Text.Wrap; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 12 } }
                     }
-                }
-                    AjustesApariencia { Layout.fillWidth: true }
-                    BotonPanel { text: "Cambiar foto de perfil"; simbolo: ventana.g(0xF0004); onClicked: ventana.ejecutar("~/.config/hypr/scripts/avatar.sh elegir", true) }
-                    Text { Layout.fillWidth: true; text: "Automatizaciones: " + EstadoEscritorio.motivos; wrapMode: Text.Wrap; color: EstiloPanel.tenue; font { family: Paleta.fuente; pixelSize: 12 } }
                     Etiqueta { text: "MÁS CONTROLES · ★ FIJA HASTA DOS" }
                     Repeater {
                         model: ["replay","rendimiento","conservacion","luz","cafeina"]

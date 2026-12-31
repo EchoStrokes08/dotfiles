@@ -16,15 +16,16 @@ Rectangle {
     implicitWidth: interior.implicitWidth + relleno * 2
     implicitHeight: interior.implicitHeight + relleno * 2
     radius: EstiloPanel.rTarjeta
-    color: EstiloPanel.superficie
+    property real opacidad: EstiloPanel.conBlur ? 0.78 : 1.0
+    color: Qt.alpha(EstiloPanel.superficie, t.opacidad)
     gradient: Gradient {
         GradientStop {
             position: 0
             color: EstiloPanel.profundidad
-                ? Qt.tint(EstiloPanel.superficie, Qt.alpha(EstiloPanel.fondoClaro ? "white" : Paleta.texto, EstiloPanel.fondoClaro ? .35 : .022))
-                : EstiloPanel.superficie
+                ? Qt.alpha(Qt.tint(EstiloPanel.superficie, Qt.alpha(EstiloPanel.fondoClaro ? "white" : Paleta.texto, EstiloPanel.fondoClaro ? .42 : .038)), t.opacidad)
+                : Qt.alpha(EstiloPanel.superficie, t.opacidad)
         }
-        GradientStop { position: 1; color: EstiloPanel.superficie }
+        GradientStop { position: 1; color: Qt.alpha(EstiloPanel.superficie, Math.min(1, t.opacidad + .04)) }
     }
     border { width: 1; color: EstiloPanel.borde }
 
@@ -44,8 +45,8 @@ Rectangle {
         radius: Math.max(0, t.radius - 1)
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0;   color: Qt.alpha(t.acento, EstiloPanel.fondoClaro ? .045 : .055) }
-            GradientStop { position: .42; color: "transparent" }
+            GradientStop { position: 0;   color: Qt.alpha(t.acento, EstiloPanel.fondoClaro ? .08 : .10) }
+            GradientStop { position: .48; color: "transparent" }
         }
     }
     Rectangle {   // filo especular superior sutil
@@ -55,7 +56,7 @@ Rectangle {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0;   color: "transparent" }
-            GradientStop { position: .35; color: Qt.alpha(EstiloPanel.fondoClaro ? "white" : Paleta.texto, EstiloPanel.fondoClaro ? .75 : .13) }
+            GradientStop { position: .5;  color: t.conTinte ? Qt.tint(EstiloPanel.brilloSuperior, Qt.alpha(t.acento, .32)) : Qt.alpha(EstiloPanel.fondoClaro ? "white" : Paleta.texto, EstiloPanel.fondoClaro ? .82 : .22) }
             GradientStop { position: 1;   color: "transparent" }
         }
     }

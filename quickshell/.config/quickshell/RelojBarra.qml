@@ -89,39 +89,88 @@ IslaBarra {
         }
     }
 
+    // Halo atmosférico difuminado de la carátula dentro de la isla de música
+    ClippingRectangle {
+        anchors { fill: parent; margins: 1 }
+        radius: height / 2
+        color: "transparent"
+        visible: EstiloPanel.profundidad && reloj.modo === "musica" && Isla.caratula !== "" && !reloj.privado
+        Image {
+            id: haloBarraCaratula
+            anchors.fill: parent
+            source: Isla.caratula
+            fillMode: Image.PreserveAspectCrop
+            sourceSize: Qt.size(64, 64)
+            asynchronous: true
+            visible: false
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: haloBarraCaratula
+            visible: haloBarraCaratula.status === Image.Ready
+            blurEnabled: true; blur: 1; blurMax: 32
+            saturation: .55
+            opacity: EstiloPanel.fondoClaro ? .18 : .24
+        }
+    }
+
     Item {
         anchors { fill: parent; leftMargin: 4; rightMargin: 4 }
         clip: true
 
-        // ── Reposo: discreto punto luminoso, hora y fecha (o la cita cercana) ──
+        // ── Reposo: punto vivo con pulso, hora duotono y fecha (o cita cercana) ──
         IslaCapa {
             id: capaReposo
             activa: reloj.modo === "reposo"
             Item {
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 6; implicitHeight: 6
+                property real pulso: 1
+                SequentialAnimation on pulso {
+                    running: reloj.modo === "reposo" && EstiloPanel.movimiento
+                    loops: Animation.Infinite
+                    NumberAnimation { to: 0.45; duration: 1800; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 1.0; duration: 1800; easing.type: Easing.InOutSine }
+                }
                 RectangularShadow {
                     anchors.fill: parent
                     visible: EstiloPanel.profundidad
                     radius: width / 2; blur: 8; spread: 0
-                    color: Qt.alpha(Paleta.acento, .55)
+                    color: Qt.alpha(Paleta.acento, .65 * parent.pulso)
                 }
-                Rectangle { anchors.fill: parent; radius: height / 2; color: Paleta.acento }
+                Rectangle {
+                    anchors.fill: parent; radius: height / 2
+                    color: Paleta.acento
+                    opacity: .65 + .35 * parent.pulso
+                }
             }
-            Text {
-                text: reloj.hora
-                color: Paleta.texto
-                font { family: Paleta.fuente; pixelSize: 13; bold: true; features: { "tnum": 1 } }
+            Row {
+                spacing: 0
+                Text {
+                    text: Qt.formatTime(reloj.fecha, "HH")
+                    color: Paleta.texto
+                    font { family: Paleta.fuente; pixelSize: 13; bold: true; features: { "tnum": 1 } }
+                }
+                Text {
+                    text: ":"
+                    color: Paleta.acento
+                    font { family: Paleta.fuente; pixelSize: 13; bold: true }
+                }
+                Text {
+                    text: Qt.formatTime(reloj.fecha, "mm")
+                    color: Paleta.texto
+                    font { family: Paleta.fuente; pixelSize: 13; weight: Font.DemiBold; features: { "tnum": 1 } }
+                }
             }
             Rectangle {
                 visible: reloj.conFecha || reloj.conCita
                 implicitWidth: 1; implicitHeight: 12
-                color: EstiloPanel.borde
+                color: EstiloPanel.bordeFuerte
             }
             Text {
                 visible: reloj.conFecha
                 text: reloj.fechaBreve
-                color: EstiloPanel.tenue
+                color: EstiloPanel.secundario
                 font { family: Paleta.fuente; pixelSize: 12; weight: Font.Medium }
             }
             Text {
@@ -161,7 +210,10 @@ IslaBarra {
                             width: 3; radius: width / 2
                             height: 3 + (Isla.ondas[index + 2] / 100) * 13
                             anchors.verticalCenter: parent.verticalCenter
-                            color: Qt.tint(Paleta.acento, Qt.alpha(Paleta.aviso, index / 8))
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: Paleta.acento }
+                                GradientStop { position: 1; color: Paleta.acento2 }
+                            }
                             // cava llega a 60 fps; SmoothedAnimation conserva la velocidad al cambiar de destino
                             Behavior on height { SmoothedAnimation { velocity: -1; duration: 90 } }
                         }
@@ -412,7 +464,7 @@ IslaBarra {
             Behavior on scale { NumberAnimation { duration: EstiloPanel.lento; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
             Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido } }
 
-            FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: Paleta.acento; opacidad: 1 }
+            FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: Paleta.acento; opacidad: EstiloPanel.opacidadPanel }
             // Halo atmosférico difuminado de la carátula, recortado dentro de la tarjeta
             ClippingRectangle {
                 anchors { fill: parent; margins: 1 }
@@ -434,7 +486,7 @@ IslaBarra {
                     visible: fondoCaratula.status === Image.Ready
                     blurEnabled: true; blur: 1; blurMax: 48
                     saturation: .45
-                    opacity: EstiloPanel.fondoClaro ? .12 : .16
+                    opacity: EstiloPanel.fondoClaro ? .18 : .26
                 }
             }
 

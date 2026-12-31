@@ -81,18 +81,18 @@ RowLayout {
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
 
-    // Carátula (o una nota si no hay) con halo sutil
+    // Carátula (o una nota si no hay) con halo atmosférico difuminado
     Item {
         Layout.preferredWidth: musica.compacto ? 36 : 84
         Layout.preferredHeight: musica.compacto ? 36 : 84
         MultiEffect {
             anchors.centerIn: parent
-            width: parent.width + 20; height: parent.height + 20
+            width: parent.width + 32; height: parent.height + 32
             visible: EstiloPanel.profundidad && !musica.compacto && caratula.status === Image.Ready
             source: caratula
-            blurEnabled: true; blur: 1; blurMax: 32
-            saturation: .4
-            opacity: .35
+            blurEnabled: true; blur: 1; blurMax: 48
+            saturation: .55
+            opacity: EstiloPanel.fondoClaro ? .24 : .38
         }
         ClippingRectangle {
             anchors.fill: parent
@@ -169,8 +169,12 @@ RowLayout {
                 color: EstiloPanel.bordeFuerte
                 Rectangle {
                     height: parent.height; radius: height / 2
-                    color: Paleta.acento
                     width: parent.width * Math.min(1, (musica.jugador?.position ?? 0) / Math.max(1, musica.jugador?.length ?? 1))
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Paleta.acento2 }
+                        GradientStop { position: 1; color: Paleta.acento }
+                    }
                     Behavior on width { NumberAnimation { duration: 900 } }
                 }
             }

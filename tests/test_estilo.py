@@ -80,10 +80,10 @@ class Colores(unittest.TestCase):
                 self.assertRegex(lua, rf"\b{nombre}\s*=", f"{carpeta}/hyprland.lua sin {nombre}")
 
     def test_paneles_no_translucidos(self):
-        # Por debajo de EstiloPanel.opacidadPanel se lee lo que hay detrás del panel
+        # Por debajo de 0.80 se lee demasiado lo que hay detrás incluso con blur de 3 pasadas
         bajos = [f"{p.name}:{i}" for p, t in qml()
-                 for i, v in literales(r"opacidad(?:Tarjeta)?:\s*(0?\.\d+)", t) if v < 0.93]
-        self.assertEqual(bajos, [], "paneles por debajo de 0.93 de opacidad")
+                 for i, v in literales(r"opacidad(?:Tarjeta)?:\s*(0?\.\d+)", t) if v < 0.80]
+        self.assertEqual(bajos, [], "paneles por debajo de 0.80 de opacidad")
 
 
 def luminancia(h):

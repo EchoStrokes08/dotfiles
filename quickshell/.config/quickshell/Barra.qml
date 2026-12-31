@@ -177,6 +177,22 @@ PanelWindow {
                 NumberAnimation { target: cajaIcono; property: "scale"; from: .55; to: 1; duration: EstiloPanel.lento; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
             }
 
+            // Halo difuminado sutil del icono de la app activa recortado dentro de la isla
+            ClippingRectangle {
+                anchors { fill: parent; margins: 1 }
+                radius: height / 2
+                color: "transparent"
+                visible: EstiloPanel.profundidad && islaVentana.icono !== "" && iconoVentana.status === Image.Ready
+                MultiEffect {
+                    x: -24; width: 96; height: 96
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: iconoVentana
+                    blurEnabled: true; blur: 1; blurMax: 48
+                    saturation: .55; brightness: .12
+                    opacity: EstiloPanel.fondoClaro ? .14 : .22
+                }
+            }
+
             RowLayout {
                 id: filaVentana
                 anchors { left: parent.left; leftMargin: 8; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }

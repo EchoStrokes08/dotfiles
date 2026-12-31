@@ -48,26 +48,26 @@ Item {
         // Cuerpo: degradado atmosférico de arriba hacia abajo (nunca cóncavo)
         ShapePath {
             strokeWidth: 1
-            strokeColor: EstiloPanel.fondoClaro ? Qt.alpha("black", .10) : Qt.alpha(Paleta.texto, .11)
+            strokeColor: EstiloPanel.bordeFuerte
             fillGradient: LinearGradient {
                 x1: 0; y1: 0; x2: 0; y2: f.height
                 GradientStop {
                     position: 0
                     color: Qt.alpha(EstiloPanel.fondoClaro
                         ? Qt.tint(Paleta.fondo, Qt.alpha("white", .92))
-                        : Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, .055)), f.opacidad)
+                        : Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, .08)), f.opacidad)
                 }
                 GradientStop {
                     position: .42
                     color: Qt.alpha(EstiloPanel.fondoClaro
-                        ? Qt.tint(Paleta.fondo, Qt.alpha("white", .72))
+                        ? Qt.tint(Paleta.fondo, Qt.alpha("white", .76))
                         : Paleta.fondo, f.opacidad)
                 }
                 GradientStop {
                     position: 1
                     color: Qt.alpha(EstiloPanel.fondoClaro
                         ? Paleta.fondo
-                        : Qt.tint(Paleta.fondo, Qt.alpha("black", .14)), Math.min(1, f.opacidad + .04))
+                        : Qt.tint(Paleta.fondo, Qt.alpha("black", .18)), Math.min(1, f.opacidad + .06))
                 }
             }
             PathRectangle { x: .5; y: .5; width: f.width - 1; height: f.height - 1; radius: f.radio }
@@ -77,11 +77,11 @@ Item {
             strokeWidth: 0
             strokeColor: "transparent"
             fillGradient: RadialGradient {
-                centerX: f.width * .14; centerY: -f.height * .08
-                centerRadius: Math.max(260, Math.min(f.width, 960) * .68)
+                centerX: f.width * .12; centerY: -f.height * .06
+                centerRadius: Math.max(280, Math.min(f.width, 960) * .74)
                 focalX: centerX; focalY: centerY
-                GradientStop { position: 0;   color: Qt.alpha(f.acento, f.luces ? (EstiloPanel.fondoClaro ? .035 : .055) : 0) }
-                GradientStop { position: .48; color: Qt.alpha(f.acento, f.luces ? (EstiloPanel.fondoClaro ? .012 : .018) : 0) }
+                GradientStop { position: 0;   color: Qt.alpha(f.acento, f.luces ? (EstiloPanel.fondoClaro ? .08 : .14) : 0) }
+                GradientStop { position: .45; color: Qt.alpha(f.acento, f.luces ? (EstiloPanel.fondoClaro ? .025 : .04) : 0) }
                 GradientStop { position: 1;   color: "transparent" }
             }
             PathRectangle { x: 1; y: 1; width: f.width - 2; height: f.height - 2; radius: Math.max(0, f.radio - 1) }
@@ -92,17 +92,17 @@ Item {
             strokeColor: "transparent"
             fillGradient: RadialGradient {
                 centerX: f.width * .92; centerY: f.height * 1.04
-                centerRadius: Math.max(220, Math.min(f.width, 860) * .58)
+                centerRadius: Math.max(240, Math.min(f.width, 860) * .64)
                 focalX: centerX; focalY: centerY
-                GradientStop { position: 0;   color: Qt.alpha(f.acento2, f.luces ? (EstiloPanel.fondoClaro ? .025 : .035) : 0) }
-                GradientStop { position: .52; color: Qt.alpha(f.acento2, f.luces ? (EstiloPanel.fondoClaro ? .008 : .010) : 0) }
+                GradientStop { position: 0;   color: Qt.alpha(f.acento2, f.luces ? (EstiloPanel.fondoClaro ? .06 : .10) : 0) }
+                GradientStop { position: .50; color: Qt.alpha(f.acento2, f.luces ? (EstiloPanel.fondoClaro ? .018 : .03) : 0) }
                 GradientStop { position: 1;   color: "transparent" }
             }
             PathRectangle { x: 1; y: 1; width: f.width - 2; height: f.height - 2; radius: Math.max(0, f.radio - 1) }
         }
     }
 
-    // Filo especular superior
+    // Filo especular prismático superior
     Rectangle {
         visible: f.luces
         x: f.radio * .75; y: 1
@@ -110,8 +110,9 @@ Item {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0;   color: "transparent" }
-            GradientStop { position: .28; color: Qt.tint(EstiloPanel.brilloSuperior, Qt.alpha(f.acento, .18)) }
-            GradientStop { position: .72; color: EstiloPanel.brilloSuperior }
+            GradientStop { position: .22; color: Qt.alpha(f.acento, .45) }
+            GradientStop { position: .50; color: EstiloPanel.brilloSuperior }
+            GradientStop { position: .78; color: Qt.alpha(f.acento2, .38) }
             GradientStop { position: 1;   color: "transparent" }
         }
     }

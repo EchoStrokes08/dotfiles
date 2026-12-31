@@ -146,7 +146,7 @@ WlSessionLockSurface {
                 }
                 Text {
                     text: Qt.formatTime(reloj.date, "mm")
-                    color: Qt.alpha(escena.claro, .90)
+                    color: Qt.tint(escena.claro, Qt.alpha(escena.reflejo, .48))
                     topPadding: -Math.round(cifras.tam * .18)
                     bottomPadding: -Math.round(cifras.tam * .15)
                     font {
@@ -257,7 +257,7 @@ WlSessionLockSurface {
                 FondoPanel {
                     anchors.fill: parent
                     radio: EstiloPanel.rPanel
-                    opacidad: 0.94
+                    opacidad: EstiloPanel.opacidadPanel
                 }
                 ColumnLayout {
                     id: formulario

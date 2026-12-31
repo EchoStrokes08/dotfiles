@@ -81,7 +81,7 @@ def paleta(modo, variante, imagen, fijo=None):
     p.update(fondo="#f5f6f8" if claro else "#121519", texto="#262c35" if claro else "#edf0f5",
              seleccion="#dce1e8" if claro else "#2b323c", gris="#586271" if claro else "#aab3c0")
     if modo == "wallpaper" and not fijo:
-        datos = json.loads(comando(["matugen", "--dry-run", "--json", "hex", "--prefer", "saturation", "-m",
+        datos = json.loads(comando(["matugen", "--dry-run", "--json", "hex", "--type", "scheme-fidelity", "--prefer", "saturation", "-m",
                                     "light" if claro else "dark", "image", str(imagen)]))["colors"]
         p["acento"] = datos["primary"]["default"]["color"]
         p["acento2"] = datos["tertiary"]["default"]["color"]
@@ -96,8 +96,8 @@ def paleta(modo, variante, imagen, fijo=None):
 def renderizar(p, variante):
     claro = variante == "claro"
     roles = {"surface": p["fondo"], "on_surface": p["texto"], "outline": p["gris"],
-             "surface_container_lowest": "#ffffff" if claro else "#0c0f13",
-             "surface_container": "#eef0f4" if claro else "#191d24",
+             "surface_container_lowest": "#ffffff" if claro else "#0d1016",
+             "surface_container": "#eef0f4" if claro else "#1a1f29",
              "surface_container_highest": p["seleccion"], "primary": p["acento"],
              "tertiary": p["acento2"], "secondary": p["acento2"], "secondary_fixed_dim": p["acento2"],
              "tertiary_fixed_dim": p["acento2"], "error": p["peligro"], "on_primary": p["sobreAcento"]}
