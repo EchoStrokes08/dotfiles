@@ -59,12 +59,19 @@ grub_asegurar_flag() {
 }
 
 grub_reemplazar_kv() {
-    local clave=$1 valor=$2
-    if grep -qE "(^|[[:space:]])${clave}=" <<<"$NEW_GRUB_CMD"; then
-        NEW_GRUB_CMD=$(echo "$NEW_GRUB_CMD" | sed -E "s|(^|[[:space:]])${clave}=[^[:space:]]+|\1${clave}=${valor}|g")
-    else
-        NEW_GRUB_CMD="$NEW_GRUB_CMD ${clave}=${valor}"
+    local clave=$1 valor=$2 actualizado="" tok encontrado=0
+    for tok in $NEW_GRUB_CMD; do
+        if [[ "$tok" == "${clave}="* ]]; then
+            actualizado+="${actualizado:+ }${clave}=${valor}"
+            encontrado=1
+        else
+            actualizado+="${actualizado:+ }${tok}"
+        fi
+    done
+    if [ "$encontrado" = 0 ]; then
+        actualizado+="${actualizado:+ }${clave}=${valor}"
     fi
+    NEW_GRUB_CMD="$actualizado"
 }
 
 # ── 1. Locale completo y reparación de /etc/locale.conf ─────────────────
@@ -696,7 +703,7 @@ fi
 # Aplicar cambios consolidados a GRUB una sola vez
 if [ -r /etc/default/grub ]; then
     NEW_GRUB_CMD=$(echo "$NEW_GRUB_CMD" | xargs)
-    if [ "$NEW_GRUB_CMD" != "$CUR_GRUB_CMD" ]; then
+    if [ -n "$NEW_GRUB_CMD" ] && [ "$NEW_GRUB_CMD" != "$CUR_GRUB_CMD" ]; then
         if [ "$SIMULAR" = 1 ]; then
             printf '  %s[simular]%s GRUB_CMDLINE_LINUX_DEFAULT="%s"\n' "$B" "$R" "$NEW_GRUB_CMD"
         else
