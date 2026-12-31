@@ -139,6 +139,8 @@ flock -w 8 9 || exit 1
 potencia_gestiona_gpu() {
     [ -r "$potencia_estado" ] && grep -qx 'gpu_gestionada=1' "$potencia_estado" 2>/dev/null || return 1
     if [ -n "${JUEGO_POTENCIA_ESTADO:-}" ]; then return 0; fi
+    # Si el servicio instalado tiene ProtectHome=yes, systemd oculta /run/user y nunca verá juego-activo.
+    if grep -qx 'ProtectHome=yes' /etc/systemd/system/juego-potencia.service 2>/dev/null; then return 1; fi
     systemctl is-active --quiet juego-potencia.service 2>/dev/null && return 0
     local mtime ahora
     mtime=$(stat -c %Y "$potencia_estado" 2>/dev/null) || return 1

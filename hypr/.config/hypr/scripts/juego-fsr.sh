@@ -75,6 +75,13 @@ print(int(m["width"]), int(m["height"]), 1 if m.get("vrr") else 0)' 2>/dev/null 
     if [[ "$vrr" == 1 || ( "$vrr" == auto && "${MON_VRR:-0}" == 1 ) ]]; then
         extras+=(--adaptive-sync)
     fi
+    # gamescope con cap_sys_nice (AT_SECURE=1) hace que ld.so borre LD_PRELOAD (Steam Overlay).
+    # Se limpia antes de gamescope y se reinyecta tras «--» solo para el juego.
+    if [[ -n "${LD_PRELOAD:-}" ]]; then
+        preload="$LD_PRELOAD"
+        exec env -u LD_PRELOAD "$gamescope_bin" -w "${res%x*}" -h "${res#*x}" -W "${W:-1920}" -H "${H:-1080}" "${extras[@]}" \
+            -F fsr -f -- env "LD_PRELOAD=$preload" gamemoderun "$@"
+    fi
     exec "$gamescope_bin" -w "${res%x*}" -h "${res#*x}" -W "${W:-1920}" -H "${H:-1080}" "${extras[@]}" \
         -F fsr -f -- gamemoderun "$@"
 fi

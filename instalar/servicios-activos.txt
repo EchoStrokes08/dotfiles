@@ -40,6 +40,8 @@ gnome-keyring-daemon.socket
 limpiar-cache.timer
 orion-descargas.path
 orion-descargas.timer
+orion-fsr.path
+orion-fsr.timer
 p11-kit-server.socket
 pipewire-pulse.socket
 pipewire.socket

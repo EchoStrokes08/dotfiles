@@ -184,6 +184,18 @@ else echo "$*" >> "$REGISTRO"; fi''')
         self.assertIn("--rt", args)
         self.assertNotIn("--adaptive-sync", args)
 
+    def test_fsr_preserva_ld_preload_tras_gamescope(self):
+        self.mock("gamescope", 'printf "%s\\n" "$@" > "$PERFIL_PRUEBA"; printf "%s" "${LD_PRELOAD-UNSET}" > "$PERFIL_PRUEBA.env"')
+        self.mock("hyprctl", '''echo '[{"focused": true, "width": 1920, "height": 1080, "vrr": false}]' ''')
+        r = subprocess.run(["bash", str(FSR), "juego"],
+                           env={**self.env, "FSR_RES": "1280x720", "FSR_RT": "0",
+                                "LD_PRELOAD": "/ruta/gameoverlayrenderer.so"},
+                           capture_output=True, timeout=5)
+        self.assertEqual(r.returncode, 0)
+        args = self.perfil.read_text().splitlines()
+        self.assertEqual(args[-5:], ["--", "env", "LD_PRELOAD=/ruta/gameoverlayrenderer.so", "gamemoderun", "juego"])
+        self.assertEqual((self.base / "perfil.env").read_text(), "UNSET")
+
     def test_fsr_rechaza_opciones_invalidas(self):
         for extra in ({"FSR_TEARING": "2"}, {"FSR_SHARPNESS": "21"}, {"FSR_SHARPNESS": "abc"},
                       {"FSR_RT": "si"}, {"FSR_VRR": "talvez"}):
