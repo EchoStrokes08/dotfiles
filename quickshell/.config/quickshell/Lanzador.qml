@@ -9,18 +9,19 @@
 //   recordar 20m entregar el taller · recordar 18:30 …     recordatorio (ver Recordatorios.qml)
 //   evento mañana 15:00 dentista · tarea 20/11 informe     a tu Google Calendar / Tasks (ver Eventos.qml)
 //   v texto   ventanas abiertas → ir a ella          n texto   buscar en tus notas → abrir en esa línea
-//   c texto   historial del portapapeles → copiar    t texto   pestañas abiertas de Firefox
+//   c texto   historial del portapapeles → copiar    t texto   pestañas abiertas de Opera GX
 //   p nombre  contraseñas (Bitwarden/pass) → escribirla donde esté el cursor
 //   ia pregunta   asistente local (ollama)           nota texto   apuntar una línea en notas.md
-//   d texto   DENTRO de PDF, Word y apuntes          h texto   historial de Firefox
+//   d texto   DENTRO de PDF, Word y apuntes          h texto   historial de Opera GX
 //   a texto   atajos de teclado                      l texto   línea de tiempo (dónde viste algo y cuándo)
+//   cmd texto historial de terminal (Atuin)          cod texto buscar en tu código (ripgrep)
 //   s texto   ajustes: «s claro», «s lectura», «s regla programar»… → Enter lo aplica
 //   b texto   todo a la vez. Sin prefijo, con 3+ letras, también salen debajo de las apps (búsqueda universal)
 //   pl texto  plantillas de texto → Enter la copia con fecha y hora (también salen sin prefijo con 3+ letras)
 //   el nombre de un proyecto (o «proyecto», «retomar») → Enter lo retoma: apps, espacios y siguiente paso
 // Mesa y Flujo son modos del lanzador: proyectos, plantillas y rutinas salen aquí; sus paneles se abren
 // con las acciones «Mesa de trabajo», «Guardar proyecto»…
-//   (v, n, c, t, p, d, h, a, l y b los resuelve ~/.config/hypr/scripts/buscar.py)
+//   (v, n, c, t, p, d, h, a, l, cmd, cod y b los resuelve ~/.config/hypr/scripts/buscar.py)
 // Teclas: ↑↓ / Tab moverse · Enter elegir · Esc o clic fuera cierra.
 // Las apps que más abres suben (contador en ~/.local/state/quickshell/lanzador.json).
 import QtQuick
@@ -176,7 +177,7 @@ PanelWindow {
         { n: "Empezar a descansar", d: "Rutina: apps de descanso", i: 0xF04B2, k: "rutina descansar descanso pausa", c: scripts + "mesa.py rutina descansar" },
         { n: "Guardar proyecto", d: "Guardar las apps abiertas y el siguiente paso para retomarlo luego", i: 0xF0193, k: "proyecto guardar continuidad memoria", ref: {tipo:"proyecto",id:""} },
         { n: "Perfiles y privacidad", d: "Centro de control › Más: checkpoints, privacidad, diagnóstico y replay", i: 0xF03D8, k: "perfil sistema avanzado checkpoint diagnostico", c: "qs ipc call centroEscritorio toggle" },
-        { n: "Modo juego",              d: "Sin efectos ni notificaciones · SUPER+SHIFT+G", i: 0xF0297, k: "game",                c: "hyprctl dispatch 'modo_juego.alternar() or hl.dsp.no_op()'" },
+        { n: "Modo juego",              d: "Panel de juegos, rendimiento, biblioteca y procesos · SUPER+ALT+G", i: 0xF0297, k: "game gaming fps juegos procesos optimizar rendimiento", c: "qs ipc call modojuego toggle" },
         { n: "Concentración",           d: "Temporizador con No molestar · SUPER+SHIFT+F", i: 0xF04FE, k: "pomodoro foco",        c: "qs ipc call menu concentracion" },
         { n: "Cambiar colores",         d: "Ayu ↔ colores del wallpaper · SUPER+SHIFT+T",  i: 0xF03D8, k: "tema paleta",          c: scripts + "tema.sh alternar" },
         { n: "Wallpapers",              d: "Elegir fondo · SUPER+SHIFT+W",                 i: 0xF0E09, k: "fondo",                c: "qs ipc call wallpapers toggle" },
@@ -303,11 +304,13 @@ PanelWindow {
     }
     // Búsquedas que resuelve un script (buscar.py): ventanas, notas, portapapeles, pestañas y contraseñas
     readonly property var externosTipos: ({ v: ["ventanas", "Ventanas abiertas", 0xF05AF], n: ["notas", "Buscar en tus notas", 0xF039A],
-                                            c: ["portapapeles", "Historial del portapapeles", 0xF0147], t: ["pestanas", "Pestañas de Firefox", 0xF0239],
+                                            c: ["portapapeles", "Historial del portapapeles", 0xF0147], t: ["pestanas", "Pestañas de Opera GX", 0xF0239],
                                             p: ["claves", "Contraseñas", 0xF030B], d: ["documentos", "Dentro de tus documentos", 0xF0219],
-                                            h: ["historial", "Historial de Firefox", 0xF02DA], a: ["atajos", "Atajos de teclado", 0xF030C],
+                                            h: ["historial", "Historial de Opera GX", 0xF02DA], a: ["atajos", "Atajos de teclado", 0xF030C],
                                             l: ["linea", "Tu línea de tiempo", 0xF0954], b: ["todo", "Búsqueda universal", 0xF0349],
-                                            s: ["ajustes", "Ajustes: aplicar una opción", 0xF0493] })
+                                            s: ["ajustes", "Ajustes: aplicar una opción", 0xF0493],
+                                            cmd: ["comandos", "Historial de terminal (Atuin)", 0xF018D],
+                                            cod: ["codigo", "Buscar en tu código (ripgrep)", 0xF0174] })
     property var externos: []
     property string externosDe: ""       // texto para el que valen los resultados
     Process {
@@ -788,7 +791,7 @@ PanelWindow {
                         const todos = [["=", "calcular"], ["g", "web"], ["/", "archivos"], ["v", "ventanas"], ["c", "copiado"], ["pl", "plantillas"],
                                        ["recordar", "recordatorio"], ["evento", "calendario"], [":", "emoji"], ["n", "notas"], ["d", "documentos"],
                                        ["t", "pestañas"], ["h", "historial"], ["p", "contraseñas"], ["a", "atajos"], ["l", "línea de tiempo"],
-                                       ["s", "ajustes"], ["!", "avisos"], ["ia", "preguntar"], ["nota", "apuntar"], ["b", "todo"]];
+                                       ["cmd", "comandos"], ["cod", "código"], ["s", "ajustes"], ["!", "avisos"], ["ia", "preguntar"], ["nota", "apuntar"], ["b", "todo"]];
                         return ventana.todosPrefijos ? todos : todos.slice(0, 6).concat([["+", "más"]]);
                     }
                     Rectangle {

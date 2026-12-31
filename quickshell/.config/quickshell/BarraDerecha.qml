@@ -470,13 +470,17 @@ RowLayout {
                 }
             }
         }
-        visible: activo                // solo mientras está activo; se enciende con SUPER+SHIFT+G o solo con un juego
+        visible: true                  // siempre accesible: clic abre el panel Modo Juego
         gestorAyuda: ayuda
         tamIcono: 16
         icono: derecha.g(0xF0297)
         color: activo ? Paleta.acento : Paleta.gris
-        ayuda: ayudaTexto
-        onClic: Hyprland.dispatch("modo_juego.alternar() or hl.dsp.no_op()")
+        ayuda: (activo ? ayudaTexto : "Modo Juego · panel de rendimiento, biblioteca y procesos")
+             + "\nClic: abrir panel (SUPER+ALT+G) · Clic derecho: alternar rápido (SUPER+SHIFT+G)"
+        onClic: (b) => {
+            if (b === Qt.RightButton) Hyprland.dispatch("modo_juego.alternar() or hl.dsp.no_op()");
+            else derecha.ejecutar("qs ipc call modojuego toggle");
+        }
     }
 
     DivisorBarra {}

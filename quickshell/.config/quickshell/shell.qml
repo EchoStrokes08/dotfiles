@@ -48,6 +48,7 @@ ShellRoot {
     Loader { id: loaderNota; active: false; source: "NotaRapida.qml" }
     Loader { id: loaderMesa; active: false; source: "Mesa.qml" }
     Loader { id: loaderFlujo; active: false; source: "Flujo.qml" }
+    Loader { id: loaderModoJuego; active: false; source: "ModoJuego.qml" }
     Resumen { id: resumen }
     Loader { id: loaderBrujula; active: false; source: "Brujula.qml" }
     Loader { id: loaderMovil; active: false; source: "Movil.qml" }
@@ -310,6 +311,7 @@ ShellRoot {
         function toggle(): void { const a = loaderAgente.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderAgente).abierto = true; }
         function memoria(): void { cerrarTodo(); const ag = cargar(loaderAgente); ag.verMemoria = true; ag.abierto = true; }
         function preguntar(texto: string): void { cerrarTodo(); cargar(loaderAgente).abrirYPreguntar(texto); }
+        function analizarImagen(ruta: string, pregunta: string): void { cerrarTodo(); cargar(loaderAgente).abrirConImagen(ruta, pregunta); }
         function estado(): string {
             const ag = loaderAgente.item;
             return JSON.stringify({ abierto: ag?.abierto ?? false, pensando: ag?.pensando ?? false, listo: ag?.listo ?? false, mensajes: ag?.mensajes.length ?? 0 });
@@ -326,6 +328,26 @@ ShellRoot {
         function estado(): string {
             const mv = loaderMovil.item;
             return JSON.stringify({ abierto: mv?.abierto ?? false, conectado: mv?.d?.conectado ?? false, avisos: mv?.d?.notificaciones?.length ?? 0 });
+        }
+    }
+
+    IpcHandler {
+        target: "modojuego"
+        function toggle(): void {
+            const a = loaderModoJuego.item?.abierto ?? false;
+            cerrarTodo();
+            if (!a) cargar(loaderModoJuego).abrir("resumen");
+        }
+        function abrir(pagina: string): void {
+            cerrarTodo();
+            cargar(loaderModoJuego).abrir(pagina);
+        }
+        function cerrar(): void {
+            if (loaderModoJuego.item) loaderModoJuego.item.abierto = false;
+        }
+        function estado(): string {
+            const mj = loaderModoJuego.item;
+            return JSON.stringify({ abierto: mj?.abierto ?? false, pagina: mj?.pagina ?? 0, activo: mj?.activo ?? false });
         }
     }
 
@@ -368,6 +390,7 @@ ShellRoot {
         if (loaderBrujula.item) loaderBrujula.item.abierto = false;
         if (loaderFlujo.item) loaderFlujo.item.abierto = false;
         if (loaderMesa.item) loaderMesa.item.abierto = false;
+        if (loaderModoJuego.item) loaderModoJuego.item.abierto = false;
         lanzador.abierto = false; centro.abierto = false;
         if (loaderApagado.item) loaderApagado.item.abierto = false;
         if (loaderWallpapers.item) loaderWallpapers.item.abierto = false;

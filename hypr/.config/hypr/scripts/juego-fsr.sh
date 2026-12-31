@@ -13,6 +13,36 @@
 #   FSR_OVERLAY=0|1       Steam Overlay vía LD_PRELOAD (1 = activo, 0 = desactivado para más FPS)
 #   FSR_HUD=0|1           MangoHud / mangoapp (1 = mostrar FPS/frametimes/temps si está instalado)
 set -uo pipefail
+
+# Cargar overrides persistentes del panel Modo Juego sin usar `source` arbitrario.
+# Precedencia: 1) perfil específico juegos/<SteamAppId>.env (si existe),
+#              2) variables pasadas explícitamente al lanzar,
+#              3) perfil global modo-juego.env, 4) valores por defecto.
+if [[ "${ORION_JUEGO_SIN_PERFIL:-0}" != 1 ]]; then
+    _orion_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/orion"
+    _cargar_env_seguro() {
+        local archivo=$1 sobrescribir=$2 linea clave valor
+        [ -r "$archivo" ] || return 0
+        while IFS= read -r linea || [ -n "$linea" ]; do
+            linea=${linea%%#*}
+            [[ "$linea" == *=* ]] || continue
+            clave=${linea%%=*}; clave=${clave//[[:space:]]/}
+            valor=${linea#*=}; valor=${valor#"${valor%%[![:space:]]*}"}; valor=${valor%"${valor##*[![:space:]]}"}
+            case "$clave" in
+                FSR_RES|FSR_FPS|FSR_TEARING|FSR_SHARPNESS|FSR_RT|FSR_VRR|FSR_OVERLAY|FSR_HUD)
+                    if [[ "$sobrescribir" == 1 || -z "${!clave+x}" ]]; then
+                        printf -v "$clave" '%s' "$valor"
+                    fi ;;
+            esac
+        done < "$archivo"
+    }
+    _cargar_env_seguro "$_orion_cfg/modo-juego.env" 0
+    _steam_appid="${SteamAppId:-${STEAM_COMPAT_APP_ID:-}}"
+    if [[ "$_steam_appid" =~ ^[1-9][0-9]*$ ]]; then
+        _cargar_env_seguro "$_orion_cfg/juegos/${_steam_appid}.env" 1
+    fi
+fi
+
 res="${FSR_RES:-1280x720}"
 fps="${FSR_FPS:-0}"
 tearing="${FSR_TEARING:-1}"

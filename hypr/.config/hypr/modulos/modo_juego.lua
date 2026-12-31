@@ -2,6 +2,7 @@
 local c = require("modulos.escritorio")
 _G.modo_juego = { alternar = c.alternar_juego, activo = c.juego_activo }
 hl.bind(require("modulos.programas").mainMod .. " + SHIFT + G", c.alternar_juego)
+hl.bind(require("modulos.programas").mainMod .. " + ALT + G", hl.dsp.exec_cmd("qs ipc call modojuego toggle"))
 hl.on("window.open", function(w)
     if w then c.ventanas_cambiaron() end
 end)

@@ -12,11 +12,13 @@ umask 077
 run="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 estado="$run/juego-energia.perfil"
 congeladas="$run/juego-congeladas"
+pids_pausados="$run/juego-pids-pausados"
 inhibidor="$run/juego-inhibidor.pid"
 pregunta="$run/juego-pregunta"
 split_lock_estado="$run/juego-energia.split_lock"
 potencia_estado="${JUEGO_POTENCIA_ESTADO:-/run/juego-potencia.estado}"
 power_supply_dir="${POWER_SUPPLY_DIR:-/sys/class/power_supply}"
+orion_modo_env="${ORION_MODO_JUEGO_ENV:-${XDG_CONFIG_HOME:-$HOME/.config}/orion/modo-juego.env}"
 gpu=""
 for d in /sys/class/drm/card[0-9]*; do
     [ -e "$d/device/power_dpm_force_performance_level" ] && { gpu="${d##*card}"; break; }
@@ -273,14 +275,28 @@ congelar() {  # $@ = unidades (scopes o services)
     for u in "$@"; do systemctl --user freeze "$u" 2>/dev/null && echo "$u" >> "$congeladas"; done
 }
 congelar_spotify() {  # si estás escuchando música, se respeta
+    [ "$(leer_kv "$orion_modo_env" AUTO_CONGELAR_SPOTIFY || echo 1)" = "0" ] && return 0
     [ "$(timeout 2 playerctl -p spotify status 2>/dev/null)" = Playing ] && return 0
     mapfile -t s < <(scopes 'app-flatpak-com.spotify.Client-*')
     congelar "${s[@]}"
 }
 congelar_syncthing() {
+    [ "$(leer_kv "$orion_modo_env" AUTO_CONGELAR_SYNCTHING || echo 1)" = "0" ] && return 0
     if systemctl --user is-active --quiet syncthing.service 2>/dev/null; then
         congelar syncthing.service
     fi
+}
+congelar_navegadores() {  # opcional (AUTO_CONGELAR_NAVEGADORES=1); respeta si hay audio en reproducción
+    [ "$(leer_kv "$orion_modo_env" AUTO_CONGELAR_NAVEGADORES || echo 0)" = "1" ] || return 0
+    [ "$(timeout 2 playerctl -p chromium,firefox,opera status 2>/dev/null)" = Playing ] && return 0
+    local pids pid
+    mapfile -t pids < <(pgrep -u "$(id -u)" -x 'opera|firefox' 2>/dev/null || true)
+    for pid in "${pids[@]}"; do
+        [[ $pid =~ ^[0-9]+$ ]] || continue
+        if kill -STOP "$pid" 2>/dev/null; then
+            echo "$pid" >> "$pids_pausados"
+        fi
+    done
 }
 preguntar_whatsapp() {  # en segundo plano: el juego arranca sin esperar la respuesta
     local salida id accion pid i=0
@@ -319,11 +335,20 @@ cancelar_pregunta() {
     rm -f "$pregunta"
 }
 descongelar() {
-    local u
+    local u pid
     [ -r "$congeladas" ] && while read -r u; do systemctl --user thaw "$u" 2>/dev/null; done < "$congeladas"
     rm -f "$congeladas"
+    if [ -r "$pids_pausados" ]; then
+        while read -r pid; do
+            [[ $pid =~ ^[0-9]+$ ]] && kill -CONT "$pid" 2>/dev/null
+        done < "$pids_pausados"
+        rm -f "$pids_pausados"
+    fi
 }
 easyeffects_bypass() {  # 1 = efectos apagados (el sonido sigue pasando), 2 = efectos otra vez
+    if [ "$1" = "1" ] && [ "$(leer_kv "$orion_modo_env" AUTO_EASYEFFECTS_BYPASS || echo 1)" = "0" ]; then
+        return 0
+    fi
     pgrep -x easyeffects >/dev/null && timeout 3 easyeffects -b "$1" >/dev/null 2>&1
 }
 case "${1:-}" in
@@ -343,6 +368,7 @@ case "${1:-}" in
         [ "$origen" = escritorio ] && priorizar_juegos
         congelar_syncthing
         congelar_spotify
+        congelar_navegadores
         cancelar_pregunta
         preguntar_whatsapp 9>&- </dev/null >/dev/null 2>&1 &
         echo $! > "$pregunta"

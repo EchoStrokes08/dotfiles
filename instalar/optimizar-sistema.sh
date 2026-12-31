@@ -207,6 +207,7 @@ if [ -r /etc/default/grub ]; then
     for flag in \
         "amd_pstate=active" \
         "amdgpu.ppfeaturemask=0xffffffff" \
+        "zswap.enabled=0" \
         "nowatchdog" \
         "nmi_watchdog=0" \
         "lsm=landlock,lockdown,yama,integrity,apparmor,bpf"; do
@@ -256,33 +257,36 @@ fi
 
 escribir /etc/ananicy.d/99-orion.rules <<'EOF'
 # Prioridades personalizadas para escritorio fluido, juegos y compilación en segundo plano (ORION).
+# Sin type=LowLatency_RT/Game para evitar que 00-types.types de cachyos-ananicy-rules sobrescriba los nice.
 # Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
-{ "name": "Hyprland", "type": "LowLatency_RT", "nice": -5 }
-{ "name": "qs", "type": "LowLatency_RT", "nice": -3 }
+{ "name": "Hyprland", "nice": -5 }
+{ "name": "qs", "nice": -3 }
 { "name": "pipewire", "type": "LowLatency_RT", "nice": -11 }
 { "name": "pipewire-pulse", "type": "LowLatency_RT", "nice": -11 }
 { "name": "wireplumber", "type": "LowLatency_RT", "nice": -11 }
-{ "name": "easyeffects", "type": "LowLatency_RT", "nice": -5 }
+{ "name": "easyeffects", "nice": -5 }
 # Juegos y capas Proton/gamescope: máxima prioridad en CPU/IO
-{ "name": "gamescope", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
-{ "name": "gamescope-wl", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
-{ "name": "wineserver", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
-{ "name": "wine64-preloader", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
-{ "name": "wine-preloader", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
-{ "name": "reaper", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
-{ "name": "GeometryDash.exe", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
-{ "name": "ItTakesTwo.exe", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
-{ "name": "OLGame.exe", "type": "Game", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
-# Evita que hijos de Hyprland hereden nice -5 y compitan con juegos
+{ "name": "gamescope", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "gamescope-wl", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "wineserver", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "wine64-preloader", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "wine-preloader", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "reaper", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "GeometryDash.exe", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "ItTakesTwo.exe", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+{ "name": "OLGame.exe", "nice": -10, "ioclass": "best-effort", "ionice": 0 }
+# Evita que apps de escritorio y navegadores compitan con juegos
 { "name": "opera", "nice": 0 }
 { "name": "firefox", "nice": 0 }
 { "name": "vesktop", "nice": 0 }
-{ "name": "zapzap", "nice": 0 }
+{ "name": "zapzap", "nice": 5 }
+{ "name": "QtWebEngineProc", "nice": 5 }
+{ "name": "spotify", "nice": 0 }
 { "name": "electron", "nice": 0 }
 { "name": "kdeconnectd", "nice": 0 }
 { "name": "udiskie", "nice": 0 }
 # Tareas en segundo plano que no deben robar CPU/IO durante partidas
-{ "name": "steamwebhelper", "type": "BG_CPUIO" }
+{ "name": "steamwebhelper", "type": "BG_CPUIO", "nice": 15 }
 { "name": "fossilize_replay", "type": "BG_CPUIO" }
 { "name": "syncthing", "type": "BG_CPUIO" }
 { "name": "cc1plus", "type": "BG_CPUIO" }
@@ -411,7 +415,42 @@ fs.protected_hardlinks = 1
 fs.protected_symlinks = 1
 fs.suid_dumpable = 0
 EOF
+# Elimina 99-vm-zram.conf duplicado (sus 4 claves ya viven en 99-orion-rendimiento.conf)
+if [ -f /etc/sysctl.d/99-vm-zram.conf ]; then
+    run sudo rm -f /etc/sysctl.d/99-vm-zram.conf && ok "eliminado /etc/sysctl.d/99-vm-zram.conf duplicado"
+fi
 run sudo sysctl --system >/dev/null && ok "sysctl aplicado (BBR, buffers 16M, seguridad kernel, zram)"
+
+# Estabilidad Bluetooth en MediaTek MT7921: desactiva autosuspend de btusb
+escribir /etc/modprobe.d/99-orion-btusb.conf <<'EOF'
+# Evita microcortes y avisos "Missing completion reports" en MediaTek MT7921.
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+options btusb enable_autosuspend=n
+EOF
+
+# Tapa del portátil coherente con suspend-then-hibernate (evita drenar batería en s2idle)
+escribir /etc/systemd/logind.conf.d/99-orion-tapa.conf <<'EOF'
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+[Login]
+HandleLidSwitch=suspend-then-hibernate
+HandleLidSwitchExternalPower=suspend
+EOF
+
+# earlyoom: prioriza también Opera GX para evitar congelaciones
+if [ -f /etc/default/earlyoom ] && ! grep -q '|opera' /etc/default/earlyoom; then
+    escribir /etc/default/earlyoom <<'EOF'
+# earlyoom: si la RAM y la swap (zram) se acaban, cierra UN proceso antes de que el equipo se congele.
+EARLYOOM_ARGS="-m 5 -s 10 -r 3600 -n --avoid (^|/)(init|systemd|sddm|Hyprland|Xwayland|qs|kitty|zsh|pipewire|pipewire-pulse|wireplumber|hypridle|dbus-daemon|dbus-broker)$ --prefer (^|/)(Isolated.Web.Co|Web.Content|QtWebEngineProc|electron|code-oss|vesktop|zapzap|java|opera)$"
+EOF
+    run sudo systemctl restart earlyoom.service 2>/dev/null || true
+fi
+
+# Desactiva tailscaled del arranque si está deslogueado (~930 ms menos en boot + 75 MiB RAM)
+if systemctl is-enabled --quiet tailscaled.service 2>/dev/null; then
+    if command -v tailscale >/dev/null 2>&1 && tailscale status 2>&1 | grep -qi "logged out"; then
+        run sudo systemctl disable tailscaled.service && ok "tailscaled.service deshabilitado del arranque (está deslogueado)"
+    fi
+fi
 
 # Desactiva LLMNR (cierra puerto 5355) en systemd-resolved
 RES_CONF=/etc/systemd/resolved.conf.d/dns-cifrado.conf
@@ -640,6 +679,22 @@ else
     ok "/etc/fstab sin cambios ($FS_RAIZ)"
 fi
 
+# /boot bajo demanda (automount): saca boot.mount de la cadena crítica del arranque (~320 ms)
+if grep -qE '[[:space:]]/boot[[:space:]]+vfat[[:space:]]' /etc/fstab && ! grep -qE '[[:space:]]/boot[[:space:]]+vfat[[:space:]]+.*x-systemd\.automount' /etc/fstab; then
+    if [ "$SIMULAR" = 1 ]; then
+        printf '  %s[simular]%s /etc/fstab: añadir noauto,x-systemd.automount a /boot\n' "$B" "$R"
+    else
+        [ -f /etc/fstab.bak-orion ] || sudo cp /etc/fstab /etc/fstab.bak-orion
+        sudo sed -i -E 's|^([^#]*[[:space:]]/boot[[:space:]]+vfat[[:space:]]+rw,)relatime|\1relatime,noauto,x-systemd.automount|' /etc/fstab
+        if sudo findmnt --verify --tab-file /etc/fstab >/dev/null 2>&1; then
+            ok "/etc/fstab actualizado (/boot con automount verificado)"
+        else
+            err "findmnt --verify falló al añadir automount a /boot; restaurando respaldo"
+            sudo cp /etc/fstab.bak-orion /etc/fstab
+        fi
+    fi
+fi
+
 # ── 6. Hibernación real en ext4 (/swapfile 16 GiB, pri=1) ───────────────
 paso "6. Hibernación funcional ($FS_RAIZ)"
 if [ "$FS_RAIZ" = "ext4" ]; then
@@ -807,7 +862,7 @@ fi
 # ── 9. Limpieza quirúrgica (solo con --limpiar) ─────────────────────────
 if [ "$LIMPIAR" = 1 ]; then
     paso "9. Limpieza quirúrgica y retirada de respaldo USB heredado"
-    CANDIDATOS=(wlogout hyprshot keyd restic)
+    CANDIDATOS=(wlogout hyprshot keyd)
     [ "$FS_RAIZ" = "ext4" ] && CANDIDATOS+=(grub-btrfs snapper snap-pac)
     if grep -q "AuthenticAMD" /proc/cpuinfo 2>/dev/null; then
         CANDIDATOS+=(intel-ucode)
@@ -828,6 +883,14 @@ if [ "$LIMPIAR" = 1 ]; then
         [[ " ${QUITAR[*]} " == *" intel-ucode "* ]] && GRUB_CAMBIO=1
     else
         ok "no había paquetes redundantes, intel-ucode ni -debug instalados"
+    fi
+
+    # Paquetes huérfanos
+    mapfile -t HUERFANOS < <(pacman -Qtdq 2>/dev/null || true)
+    if [ "${#HUERFANOS[@]}" -gt 0 ]; then
+        run sudo pacman -Rns --noconfirm "${HUERFANOS[@]}" && ok "huérfanos eliminados: ${HUERFANOS[*]}"
+    else
+        ok "no hay paquetes huérfanos"
     fi
 
     # Retirar restos del antiguo respaldo USB/restic a nivel sistema
@@ -864,7 +927,7 @@ if [ "$LIMPIAR" = 1 ]; then
     fi
 else
     paso "9. Limpieza quirúrgica (omitida)"
-    echo "  Ejecuta con --limpiar para quitar restic, intel-ucode, ryzen_smu/ryzenadj, restos USB, caché y coredumps."
+    echo "  Ejecuta con --limpiar para quitar huérfanos, intel-ucode, ryzen_smu/ryzenadj, restos USB, caché y coredumps."
 fi
 
 # Regenerar GRUB una sola vez si cambió cualquier parámetro o se quitó intel-ucode
