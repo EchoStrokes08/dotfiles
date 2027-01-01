@@ -36,6 +36,8 @@ esac''')
         self.mock("id", 'if [ "$1" = -nG ]; then echo oscar; else echo 1000; fi')
         self.mock("systemctl", "exit 0")
         self.mock("pgrep", "exit 1")
+        self.mock("playerctl", "exit 1")
+        self.mock("systemd-inhibit", 'trap "exit 0" TERM INT; while :; do sleep 0.2; done')
 
     def mock(self, nombre, cuerpo):
         ruta = self.bin / nombre
@@ -120,11 +122,20 @@ else echo "$*" >> "$REGISTRO"; fi''')
         self.assertIn("--user stop app-flatpak-com.rtosta.zapzap-1.scope", registro.read_text())
 
     def test_fin_del_juego_cancela_la_pregunta_y_cierra_el_aviso(self):
+        import time
         registro = self.whatsapp("pausar", espera="30")
         self.energia("inicio")
-        import time; time.sleep(0.3)
+        # Esperar a que notify-send publique el ID antes de cerrar el juego (evita carrera en CPU cargada)
+        for _ in range(60):
+            if any(p.read_text().strip().startswith("42") for p in self.runtime.glob("juego-pregunta.*")):
+                break
+            time.sleep(0.05)
         self.energia("fin")
         self.esperar_pregunta()
+        for _ in range(40):
+            if registro.exists() and "CloseNotification 42" in registro.read_text():
+                break
+            time.sleep(0.05)
         texto = registro.read_text() if registro.exists() else ""
         self.assertNotIn("freeze", texto)
         self.assertIn("CloseNotification 42", texto)

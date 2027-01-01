@@ -276,8 +276,9 @@ congelar() {  # $@ = unidades (scopes o services)
 }
 congelar_spotify() {  # si estás escuchando música, se respeta
     [ "$(leer_kv "$orion_modo_env" AUTO_CONGELAR_SPOTIFY || echo 1)" = "0" ] && return 0
-    [ "$(timeout 2 playerctl -p spotify status 2>/dev/null)" = Playing ] && return 0
     mapfile -t s < <(scopes 'app-flatpak-com.spotify.Client-*')
+    [ "${#s[@]}" -gt 0 ] || return 0
+    [ "$(timeout 2 playerctl -p spotify status 2>/dev/null)" = Playing ] && return 0
     congelar "${s[@]}"
 }
 congelar_syncthing() {
@@ -288,9 +289,10 @@ congelar_syncthing() {
 }
 congelar_navegadores() {  # opcional (AUTO_CONGELAR_NAVEGADORES=1); respeta si hay audio en reproducción
     [ "$(leer_kv "$orion_modo_env" AUTO_CONGELAR_NAVEGADORES || echo 0)" = "1" ] || return 0
-    [ "$(timeout 2 playerctl -p chromium,firefox,opera status 2>/dev/null)" = Playing ] && return 0
     local pids pid
     mapfile -t pids < <(pgrep -u "$(id -u)" -x 'opera|firefox' 2>/dev/null || true)
+    [ "${#pids[@]}" -gt 0 ] || return 0
+    [ "$(timeout 2 playerctl -p chromium,firefox,opera status 2>/dev/null)" = Playing ] && return 0
     for pid in "${pids[@]}"; do
         [[ $pid =~ ^[0-9]+$ ]] || continue
         if kill -STOP "$pid" 2>/dev/null; then
@@ -303,6 +305,15 @@ preguntar_whatsapp() {  # en segundo plano: el juego arranca sin esperar la resp
     mapfile -t z < <(scopes 'app-flatpak-com.rtosta.zapzap-*')
     [ "${#z[@]}" -gt 0 ] && command -v notify-send >/dev/null || return 0
     salida=$(mktemp "$run/juego-pregunta.XXXXXX") || return 0
+    pid=""
+    cerrar_aviso() {
+        id=$(head -n1 "$salida" 2>/dev/null)
+        [[ $id =~ ^[0-9]+$ ]] && timeout 2 gdbus call --session --dest org.freedesktop.Notifications \
+            --object-path /org/freedesktop/Notifications \
+            --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null 2>&1
+        [ -n "$pid" ] && kill "$pid" 2>/dev/null
+    }
+    trap 'cerrar_aviso; rm -f "$salida"; exit 0' TERM INT
     # Crítica: es la única que se muestra con el No molestar del modo juego (Notificaciones.qml)
     notify-send -p -u critical -a "Modo juego" -i com.rtosta.zapzap \
         -A pausar="Pausar" -A cerrar="Cerrar" -A dejar="Dejar abierto" \
@@ -310,14 +321,6 @@ preguntar_whatsapp() {  # en segundo plano: el juego arranca sin esperar la resp
         "Pausar libera procesador y memoria y vuelve tal cual al terminar. Si no eliges, se queda abierto." \
         > "$salida" 2>/dev/null &
     pid=$!
-    cerrar_aviso() {
-        id=$(head -n1 "$salida" 2>/dev/null)
-        [[ $id =~ ^[0-9]+$ ]] && timeout 2 gdbus call --session --dest org.freedesktop.Notifications \
-            --object-path /org/freedesktop/Notifications \
-            --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null 2>&1
-        kill "$pid" 2>/dev/null
-    }
-    trap 'cerrar_aviso; rm -f "$salida"; exit 0' TERM INT
     while kill -0 "$pid" 2>/dev/null && [ $i -lt 90 ]; do sleep 0.5 & wait $!; i=$((i+1)); done
     kill -0 "$pid" 2>/dev/null && cerrar_aviso
     accion=$(sed -n 2p "$salida"); rm -f "$salida"
