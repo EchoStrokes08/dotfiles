@@ -163,6 +163,7 @@ Scope {
         { tecla: "T", nombre: "Terminal",  icono: String.fromCodePoint(0xF018D) },
         { tecla: "E", nombre: "Archivos",  icono: String.fromCodePoint(0xF024B) },
         { tecla: "W", nombre: "WhatsApp",  icono: String.fromCodePoint(0xF05A3) },
+        { tecla: "D", nombre: "Discord",   icono: String.fromCodePoint(0xF066F) },
         { tecla: "G", nombre: "Roblox",    icono: String.fromCodePoint(0xF0297) },
         { tecla: "S", nombre: "Spotify",   icono: String.fromCodePoint(0xF04C7) },
         { tecla: "N", nombre: "Nebula",    icono: String.fromCodePoint(0xF0AE2) },
@@ -438,11 +439,11 @@ Scope {
                     }
                 }
 
-                // ── Modo lanzar: mosaico táctil de 4×2 ──────────────────
+                // ── Modo lanzar: mosaico táctil de 3×3 ──────────────────
                 GridLayout {
                     visible: ModoTeclado.activo && ModoTeclado.actual === "lanzar"
                     Layout.fillWidth: true
-                    columns: 4
+                    columns: 3
                     columnSpacing: 12
                     rowSpacing: 8
 

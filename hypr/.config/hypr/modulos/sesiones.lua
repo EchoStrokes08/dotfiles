@@ -31,7 +31,7 @@ local SESIONES = {
         id = "descanso", nombre = "Descanso", icono = 0xF075A, ir_a = 2,
         apps = {
             { ws = 2, clase = "Opera GX", cmd = p.opera .. " https://www.youtube.com" },
-            { ws = 9, clase = "vesktop", cmd = "vesktop" },
+            { ws = 10, clase = "discord", cmd = p.discord },
         },
     },
 }

@@ -6,6 +6,7 @@ return {
     fileManager = "thunar",
     menu        = "qs ipc call lanzador toggle",   -- lanzador propio (Quickshell); antes: "fuzzel"
     whatsapp    = "gtk-launch com.rtosta.zapzap",
+    discord     = "discord",
     roblox      = "gamemoderun flatpak run org.vinegarhq.Sober",
     spotify     = "flatpak run com.spotify.Client",
     opera       = os.getenv("HOME") .. "/.config/hypr/scripts/opera-gx.py",   -- Opera GX con el mod ORION (paleta y wallpaper)
