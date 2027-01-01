@@ -58,6 +58,7 @@ ShellRoot {
     Loader { id: loaderSonido; active: false; source: "Sonido.qml" }
     Loader { id: loaderDisco; active: false; source: "Disco.qml" }
     Loader { id: loaderRed; active: false; source: "Red.qml" }
+    Loader { id: loaderSistema; active: false; source: "SistemaEstudio.qml" }
     // Cargador.qml es un singleton: solo existe si algo lo usa. Esto lo arranca al iniciar.
     readonly property bool conBateria: Cargador.conBateria
     readonly property int recordatoriosPendientes: Recordatorios.lista.length   // arranca Recordatorios.qml
@@ -405,6 +406,7 @@ ShellRoot {
         if (loaderSonido.item) loaderSonido.item.abierto = false;
         if (loaderDisco.item) loaderDisco.item.abierto = false;
         if (loaderRed.item) loaderRed.item.abierto = false;
+        if (loaderSistema.item) loaderSistema.item.abierto = false;
         if (loaderVista.item) loaderVista.item.abierto = false;
         if (loaderIA.item) loaderIA.item.abierto = false;
         if (loaderNota.item) loaderNota.item.abierto = false;
@@ -484,6 +486,26 @@ ShellRoot {
                 conectado: r?.resumen?.conectado ?? false,
                 puertos: r?.puertos?.length ?? 0,
                 ocupado: !!((r?.ocupacion ?? "") !== "" || r?.escaneandoWifi || r?.cargandoBt || r?.cargandoPuertos || r?.cargandoDiag)
+            });
+        }
+    }
+    // Estudio de sistema, procesos y servicios (SUPER+CTRL+E): qs ipc call sistema toggle · abrir <rendimiento|procesos|servicios|arranque> · cerrar · estado
+    IpcHandler {
+        target: "sistema"
+        function toggle(): void { const a = loaderSistema.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderSistema).abierto = true; }
+        function abrir(pagina: string): void { cerrarTodo(); cargar(loaderSistema).abrirEn(pagina); }
+        function cerrar(): void { if (loaderSistema.item) loaderSistema.item.abierto = false; }
+        function estado(): string {
+            const s = loaderSistema.item;
+            return JSON.stringify({
+                abierto: s?.abierto ?? false,
+                cargado: s?.cargado ?? false,
+                pagina: s?.pagina ?? 0,
+                cpuPct: s?.snap?.cpu?.pct ?? 0,
+                ramPct: s?.snap?.memoria?.pct ?? 0,
+                procesos: s?.procesos?.length ?? 0,
+                perfil: s?.snap?.perfil ?? "",
+                ocupado: !!((s?.ocupacion ?? "") !== "" || s?.cargandoProcesos || s?.cargandoServicios || s?.cargandoArranque)
             });
         }
     }
