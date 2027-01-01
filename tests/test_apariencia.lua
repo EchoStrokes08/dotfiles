@@ -1,9 +1,10 @@
 -- apariencia.lua y colores.lua fuera del compositor: un «hl» falso que guarda lo que se configura.
 package.path = './hypr/.config/hypr/?.lua;' .. package.path
 local llamadas = {}
+local reglas_ws = {}
 _G.hl = {
     config = function(t) llamadas[#llamadas + 1] = t end,
-    workspace_rule = function() end,
+    workspace_rule = function(r) reglas_ws[r.workspace] = r end,
     window_rule = function() end,
 }
 require('modulos.apariencia')
@@ -35,4 +36,18 @@ local c = require('modulos.colores')
 for _, n in ipairs({ 'acento', 'acento2', 'exito', 'aviso', 'peligro', 'fondo', 'texto', 'seleccion', 'gris', 'borde', 'sobreAcento' }) do
     assert(type(c[n]) == 'string' and #c[n] == 6, 'color sin definir: ' .. n)
 end
+-- Smart gaps: una sola ventana conserva solo la separación superior
+local top_esperado = require('modulos.politicas').base.general.gaps_out.top
+for _, ws in ipairs({ 'w[tv1]', 'f[1]' }) do
+    local r = reglas_ws[ws]
+    assert(type(r) == 'table', 'falta regla de workspace para ' .. ws)
+    assert(r.gaps_in == 0, ws .. ' debe tener gaps_in = 0')
+    assert(type(r.gaps_out) == 'table'
+        and r.gaps_out.top == top_esperado
+        and r.gaps_out.right == 0
+        and r.gaps_out.bottom == 0
+        and r.gaps_out.left == 0,
+        ws .. ' debe tener gaps_out = { top = ' .. tostring(top_esperado) .. ', right = 0, bottom = 0, left = 0 }')
+end
+
 print('apariencia: ok')
