@@ -4,6 +4,7 @@
 Matugen extrae acentos; los roles de superficie son neutros. La rotación reutiliza caché,
 no recarga Hyprland y descarta peticiones que hayan quedado atrás.
 """
+import colorsys
 import fcntl
 from contextlib import contextmanager
 import hashlib
@@ -74,17 +75,29 @@ def ajustar(c, fondo, minimo=4.5):
     return destino
 
 
+def calibrar_saturacion(c, s_min, s_max):
+    """Mantiene el carácter del wallpaper evitando acentos chillones o lavados."""
+    r, g, b = (int(c.lstrip("#")[i:i+2], 16) / 255 for i in (0, 2, 4))
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    if s >= 0.08:
+        s = max(s_min, min(s_max, s))
+    nr, ng, nb = colorsys.hls_to_rgb(h, l, s)
+    return "#" + "".join(f"{max(0, min(255, round(v * 255))):02x}" for v in (nr, ng, nb))
+
+
 def paleta(modo, variante, imagen, fijo=None):
     claro = variante == "claro"
     base = DIR / ("ayu-claro" if claro else "ayu") / "colores.css"
     p = dict(re.findall(r"@define-color\s+(\w+)\s+(#[\da-fA-F]{6})", base.read_text()))
-    p.update(fondo="#f5f6f8" if claro else "#121519", texto="#262c35" if claro else "#edf0f5",
-             seleccion="#dce1e8" if claro else "#2b323c", gris="#586271" if claro else "#aab3c0")
+    p.update(fondo="#f6f7f9" if claro else "#0f1114", texto="#1a1e24" if claro else "#eceff4",
+             seleccion="#dfe4ec" if claro else "#1f242c", gris="#505866" if claro else "#a6afbe")
     if modo == "wallpaper" and not fijo:
-        datos = json.loads(comando(["matugen", "--dry-run", "--json", "hex", "--type", "scheme-fidelity", "--prefer", "saturation", "-m",
+        datos = json.loads(comando(["matugen", "--dry-run", "--json", "hex", "--type", "scheme-tonal-spot",
+                                    "--source-color-index", "0", "-m",
                                     "light" if claro else "dark", "image", str(imagen)]))["colors"]
-        p["acento"] = datos["primary"]["default"]["color"]
-        p["acento2"] = datos["tertiary"]["default"]["color"]
+        s_min, s_max = (0.30, 0.55) if claro else (0.32, 0.58)
+        p["acento"] = calibrar_saturacion(datos["primary"]["default"]["color"], s_min, s_max)
+        p["acento2"] = calibrar_saturacion(datos["tertiary"]["default"]["color"], s_min, s_max)
     if fijo:
         p.update(fijo)
     for nombre in ("acento", "acento2", "exito", "aviso", "peligro"):
@@ -96,8 +109,8 @@ def paleta(modo, variante, imagen, fijo=None):
 def renderizar(p, variante):
     claro = variante == "claro"
     roles = {"surface": p["fondo"], "on_surface": p["texto"], "outline": p["gris"],
-             "surface_container_lowest": "#ffffff" if claro else "#0d1016",
-             "surface_container": "#eef0f4" if claro else "#1a1f29",
+             "surface_container_lowest": "#ffffff" if claro else "#0b0d10",
+             "surface_container": "#eceff4" if claro else "#16191e",
              "surface_container_highest": p["seleccion"], "primary": p["acento"],
              "tertiary": p["acento2"], "secondary": p["acento2"], "secondary_fixed_dim": p["acento2"],
              "tertiary_fixed_dim": p["acento2"], "error": p["peligro"], "on_primary": p["sobreAcento"]}
@@ -217,7 +230,8 @@ def recargar(variante, anterior):
     except OSError: pass
     if variante != anterior:
         for clave, valor in (("color-scheme","prefer-light" if variante=="claro" else "prefer-dark"),
-                             ("gtk-theme","adw-gtk3" if variante=="claro" else "adw-gtk3-dark")):
+                             ("gtk-theme","adw-gtk3" if variante=="claro" else "adw-gtk3-dark"),
+                             ("icon-theme","Papirus-Light" if variante=="claro" else "Papirus-Dark")):
             subprocess.run(["gsettings","set","org.gnome.desktop.interface",clave,valor],timeout=5,check=False)
 
 

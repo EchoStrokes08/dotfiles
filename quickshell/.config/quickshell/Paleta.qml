@@ -16,17 +16,17 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    // Valores de partida: Ayu Dark · Obsidian Atelier (por si el archivo aún no existe)
-    property color fondo:     "#121519"
-    property color texto:     "#edf0f5"
+    // Valores de partida: Grafito Editorial (por si el archivo aún no existe)
+    property color fondo:     "#0f1114"
+    property color texto:     "#eceff4"
     property color acento:    "#f59e2d"
     property color acento2:   "#4eb4eb"
     property color exito:     "#a9cf54"
     property color aviso:     "#ecc54f"
     property color peligro:   "#ff555c"
-    property color seleccion: "#252d38"
-    property color gris:      "#9aa4b2"
-    property color sobreAcento: "#121519"
+    property color seleccion: "#1f242c"
+    property color gris:      "#a6afbe"
+    property color sobreAcento: "#0f1114"
     property string modo: "ayu"
     property string variante: "oscuro"
     property bool fijado: false
@@ -65,8 +65,8 @@ Singleton {
     readonly property color solOcaso:  "#ff6f7d"     // horizonte rosado del ocaso y el alba
     readonly property color cieloAzul: "#5b6fd6"     // hora azul, justo después
     readonly property color cieloNoche: "#060a1c"    // noche cerrada
-    readonly property string fuente: "Adwaita Sans"            // texto de la interfaz
-    readonly property string mono: "JetBrainsMono Nerd Font"   // código, atajos y cifras alineadas
+    readonly property string fuente: "IBM Plex Sans"           // texto de la interfaz
+    readonly property string mono: "GeistMono Nerd Font"       // código, atajos y cifras alineadas
 
     // Archivos de estado anteriores a los nombres por función
     readonly property var antiguos: ({ naranja: "acento", azul: "acento2", verde: "exito", amarillo: "aviso", rojo: "peligro" })

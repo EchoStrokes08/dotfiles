@@ -2,11 +2,11 @@
 -- Se leen al arrancar las apps: los cambios solo afectan a lo que se abra después
 -- (algunas, como el cursor, piden cerrar sesión).
 
--- Cursor Bibata neutro (blanco): no depende de la paleta, que puede venir del wallpaper
+-- Cursor Bibata Classic (negro editorial con halo nítido): coherente con Grafito Editorial
 hl.env("XCURSOR_SIZE",     "24")
 hl.env("HYPRCURSOR_SIZE",  "24")
-hl.env("XCURSOR_THEME",    "Bibata-Modern-Ice")
-hl.env("HYPRCURSOR_THEME", "Bibata-Modern-Ice")
+hl.env("XCURSOR_THEME",    "Bibata-Modern-Classic")
+hl.env("HYPRCURSOR_THEME", "Bibata-Modern-Classic")
 
 -- Apps Qt: que usen el tema GTK (colores oscuros) en vez del suyo por defecto
 hl.env("QT_QPA_PLATFORMTHEME", "gtk3")

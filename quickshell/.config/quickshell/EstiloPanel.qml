@@ -6,7 +6,7 @@ import QtQuick
 import Quickshell
 
 Singleton {
-    readonly property string fuente: "Adwaita Sans"
+    readonly property string fuente: "IBM Plex Sans"
 
     // ── Letra (px) ─────────────────────────────────────────────────────
     // 11 etiquetas y metadatos · 12 controles · 13 texto de interfaz · 14 cuerpo y filas

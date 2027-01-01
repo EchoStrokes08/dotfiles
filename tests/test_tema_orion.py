@@ -50,9 +50,9 @@ class Tema(unittest.TestCase):
         with patch.object(tema,'comando',return_value=json.dumps(self.colores)):
             p=tema.paleta('wallpaper','oscuro',self.imagen)
         archivos=tema.renderizar(p,'oscuro')
-        self.assertEqual(p['fondo'],'#121519')
+        self.assertEqual(p['fondo'],'#0f1114')
         for nombre in ('colores.css','kitty.conf','fuzzel.ini','gtk3.css','gtk4.css','btop.theme'):
-            self.assertIn('121519',archivos[nombre],nombre)
+            self.assertIn('0f1114',archivos[nombre],nombre)
             self.assertNotIn('{{',archivos[nombre])
 
     def test_generacion_completa_se_publica_mediante_un_enlace(self):
@@ -95,9 +95,31 @@ class Tema(unittest.TestCase):
         self.assertEqual((self.out/'generacion-inicial/colores.css').read_text(),'anterior')
 
     def test_contraste_color_extremo_se_corrige(self):
-        for fondo in ('#121519','#f5f6f8'):
-            for acento in ('#121519','#f5f6f8','#777777','#ff00ff','#00ff00'):
+        for fondo in ('#0f1114','#f6f7f9'):
+            for acento in ('#0f1114','#f6f7f9','#777777','#ff00ff','#00ff00'):
                 self.assertGreaterEqual(tema.contraste(tema.ajustar(acento,fondo),fondo),4.5)
+
+    def test_calibrar_saturacion_doma_colores_chillones(self):
+        import colorsys
+        for minimo, maximo, fondo in ((0.32, 0.58, '#0f1114'), (0.30, 0.55, '#f6f7f9')):
+            for crudo in ('#ff00ff', '#00ff00'):
+                calibrado = tema.calibrar_saturacion(crudo, minimo, maximo)
+                r, g, b = (int(calibrado[i:i+2], 16) / 255 for i in (1, 3, 5))
+                _, _, sat = colorsys.rgb_to_hls(r, g, b)
+                self.assertGreaterEqual(sat, minimo - 0.02)
+                self.assertLessEqual(sat, maximo + 0.02)
+                self.assertGreaterEqual(tema.contraste(tema.ajustar(calibrado, fondo), fondo), 4.5)
+        self.assertEqual(tema.calibrar_saturacion('#808182', 0.32, 0.58), '#808182')
+
+    def test_recargar_sincroniza_iconos_claro_y_oscuro(self):
+        with patch.object(tema.subprocess, 'run') as run_mock, patch.object(tema.subprocess, 'Popen'):
+            tema.recargar('claro', 'oscuro')
+            gsettings_claro = [c.args[0] for c in run_mock.call_args_list if c.args[0][0] == 'gsettings']
+            self.assertIn(['gsettings', 'set', 'org.gnome.desktop.interface', 'icon-theme', 'Papirus-Light'], gsettings_claro)
+            run_mock.reset_mock()
+            tema.recargar('oscuro', 'claro')
+            gsettings_oscuro = [c.args[0] for c in run_mock.call_args_list if c.args[0][0] == 'gsettings']
+            self.assertIn(['gsettings', 'set', 'org.gnome.desktop.interface', 'icon-theme', 'Papirus-Dark'], gsettings_oscuro)
 
 
 if __name__=='__main__': unittest.main()

@@ -12,4 +12,4 @@
 @define-color seleccion {{colors.surface_container_highest.default.hex}};
 @define-color gris      {{colors.outline.default.hex}};   /* neutro apagado */
 
-@define-color sobreAcento #121519;
+@define-color sobreAcento #0f1114;
