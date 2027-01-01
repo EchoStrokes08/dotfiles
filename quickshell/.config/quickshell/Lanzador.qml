@@ -204,6 +204,7 @@ PanelWindow {
         { n: "Modo Enfoque", d: "Activa No Molestar, silencia micro y atenúa distracciones", i: 0xF04FE, k: "modo enfoque concentracion no molestar", c: "qs ipc call modos activar enfoque" },
         { n: "Modo Presentación", d: "Bloquea avisos e inhibe suspensión mientras compartes pantalla", i: 0xF0379, k: "modo presentacion compartir pantalla proyector", c: "qs ipc call modos activar presentacion" },
         { n: "Modo Batería extrema", d: "Brillo 35%, ahorro de energía y pausa blur/animaciones", i: 0xF007E, k: "modo bateria ahorro energia extremo", c: "qs ipc call modos activar bateria" },
+        { n: "Orion Doctor", d: "Auto-auditoría integral: Hyprland, symlinks, systemd, huérfanos y atajos", i: 0xF05E0, k: "doctor diagnostico auditoria salud verificar errores symlinks", c: "qs ipc call doctor toggle" },
         { n: "Memoria del agente", d: "Ver qué recuerda, olvidar fuentes, excluir dominios o carpetas, pausar", i: 0xF0DD9, k: "memoria agente olvidar excluir privacidad recuerdos indexado", c: "qs ipc call agente memoria" },
         { n: "Agente (asistente que actúa)", d: "Pregunta o pide lo que sea: agenda, memoria, ajustes, móvil… · SUPER+O", i: 0xF06A9, k: "oye asistente ia agente hablar preguntar memoria", c: "qs ipc call agente toggle" },
         { n: "Salud del sistema",       d: "Disco, batería, respaldo, snapshots, servicios…", i: 0xF05E0, k: "estado diagnostico smart temperatura disco bateria", c: "qs ipc call brujula abrir salud" },

@@ -1061,6 +1061,7 @@ PanelWindow {
                         BotonPanel { text: "Red y puertos"; simbolo: ventana.g(0xF0928); onClicked: ventana.ejecutar("qs ipc call red toggle", true) }
                         BotonPanel { text: "Sistema"; simbolo: ventana.g(0xF0EE0); onClicked: ventana.ejecutar("qs ipc call sistema toggle", true) }
                         BotonPanel { text: "Modos"; simbolo: ventana.g(0xF0E1B); onClicked: ventana.ejecutar("qs ipc call modos toggle", true) }
+                        BotonPanel { text: "Orion Doctor"; simbolo: ventana.g(0xF05E0); onClicked: ventana.ejecutar("qs ipc call doctor toggle", true) }
                         BotonPanel { text: "Respaldo GitHub"; simbolo: ventana.g(0xF0E26); onClicked: ventana.ejecutar('kitty --class kitty-salud --hold -e python3 "$HOME/.config/hypr/scripts/respaldo_brujula.py"', true) }
                         BotonPanel { text: "Limpiar caché"; simbolo: ventana.g(0xF01B4); onClicked: ventana.ejecutar('kitty --class kitty-salud --hold -e "$HOME/.config/hypr/scripts/limpiar-cache.sh"', true) }
                     }

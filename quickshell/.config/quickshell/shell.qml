@@ -60,6 +60,7 @@ ShellRoot {
     Loader { id: loaderRed; active: false; source: "Red.qml" }
     Loader { id: loaderSistema; active: false; source: "SistemaEstudio.qml" }
     Loader { id: loaderModos; active: false; source: "Modos.qml" }
+    Loader { id: loaderDoctor; active: false; source: "Doctor.qml" }
     // Cargador.qml es un singleton: solo existe si algo lo usa. Esto lo arranca al iniciar.
     readonly property bool conBateria: Cargador.conBateria
     readonly property int recordatoriosPendientes: Recordatorios.lista.length   // arranca Recordatorios.qml
@@ -409,6 +410,7 @@ ShellRoot {
         if (loaderRed.item) loaderRed.item.abierto = false;
         if (loaderSistema.item) loaderSistema.item.abierto = false;
         if (loaderModos.item) loaderModos.item.abierto = false;
+        if (loaderDoctor.item) loaderDoctor.item.abierto = false;
         if (loaderVista.item) loaderVista.item.abierto = false;
         if (loaderIA.item) loaderIA.item.abierto = false;
         if (loaderNota.item) loaderNota.item.abierto = false;
@@ -524,6 +526,22 @@ ShellRoot {
                 modo: m?.datos?.modo ?? "normal",
                 etiqueta: m?.datos?.etiqueta ?? "Normal",
                 ocupando: m?.ocupando ?? false
+            });
+        }
+    }
+    // Orion Doctor: diagnóstico integral y auto-auditoría (< 3 s): qs ipc call doctor toggle | ejecutar | cerrar | estado
+    IpcHandler {
+        target: "doctor"
+        function toggle(): void { const a = loaderDoctor.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderDoctor).abierto = true; }
+        function ejecutar(): void { cerrarTodo(); const d = cargar(loaderDoctor); d.abierto = true; d.auditar(); }
+        function cerrar(): void { if (loaderDoctor.item) loaderDoctor.item.abierto = false; }
+        function estado(): string {
+            const d = loaderDoctor.item;
+            return JSON.stringify({
+                abierto: d?.abierto ?? false,
+                cargando: d?.cargando ?? false,
+                estado: d?.datos?.estado ?? "OK",
+                duracionMs: d?.datos?.duracion_ms ?? 0
             });
         }
     }

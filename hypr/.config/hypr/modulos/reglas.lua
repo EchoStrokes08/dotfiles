@@ -67,7 +67,7 @@ hl.layer_rule({
 -- Entra y sale con el fundido de la capa. Con batería, en Mínimo o jugando, politicas.lua apaga el blur global.
 hl.layer_rule({
     name         = "quickshell-blur-velo",
-    match        = { namespace = "^quickshell-(lanzador|wallpapers|portapapeles|menu|chuleta|vista|ia|nota|brujula|agente|movil|mesa|flujo|modojuego|apagado|impresora|sonido|disco|red|sistema|modos|autorizacion|conmutador)$" },
+    match        = { namespace = "^quickshell-(lanzador|wallpapers|portapapeles|menu|chuleta|vista|ia|nota|brujula|agente|movil|mesa|flujo|modojuego|apagado|impresora|sonido|disco|red|sistema|modos|doctor|autorizacion|conmutador)$" },
     blur         = true,
     ignore_alpha = 0.05,
 })
@@ -174,7 +174,7 @@ hl.layer_rule({ name = "anim-notificaciones", match = { namespace = "^quickshell
 hl.layer_rule({ name = "anim-escritorio",     match = { namespace = "^quickshell-escritorio$" },     animation = "fade" })
 hl.layer_rule({
     name    = "anim-quickshell-propias",
-    match   = { namespace = "^quickshell-(lanzador|centro|wallpapers|portapapeles|menu|chuleta|vista|osd|ia|nota|brujula|agente|movil|mesa|flujo|modojuego|sonido|disco|red|sistema|modos|conmutador|ayuda-super)$" },
+    match   = { namespace = "^quickshell-(lanzador|centro|wallpapers|portapapeles|menu|chuleta|vista|osd|ia|nota|brujula|agente|movil|mesa|flujo|modojuego|sonido|disco|red|sistema|modos|doctor|conmutador|ayuda-super)$" },
     no_anim = true,
 })
 hl.layer_rule({ name = "anim-lanzamiento", match = { namespace = "^quickshell-lanzamiento$" }, no_anim = true })   -- sale justo del icono
