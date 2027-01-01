@@ -254,20 +254,22 @@ fi
 # ── 12. DNS cifrado ─────────────────────────────────────────────────────
 paso "DNS cifrado (DNS-over-TLS)"
 escribir /etc/systemd/resolved.conf.d/dns-cifrado.conf <<'DNS'
-# DNS cifrado (DNS-over-TLS): ni el operador ni la red Wi-Fi ven qué páginas visitas.
-#   Quad9 (bloquea dominios de malware/phishing) y Cloudflare de respaldo; IPv4 e IPv6.
-#   Domains=~.  → usar ESTOS para todo, no los que da el router.
+# DNS cifrado (DNS-over-TLS) con caché ampliada y serve-stale, sin LLMNR.
+# Servidores IPv4 primero (Quad9 + Cloudflare) e IPv6 al final para evitar timeouts en redes sin IPv6 global.
 # Comprobar:  resolvectl status   (debe salir +DNSOverTLS)
 # Redes públicas que lo bloquean (portal cautivo o puerto 853 cerrado): dispatcher.d/90-portal-cautivo
 #   usa el DNS del router solo mientras no pase; a mano: dns-cifrado off (y luego on)
 # Gestionado desde ~/dotfiles/instalar/sistema-base.sh
 [Resolve]
-DNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net 1.1.1.1#cloudflare-dns.com 2606:4700:4700::1111#cloudflare-dns.com
+DNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 1.1.1.1#cloudflare-dns.com 1.0.0.1#cloudflare-dns.com 2620:fe::fe#dns.quad9.net 2606:4700:4700::1111#cloudflare-dns.com
 FallbackDNS=
 Domains=~.
 DNSOverTLS=yes
 DNSSEC=no
 LLMNR=no
+Cache=yes
+DNSCacheSize=8192
+StaleRetentionSec=1d
 DNS
 escribir /etc/NetworkManager/conf.d/dns.conf <<'NMDNS'
 # DNS cifrado: NetworkManager NO pasa a resolved el DNS del router/operador (iría sin cifrar);

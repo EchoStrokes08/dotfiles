@@ -184,6 +184,8 @@ PAQ_DESEADOS=(
     nvme-cli
     rebuild-detector
     libva-utils
+    wireless-regdb
+    iw
 )
 PAQ_INST=()
 for p in "${PAQ_DESEADOS[@]}"; do
@@ -375,18 +377,31 @@ if [ "$JP_CAMBIO" = 1 ] && [ "$SIMULAR" = 0 ]; then
 fi
 
 escribir /etc/sysctl.d/99-orion-rendimiento.conf <<'EOF'
-# Optimizaciones de red (BBR + buffers amplios + MTU probing), inotify y caché VFS para ORION.
+# Optimizaciones de red (BBR + fq + buffers 32M + baja latencia + UDP/QUIC), inotify y caché VFS para ORION.
 # Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
 net.ipv4.tcp_fastopen = 3
 net.ipv4.tcp_mtu_probing = 1
 net.ipv4.tcp_slow_start_after_idle = 0
-net.core.rmem_max = 16777216
-net.core.wmem_max = 16777216
-net.ipv4.tcp_rmem = 4096 131072 16777216
-net.ipv4.tcp_wmem = 4096 65536 16777216
-net.core.netdev_max_backlog = 4096
+net.ipv4.tcp_no_metrics_save = 1
+net.ipv4.tcp_tw_reuse = 1
+net.ipv4.tcp_fin_timeout = 15
+net.ipv4.tcp_notsent_lowat = 262144
+net.ipv4.tcp_max_syn_backlog = 8192
+net.core.somaxconn = 8192
+net.core.rmem_default = 1048576
+net.core.wmem_default = 1048576
+net.core.rmem_max = 33554432
+net.core.wmem_max = 33554432
+net.core.optmem_max = 262144
+net.ipv4.tcp_rmem = 4096 262144 33554432
+net.ipv4.tcp_wmem = 4096 131072 33554432
+net.ipv4.udp_rmem_min = 16384
+net.ipv4.udp_wmem_min = 16384
+net.core.netdev_max_backlog = 16384
+net.core.netdev_budget = 600
+net.core.netdev_budget_usecs = 8000
 fs.inotify.max_user_watches = 524288
 fs.inotify.max_user_instances = 1024
 vm.vfs_cache_pressure = 50
@@ -419,7 +434,7 @@ EOF
 if [ -f /etc/sysctl.d/99-vm-zram.conf ]; then
     run sudo rm -f /etc/sysctl.d/99-vm-zram.conf && ok "eliminado /etc/sysctl.d/99-vm-zram.conf duplicado"
 fi
-run sudo sysctl --system >/dev/null && ok "sysctl aplicado (BBR, buffers 16M, seguridad kernel, zram)"
+run sudo sysctl --system >/dev/null && ok "sysctl aplicado (BBR, buffers 32M, seguridad kernel, zram)"
 
 # Estabilidad Bluetooth en MediaTek MT7921: desactiva autosuspend de btusb
 escribir /etc/modprobe.d/99-orion-btusb.conf <<'EOF'
@@ -452,39 +467,47 @@ if systemctl is-enabled --quiet tailscaled.service 2>/dev/null; then
     fi
 fi
 
-# Desactiva LLMNR (cierra puerto 5355) en systemd-resolved
+# Desactiva LLMNR (cierra puerto 5355), prioriza IPv4, amplía caché DNS y serve-stale en systemd-resolved
 RES_CONF=/etc/systemd/resolved.conf.d/dns-cifrado.conf
-RES_CAMBIO=0
-if [ -f "$RES_CONF" ]; then
-    if ! grep -qE '^[[:space:]]*LLMNR=no([[:space:]]|$)' "$RES_CONF"; then
-        TMP_RES=$(mktemp)
-        if grep -qE '^[[:space:]]*#?[[:space:]]*LLMNR=' "$RES_CONF"; then
-            sed -E 's|^[[:space:]]*#?[[:space:]]*LLMNR=.*|LLMNR=no|' "$RES_CONF" > "$TMP_RES"
-        else
-            cat "$RES_CONF" > "$TMP_RES"
-            printf 'LLMNR=no\n' >> "$TMP_RES"
-        fi
-        escribir "$RES_CONF" < "$TMP_RES"
-        rm -f "$TMP_RES"
-        RES_CAMBIO=1
-    else
-        ok "$RES_CONF ya tiene LLMNR=no"
-    fi
-else
-    escribir "$RES_CONF" <<'EOF'
-# DNS cifrado (DNS-over-TLS) sin LLMNR.
+RES_HASH_ANTES=""
+[ -r "$RES_CONF" ] && RES_HASH_ANTES=$(sha256sum "$RES_CONF" | awk '{print $1}')
+escribir "$RES_CONF" <<'EOF'
+# DNS cifrado (DNS-over-TLS) con caché ampliada y serve-stale, sin LLMNR.
+# Servidores IPv4 primero (Quad9 + Cloudflare) e IPv6 al final para evitar timeouts en redes sin IPv6 global.
 # Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
 [Resolve]
-DNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net 1.1.1.1#cloudflare-dns.com 2606:4700:4700::1111#cloudflare-dns.com
+DNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 1.1.1.1#cloudflare-dns.com 1.0.0.1#cloudflare-dns.com 2620:fe::fe#dns.quad9.net 2606:4700:4700::1111#cloudflare-dns.com
 FallbackDNS=
 Domains=~.
 DNSOverTLS=yes
 DNSSEC=no
 LLMNR=no
+Cache=yes
+DNSCacheSize=8192
+StaleRetentionSec=1d
 EOF
-    RES_CAMBIO=1
+RES_HASH_DESPUES=""
+[ -r "$RES_CONF" ] && RES_HASH_DESPUES=$(sha256sum "$RES_CONF" | awk '{print $1}')
+if [ "$SIMULAR" = 0 ] && [ "$RES_HASH_ANTES" != "$RES_HASH_DESPUES" ]; then
+    run sudo systemctl restart systemd-resolved.service && ok "systemd-resolved reiniciado (caché 8192, serve-stale, IPv4 primero)"
 fi
-[ "$RES_CAMBIO" = 1 ] && run sudo systemctl restart systemd-resolved.service && ok "systemd-resolved reiniciado (LLMNR desactivado)"
+
+# Preferencia global IPv4 en /etc/gai.conf (evita esperas de 200 ms cuando el router anuncia IPv6 sin salida)
+if [ -r /etc/gai.conf ]; then
+    if grep -qE '^[[:space:]]*precedence[[:space:]]+::ffff:0:0/96[[:space:]]+100([[:space:]]|$)' /etc/gai.conf; then
+        ok "/etc/gai.conf ya prioriza IPv4 sobre IPv6 sin salida"
+    elif [ "$SIMULAR" = 1 ]; then
+        printf '  %s[simular]%s activar "precedence ::ffff:0:0/96  100" en /etc/gai.conf\n' "$B" "$R"
+    else
+        [ -f /etc/gai.conf.bak-orion ] || sudo cp /etc/gai.conf /etc/gai.conf.bak-orion
+        if grep -qE '^[[:space:]]*#[[:space:]]*precedence[[:space:]]+::ffff:0:0/96[[:space:]]+100([[:space:]]|$)' /etc/gai.conf; then
+            sudo sed -i -E 's|^[[:space:]]*#[[:space:]]*(precedence[[:space:]]+::ffff:0:0/96[[:space:]]+100)|\1|' /etc/gai.conf
+        else
+            printf '\n# Priorizar IPv4 para evitar retrasos de conexión en redes con IPv6 local sin salida (ORION)\nprecedence ::ffff:0:0/96  100\n' | sudo tee -a /etc/gai.conf >/dev/null
+        fi
+        ok "/etc/gai.conf actualizado (precedence ::ffff:0:0/96 100)"
+    fi
+fi
 
 # Entrada 127.0.1.1 en /etc/hosts
 MI_HOST=$(tr -d '[:space:]' </etc/hostname 2>/dev/null || hostname 2>/dev/null || true)
@@ -508,6 +531,39 @@ escribir /etc/NetworkManager/conf.d/wifi-rendimiento.conf <<'EOF'
 wifi.powersave = 2
 EOF
 run sudo nmcli general reload conf 2>/dev/null || true
+
+# Dominio regulatorio Wi-Fi (CO) y optimización PCIe ASPM para MediaTek MT7921E
+escribir /etc/conf.d/wireless-regdom <<'EOF'
+# Dominio regulatorio Wi-Fi para Colombia (desbloquea canales y potencia legal en 5 GHz).
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+WIRELESS_REGDOM="CO"
+EOF
+
+escribir /etc/modprobe.d/99-orion-wifi-mt7921.conf <<'EOF'
+# Optimización Wi-Fi MediaTek MT7921E (ORION): desactiva PCIe ASPM (menos jitter/latencia) y fija regdom CO.
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+options mt7921e disable_aspm=1
+options cfg80211 ieee80211_regdom=CO
+EOF
+
+escribir /etc/udev/rules.d/80-wifi-mt7921-rendimiento.rules <<'EOF'
+# Mantiene la tarjeta PCIe MediaTek MT7921 (14c3:7961) sin suspensión runtime ni ASPM L0s/L1.
+# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
+ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x14c3", ATTR{device}=="0x7961", ATTR{power/control}="on", TEST=="link/l0s_aspm", ATTR{link/l0s_aspm}="0", TEST=="link/l1_aspm", ATTR{link/l1_aspm}="0"
+EOF
+
+if [ "$SIMULAR" = 0 ]; then
+    sudo udevadm control --reload 2>/dev/null || true
+    command -v iw >/dev/null 2>&1 && sudo iw reg set CO 2>/dev/null || true
+    for d in /sys/bus/pci/devices/*; do
+        if [ "$(cat "$d/vendor" 2>/dev/null)" = "0x14c3" ] && [ "$(cat "$d/device" 2>/dev/null)" = "0x7961" ]; then
+            [ -w "$d/power/control" ] && sudo sh -c "echo on > '$d/power/control'" 2>/dev/null || true
+            [ -w "$d/link/l0s_aspm" ] && sudo sh -c "echo 0 > '$d/link/l0s_aspm'" 2>/dev/null || true
+            [ -w "$d/link/l1_aspm" ] && sudo sh -c "echo 0 > '$d/link/l1_aspm'" 2>/dev/null || true
+        fi
+    done
+    ok "regdom CO y PCIe MT7921E sin ASPM aplicados en caliente (disable_aspm=1 completo tras reiniciar)"
+fi
 
 # Bluetooth: reconexión rápida, experimental (batería en dispositivos BLE) y auto-enable
 if [ -r /etc/bluetooth/main.conf ]; then

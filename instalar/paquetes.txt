@@ -59,6 +59,7 @@ hyprsunset
 imv
 informant
 inotify-tools
+iw
 jq
 kdeconnect
 kitty
@@ -155,6 +156,7 @@ unzip
 vulkan-radeon
 wf-recorder
 wget
+wireless-regdb
 wireplumber
 wl-clipboard
 wtype
