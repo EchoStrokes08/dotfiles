@@ -182,9 +182,14 @@ Superpuesta {
     onPaginaChanged: {
         confirmandoProc = "";
         if (!abierto) return;
-        if (pagina === 1) cargarProcesos();
-        else if (pagina === 2 && (servicios.user?.length ?? 0) === 0 && (servicios.system?.length ?? 0) === 0) cargarServicios();
-        else if (pagina === 3 && !arranque) cargarArranque();
+        if (pagina === 1) {
+            cargarProcesos();
+            Qt.callLater(() => campoFiltroProc.forceActiveFocus());
+        } else {
+            Qt.callLater(() => contenidoPrincipal.forceActiveFocus());
+            if (pagina === 2 && (servicios.user?.length ?? 0) === 0 && (servicios.system?.length ?? 0) === 0) cargarServicios();
+            else if (pagina === 3 && !arranque) cargarArranque();
+        }
     }
 
     onAbiertoChanged: {
@@ -198,10 +203,14 @@ Superpuesta {
     onAbriendose: {
         aviso = "";
         avisoError = false;
-        if (pagina === 1) cargarProcesos();
-        else if (pagina === 2) cargarServicios();
-        else if (pagina === 3) cargarArranque();
-        Qt.callLater(() => contenidoPrincipal.forceActiveFocus());
+        if (pagina === 1) {
+            cargarProcesos();
+            Qt.callLater(() => campoFiltroProc.forceActiveFocus());
+        } else {
+            if (pagina === 2) cargarServicios();
+            else if (pagina === 3) cargarArranque();
+            Qt.callLater(() => contenidoPrincipal.forceActiveFocus());
+        }
     }
 
     Timer { id: limpiarAviso; interval: 4000; onTriggered: { panel.aviso = ""; panel.avisoError = false; } }
@@ -600,8 +609,21 @@ Superpuesta {
                 Layout.fillWidth: true
                 spacing: 8
                 CampoPanel {
+                    id: campoFiltroProc
                     placeholderText: "Buscar proceso, PID o comando…"
                     onTextChanged: { panel.filtroProc = text; timerFiltro.restart(); }
+                    Keys.onEscapePressed: (e) => {
+                        if (text.length > 0) {
+                            text = "";
+                            e.accepted = true;
+                        } else if (panel.confirmandoProc !== "") {
+                            panel.confirmandoProc = "";
+                            e.accepted = true;
+                        } else {
+                            panel.abierto = false;
+                            e.accepted = true;
+                        }
+                    }
                 }
                 BotonCompacto { text: "CPU"; destacado: panel.ordenProc === "cpu"; onClicked: { panel.ordenProc = "cpu"; panel.cargarProcesos(); } }
                 BotonCompacto { text: "RAM"; destacado: panel.ordenProc === "ram"; onClicked: { panel.ordenProc = "ram"; panel.cargarProcesos(); } }

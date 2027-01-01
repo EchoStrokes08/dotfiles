@@ -789,7 +789,36 @@ Superpuesta {
             TarjetaPanel {
                 Layout.fillWidth: true
                 relleno: EstiloPanel.e2
-                espaciado: 4
+                espaciado: 6
+
+                // Cabecera discreta de columnas
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 12
+                    Layout.rightMargin: 12
+                    visible: panel.puertosFiltrados.length > 0
+                    spacing: 12
+                    Text {
+                        Layout.minimumWidth: 96
+                        Layout.preferredWidth: 104
+                        text: "PUERTO"
+                        color: EstiloPanel.tenue
+                        font { family: EstiloPanel.fuente; pixelSize: 11; weight: Font.DemiBold; letterSpacing: 1 }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 180
+                        text: "PROCESO / COMANDO"
+                        color: EstiloPanel.tenue
+                        font { family: EstiloPanel.fuente; pixelSize: 11; weight: Font.DemiBold; letterSpacing: 1 }
+                    }
+                    Text {
+                        horizontalAlignment: Text.AlignRight
+                        text: "ACCIONES"
+                        color: EstiloPanel.tenue
+                        font { family: EstiloPanel.fuente; pixelSize: 11; weight: Font.DemiBold; letterSpacing: 1 }
+                    }
+                }
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
@@ -810,23 +839,32 @@ Superpuesta {
                         readonly property bool confTerm: panel.confirmandoMatar === keyTerm
                         readonly property bool confKill: panel.confirmandoMatar === keyKill
                         Layout.fillWidth: true
-                        implicitHeight: 48
+                        implicitHeight: 54
                         radius: EstiloPanel.rControl
                         color: confTerm || confKill ? Qt.alpha(Paleta.peligro, .10) : EstiloPanel.relleno
                         border { width: 1; color: confTerm || confKill ? Qt.alpha(Paleta.peligro, .40) : EstiloPanel.borde }
 
                         RowLayout {
-                            anchors { fill: parent; leftMargin: 12; rightMargin: 8 }
-                            spacing: 8
-                            Text {
-                                Layout.minimumWidth: 64
-                                text: portRow.modelData.proto.toUpperCase() + " " + portRow.modelData.puerto
-                                color: portRow.modelData.puede_terminar ? Paleta.acento : EstiloPanel.secundario
-                                font { family: Paleta.mono; pixelSize: 12; weight: Font.DemiBold; features: { "tnum": 1 } }
+                            anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                            spacing: 12
+                            Rectangle {
+                                Layout.minimumWidth: 96
+                                Layout.preferredWidth: 104
+                                implicitHeight: 28
+                                radius: EstiloPanel.rChip
+                                color: portRow.modelData.puede_terminar ? Qt.alpha(Paleta.acento, .12) : EstiloPanel.rellenoActivo
+                                border { width: 1; color: portRow.modelData.puede_terminar ? Qt.alpha(Paleta.acento, .32) : EstiloPanel.borde }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: portRow.modelData.proto.toUpperCase() + " " + portRow.modelData.puerto
+                                    color: portRow.modelData.puede_terminar ? Paleta.acento : EstiloPanel.secundario
+                                    font { family: Paleta.mono; pixelSize: 12; weight: Font.DemiBold; features: { "tnum": 1 } }
+                                }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 0
+                                Layout.minimumWidth: 180
+                                spacing: 2
                                 Text {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
@@ -843,7 +881,7 @@ Superpuesta {
                                 }
                             }
                             Row {
-                                spacing: 4
+                                spacing: 6
                                 BotonCompacto {
                                     visible: !!portRow.modelData.es_http
                                     text: "Abrir"

@@ -25,6 +25,7 @@ from pathlib import Path
 
 PR_SET_PDEATHSIG = 1
 MODOS_VALIDOS = ("normal", "enfoque", "presentacion", "bateria")
+BRILLO_BATERIA = 45
 
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
 MODO_FILE = STATE_DIR / "orion-modo.json"
@@ -276,8 +277,8 @@ def activar_modo(modo: str, dry_run: bool = False) -> dict:
         elif modo == "bateria":
             etiqueta = "Batería"
             brillo = _leer_brillo()
-            if shutil.which("brightnessctl") and (brillo is None or brillo > 35):
-                _ejecutar_cmd(["brightnessctl", "set", "35%"], dry_run, acciones, "Brillo ajustado a 35%")
+            if shutil.which("brightnessctl") and (brillo is None or brillo > BRILLO_BATERIA):
+                _ejecutar_cmd(["brightnessctl", "set", f"{BRILLO_BATERIA}%"], dry_run, acciones, f"Brillo ajustado a {BRILLO_BATERIA}%")
             if shutil.which("powerprofilesctl"):
                 _ejecutar_cmd(["powerprofilesctl", "set", "power-saver"], dry_run, acciones, "Perfil ahorro activado")
             if shutil.which("hyprctl"):

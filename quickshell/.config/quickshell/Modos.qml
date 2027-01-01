@@ -23,7 +23,7 @@ Superpuesta {
         { id: "normal", tecla: "1", nombre: "Normal", icono: 0xF02DC, desc: "Restaura tu instantánea previa: blur, animaciones, brillo, perfil y avisos." },
         { id: "enfoque", tecla: "2", nombre: "Enfoque", icono: 0xF04FE, desc: "No Molestar, micrófono silenciado, perfil equilibrado y ventanas inactivas atenuadas." },
         { id: "presentacion", tecla: "3", nombre: "Presentación", icono: 0xF0379, desc: "Bloquea avisos emergentes, inhibe suspensión/bloqueo y asegura audio limpio." },
-        { id: "bateria", tecla: "4", nombre: "Batería extrema", icono: 0xF007E, desc: "Brillo 35%, perfil ahorro, pausa blur/animaciones y muestra los 3 procesos que más consumen." }
+        { id: "bateria", tecla: "4", nombre: "Batería extrema", icono: 0xF007E, desc: "Brillo 45%, perfil ahorro, pausa blur/animaciones y muestra los 3 procesos que más consumen." }
     ]
 
     function g(cp) { return String.fromCodePoint(cp); }
