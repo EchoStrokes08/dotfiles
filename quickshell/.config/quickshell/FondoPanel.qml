@@ -1,9 +1,8 @@
-// FondoPanel: el "cristal óptico" de todas las ventanas flotantes (Obsidian Atelier).
-//   · doble sombra calibrada (contacto + flotación) según luminosidad del tema
-//   · degradado atmosférico suave de arriba hacia abajo (porcelana en claro, obsidiana en oscuro)
-//   · refracción ambiental sutil en esquinas opuestas (acento y acento2)
-//   · contorno cristalino único y filo especular superior
-// En los perfiles mínimo/rendimiento o jugando (EstiloPanel.profundidad) quita sombras y luces.
+// FondoPanel: superficie arquitectónica de grafito para ventanas flotantes (Grafito Editorial).
+//   · una sombra sobria de anclaje
+//   · relleno grafito neutro limpio con opacidad 0.88 (0.90 en claro)
+//   · contorno fino de 1px y un filo superior monocromático muy discreto
+// En los perfiles mínimo/rendimiento o jugando (EstiloPanel.profundidad) quita sombra y filo.
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
@@ -17,35 +16,25 @@ Item {
     property bool cachear: false
     property color acento2: Paleta.acento2
 
-    // Cachea en GPU durante animaciones de escala para evitar recalcular sombras y curvas cada frame
+    // Cachea en GPU durante animaciones de escala para evitar recalcular sombra y curvas cada frame
     layer.enabled: f.cachear
     layer.smooth: true
 
-    // Sombra de flotación (elevación amplia)
+    // Sombra sobria de elevación
     RectangularShadow {
         anchors.fill: parent
         visible: f.luces
         radius: f.radio
-        offset.y: 18
-        blur: 52
-        spread: -8
+        offset.y: 8
+        blur: 24
+        spread: -6
         color: EstiloPanel.sombra
-    }
-    // Sombra de contacto (anclaje preciso)
-    RectangularShadow {
-        anchors.fill: parent
-        visible: f.luces
-        radius: f.radio
-        offset.y: 4
-        blur: 16
-        spread: -4
-        color: EstiloPanel.sombraSuave
     }
 
     Shape {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
-        // Cuerpo: degradado atmosférico de arriba hacia abajo (nunca cóncavo)
+        // Cuerpo: grafito limpio a opacidad unificada (sin refracciones de color)
         ShapePath {
             strokeWidth: 1
             strokeColor: EstiloPanel.bordeFuerte
@@ -54,66 +43,23 @@ Item {
                 GradientStop {
                     position: 0
                     color: Qt.alpha(EstiloPanel.fondoClaro
-                        ? Qt.tint(Paleta.fondo, Qt.alpha("white", .92))
-                        : Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, .08)), f.opacidad)
-                }
-                GradientStop {
-                    position: .42
-                    color: Qt.alpha(EstiloPanel.fondoClaro
-                        ? Qt.tint(Paleta.fondo, Qt.alpha("white", .76))
-                        : Paleta.fondo, f.opacidad)
+                        ? Qt.tint(Paleta.fondo, Qt.alpha("white", .90))
+                        : Qt.tint(Paleta.fondo, Qt.alpha(Paleta.texto, .045)), f.opacidad)
                 }
                 GradientStop {
                     position: 1
-                    color: Qt.alpha(EstiloPanel.fondoClaro
-                        ? Paleta.fondo
-                        : Qt.tint(Paleta.fondo, Qt.alpha("black", .18)), Math.min(1, f.opacidad + .06))
+                    color: Qt.alpha(Paleta.fondo, f.opacidad)
                 }
             }
             PathRectangle { x: .5; y: .5; width: f.width - 1; height: f.height - 1; radius: f.radio }
         }
-        // Refracción ambiental del acento (arriba a la izquierda)
-        ShapePath {
-            strokeWidth: 0
-            strokeColor: "transparent"
-            fillGradient: RadialGradient {
-                centerX: f.width * .12; centerY: -f.height * .06
-                centerRadius: Math.max(280, Math.min(f.width, 960) * .74)
-                focalX: centerX; focalY: centerY
-                GradientStop { position: 0;   color: Qt.alpha(f.acento, f.luces ? (EstiloPanel.fondoClaro ? .08 : .14) : 0) }
-                GradientStop { position: .45; color: Qt.alpha(f.acento, f.luces ? (EstiloPanel.fondoClaro ? .025 : .04) : 0) }
-                GradientStop { position: 1;   color: "transparent" }
-            }
-            PathRectangle { x: 1; y: 1; width: f.width - 2; height: f.height - 2; radius: Math.max(0, f.radio - 1) }
-        }
-        // Contraluz sutil del segundo color (abajo a la derecha)
-        ShapePath {
-            strokeWidth: 0
-            strokeColor: "transparent"
-            fillGradient: RadialGradient {
-                centerX: f.width * .92; centerY: f.height * 1.04
-                centerRadius: Math.max(240, Math.min(f.width, 860) * .64)
-                focalX: centerX; focalY: centerY
-                GradientStop { position: 0;   color: Qt.alpha(f.acento2, f.luces ? (EstiloPanel.fondoClaro ? .06 : .10) : 0) }
-                GradientStop { position: .50; color: Qt.alpha(f.acento2, f.luces ? (EstiloPanel.fondoClaro ? .018 : .03) : 0) }
-                GradientStop { position: 1;   color: "transparent" }
-            }
-            PathRectangle { x: 1; y: 1; width: f.width - 2; height: f.height - 2; radius: Math.max(0, f.radio - 1) }
-        }
     }
 
-    // Filo especular prismático superior
+    // Filo superior monocromático discreto
     Rectangle {
         visible: f.luces
-        x: f.radio * .75; y: 1
-        width: Math.max(0, f.width - f.radio * 1.5); height: 1
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0;   color: "transparent" }
-            GradientStop { position: .22; color: Qt.alpha(f.acento, .45) }
-            GradientStop { position: .50; color: EstiloPanel.brilloSuperior }
-            GradientStop { position: .78; color: Qt.alpha(f.acento2, .38) }
-            GradientStop { position: 1;   color: "transparent" }
-        }
+        x: Math.max(8, f.radio * .75); y: 1
+        width: Math.max(0, f.width - Math.max(16, f.radio * 1.5)); height: 1
+        color: EstiloPanel.brilloSuperior
     }
 }

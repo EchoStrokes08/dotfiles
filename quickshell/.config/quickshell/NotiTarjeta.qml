@@ -37,35 +37,19 @@ Rectangle {
     readonly property string rutaIcono: EstadoEscritorio.privacidad ? "" : Notificaciones.icono(noti)
 
     implicitHeight: contenido.implicitHeight + 24
-    radius: 16
+    radius: EstiloPanel.rTarjeta
     color: emergente ? "transparent"
          : zona.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
-    border { width: activeFocus ? 2 : emergente ? 0 : 1; color: activeFocus ? Paleta.acento : zona.containsMouse ? Qt.alpha(tarjeta.colorUrgencia, .3) : EstiloPanel.borde }
+    border { width: activeFocus ? 2 : emergente ? 0 : 1; color: activeFocus ? Paleta.acento : zona.containsMouse ? Qt.alpha(tarjeta.colorUrgencia, .32) : EstiloPanel.borde }
     Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
 
-    // Emergente: el mismo cristal que los paneles, con la luz del color de urgencia
+    // Emergente: superficie grafito unificada a 0.88 con filo superior discreto
     FondoPanel {
         visible: tarjeta.emergente
         anchors.fill: parent
-        radio: 16
+        radio: EstiloPanel.rTarjeta
         acento: tarjeta.colorUrgencia
-    }
-
-    // Halo de la app: su icono (o la foto del aviso), enorme y desenfocado, tiñe la tarjeta
-    // desde la esquina del icono con sus colores. Recortado a la forma de la tarjeta.
-    ClippingRectangle {
-        anchors { fill: parent; margins: 1 }
-        radius: tarjeta.radius - 1
-        color: "transparent"
-        visible: EstiloPanel.profundidad && imagen.status === Image.Ready && !EstadoEscritorio.privacidad
-        MultiEffect {
-            x: -50; y: -50; width: 170; height: 170
-            source: imagen
-            blurEnabled: true; blur: 1; blurMax: 64
-            saturation: .45; brightness: .08
-            opacity: (EstiloPanel.fondoClaro ? .16 : .20) + (zona.containsMouse ? .08 : 0)
-            Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido } }
-        }
+        opacidad: EstiloPanel.opacidadPanel
     }
 
     // Temporizador de la emergente (se pausa con el ratón encima)
@@ -76,10 +60,10 @@ Rectangle {
         onTriggered: tarjeta.terminada()
     }
 
-    // Tiempo que le queda a la emergente: una línea del acento que se vacía (se reinicia con el ratón, como el Timer)
+    // Tiempo que le queda a la emergente: línea limpia de 2px
     Item {
         visible: tarjeta.emergente && tiempo.interval > 0
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 16; rightMargin: 16; bottomMargin: 1 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 12; rightMargin: 12; bottomMargin: 1 }
         height: 2
         Rectangle {
             id: restante
@@ -88,19 +72,13 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             color: Qt.alpha(tarjeta.colorUrgencia, .85)
             NumberAnimation on fraccion { from: 1; to: 0; duration: tiempo.interval; running: tiempo.running }
-            RectangularShadow {
-                anchors.fill: parent; z: -1
-                visible: EstiloPanel.profundidad
-                radius: height / 2; blur: 8
-                color: Qt.alpha(tarjeta.colorUrgencia, .6)
-            }
         }
     }
 
-    // Línea de urgencia a la izquierda: solo en las críticas (el color se reserva para estados)
+    // Línea de urgencia a la izquierda: 2px solo en las críticas
     Rectangle {
         visible: tarjeta.noti.urgency === NotificationUrgency.Critical
-        width: 3; radius: 4
+        width: 2; radius: height / 2
         anchors { left: parent.left; leftMargin: 4; top: parent.top; bottom: parent.bottom; topMargin: 12; bottomMargin: 12 }
         color: tarjeta.colorUrgencia
     }
@@ -125,8 +103,8 @@ Rectangle {
         // Imagen de la notificación (p. ej. foto de contacto) o icono de la app
         ClippingRectangle {
             Layout.alignment: Qt.AlignTop
-            implicitWidth: 46; implicitHeight: 46
-            radius: 16
+            implicitWidth: 40; implicitHeight: 40
+            radius: EstiloPanel.rControl
             color: EstiloPanel.rellenoActivo
             visible: imagen.source != "" || tarjeta.rutaIcono !== ""
             Image {

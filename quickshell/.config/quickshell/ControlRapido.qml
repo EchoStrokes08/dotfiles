@@ -60,29 +60,8 @@ Button {
     background: FondoBoton {
         radio: EstiloPanel.rTarjeta
         destacado: control.disponible && control.activo
-        Rectangle {
-            visible: control.disponible && control.activo
-            anchors { fill: parent; margins: 1 }
-            radius: Math.max(0, EstiloPanel.rTarjeta - 1)
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0;   color: Qt.alpha(Paleta.acento, .20) }
-                GradientStop { position: 1;   color: Qt.alpha(Paleta.acento2, .06) }
-            }
-            border { width: 1; color: Qt.alpha(Paleta.acento, .55) }
-        }
-        Rectangle {
-            visible: EstiloPanel.profundidad && control.disponible && control.activo
-            x: EstiloPanel.rTarjeta * .7; y: 1
-            width: Math.max(0, parent.width - EstiloPanel.rTarjeta * 1.4); height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: .5; color: Qt.alpha(EstiloPanel.fondoClaro ? "white" : Paleta.texto, .35) }
-                GradientStop { position: 1; color: "transparent" }
-            }
-        }
         encima: control.hovered
+        pulsado: control.down
         foco: control.activeFocus
         tinte: control.error ? Paleta.peligro : Paleta.acento
     }
@@ -94,15 +73,9 @@ Button {
         Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 32; height: 32
-            RectangularShadow {
-                anchors.fill: parent
-                visible: EstiloPanel.profundidad && control.disponible && control.activo && !control.error
-                radius: width / 2; blur: 14; spread: -2
-                color: Qt.alpha(Paleta.acento, .48)
-            }
             Rectangle {
                 anchors.fill: parent
-                radius: height / 2
+                radius: EstiloPanel.rControl
                 color: control.error ? Qt.alpha(Paleta.peligro, .16)
                     : control.disponible && control.activo ? Paleta.acento
                     : EstiloPanel.rellenoActivo
@@ -146,15 +119,9 @@ Button {
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 32; height: 32
-            RectangularShadow {
-                anchors.fill: parent
-                visible: EstiloPanel.profundidad && control.disponible && control.activo && !control.error
-                radius: width / 2; blur: 14; spread: -2
-                color: Qt.alpha(Paleta.acento, .48)
-            }
             Rectangle {
                 anchors.fill: parent
-                radius: height / 2
+                radius: EstiloPanel.rControl
                 color: control.error ? Qt.alpha(Paleta.peligro, .16)
                     : control.disponible && control.activo ? Paleta.acento
                     : EstiloPanel.rellenoActivo

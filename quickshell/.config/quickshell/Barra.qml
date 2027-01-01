@@ -40,9 +40,10 @@ PanelWindow {
     onMonitorChanged: registrarIsla()
     Component.onCompleted: registrarIsla()
 
-    // Barra transparente con tres «islas» de cristal (IslaBarra.qml): izquierda, reloj y derecha
+    // Barra compacta (32px) con tres islas arquitectónicas de grafito (IslaBarra.qml)
     anchors { top: true; left: true; right: true }   // 3 bordes → reserva su alto
-    implicitHeight: 42
+    margins.top: 4
+    implicitHeight: 32
     color: "transparent"
     WlrLayershell.namespace: "quickshell-barra"
 
@@ -74,7 +75,7 @@ PanelWindow {
         id: islaDerecha
         atenuada: barra.zen
         anchors { right: parent.right; rightMargin: barra.margen; verticalCenter: parent.verticalCenter }
-        implicitWidth: derecha.implicitWidth + 16
+        implicitWidth: derecha.implicitWidth + 12
         Behavior on implicitWidth { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
         BarraDerecha {
             id: derecha
@@ -82,7 +83,7 @@ PanelWindow {
             onAntesDeEjecutar: barra.marcarOrigen()
             prioridad: ModoTeclado.activo || EstadoEscritorio.privacidad
             compacto: barra.width < 1400
-            anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
         }
     }
 
@@ -90,12 +91,12 @@ PanelWindow {
     RowLayout {
         id: izquierda
         anchors { left: parent.left; leftMargin: barra.margen; verticalCenter: parent.verticalCenter }
-        spacing: 8
+        spacing: 6
 
         IslaBarra {
             id: islaEspacios
             atenuada: barra.zen
-            implicitWidth: filaEspacios.implicitWidth + 12
+            implicitWidth: filaEspacios.implicitWidth + 8
             Behavior on implicitWidth { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
             RowLayout {
                 id: filaEspacios
@@ -111,12 +112,12 @@ PanelWindow {
                     id: perfil
                     // solo cuando el escritorio no está en su estado habitual (perfil cristal, sin reunión ni privacidad)
                     visible: Reunion.activa || EstadoEscritorio.privacidad || EstadoEscritorio.perfil !== "cristal"
-                    implicitWidth: filaPerfil.implicitWidth + 18
+                    implicitWidth: filaPerfil.implicitWidth + 16
                     implicitHeight: 24
-                    radius: 12
+                    radius: 6
                     readonly property color tono: Reunion.activa ? Paleta.peligro : EstadoEscritorio.privacidad ? Paleta.acento2 : Paleta.acento
                     color: Qt.alpha(perfil.tono, zonaPerfil.containsMouse ? .22 : .14)
-                    border { width: 1; color: Qt.alpha(tono, .26) }
+                    border { width: 1; color: Qt.alpha(tono, .30) }
                     Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                     Row {
                         id: filaPerfil
@@ -155,11 +156,11 @@ PanelWindow {
                 return e ? Quickshell.iconPath(e.icon, true) : "";
             }
             // El título cede espacio: nunca debe llegar a donde va el reloj (si no, la bandeja lo tapa).
-            // Hueco = desde aquí hasta la isla derecha, menos el reloj y márgenes; tope 360 px.
+            // Hueco = desde aquí hasta la isla derecha, menos el reloj y márgenes; tope 320 px.
             readonly property real hueco: islaDerecha.x - izquierda.x - islaEspacios.width - 8 - centro.implicitWidth - 40
             visible: !ModoTeclado.activo && !EstadoEscritorio.privacidad && !EstadoEscritorio.capturaPrivada && actual !== null && actual.title !== "" && hueco > 80
-            tinte: .02
-            implicitWidth: Math.max(0, Math.min(360, hueco, filaVentana.implicitWidth + 28))
+            tinte: .015
+            implicitWidth: Math.max(0, Math.min(320, hueco, filaVentana.implicitWidth + (islaVentana.icono !== "" ? 20 : 24)))
             Layout.preferredWidth: implicitWidth
             Behavior on implicitWidth { NumberAnimation { duration: EstiloPanel.normal; easing.type: Easing.OutCubic } }
 
@@ -169,48 +170,22 @@ PanelWindow {
             onAppChanged: if (EstiloPanel.movimiento) saltoIcono.restart()
             ParallelAnimation {
                 id: entradaTitulo
-                NumberAnimation { target: deslizTitulo; property: "y"; from: 8; to: 0; duration: EstiloPanel.normal; easing.type: Easing.OutCubic }
+                NumberAnimation { target: deslizTitulo; property: "y"; from: 6; to: 0; duration: EstiloPanel.normal; easing.type: Easing.OutCubic }
                 NumberAnimation { target: tituloVentana; property: "opacity"; from: 0; to: 1; duration: EstiloPanel.normal }
             }
             SequentialAnimation {
                 id: saltoIcono
-                NumberAnimation { target: cajaIcono; property: "scale"; from: .55; to: 1; duration: EstiloPanel.lento; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
-            }
-
-            // Halo difuminado sutil del icono de la app activa recortado dentro de la isla
-            ClippingRectangle {
-                anchors { fill: parent; margins: 1 }
-                radius: height / 2
-                color: "transparent"
-                visible: EstiloPanel.profundidad && islaVentana.icono !== "" && iconoVentana.status === Image.Ready
-                MultiEffect {
-                    x: -24; width: 96; height: 96
-                    anchors.verticalCenter: parent.verticalCenter
-                    source: iconoVentana
-                    blurEnabled: true; blur: 1; blurMax: 48
-                    saturation: .55; brightness: .12
-                    opacity: EstiloPanel.fondoClaro ? .14 : .22
-                }
+                NumberAnimation { target: cajaIcono; property: "scale"; from: .85; to: 1; duration: EstiloPanel.rapido; easing.type: Easing.OutCubic }
             }
 
             RowLayout {
                 id: filaVentana
-                anchors { left: parent.left; leftMargin: 8; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: islaVentana.icono !== "" ? 8 : 12; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                 spacing: 8
-                // icono de la app activa con un halo de sus propios colores (como en el lanzador)
                 Item {
                     id: cajaIcono
-                    implicitWidth: 18; implicitHeight: 18
+                    implicitWidth: 16; implicitHeight: 16
                     visible: islaVentana.icono !== ""
-                    MultiEffect {
-                        anchors.centerIn: parent
-                        width: 28; height: 28
-                        visible: EstiloPanel.profundidad && iconoVentana.status === Image.Ready
-                        source: iconoVentana
-                        blurEnabled: true; blur: 1; blurMax: 24
-                        saturation: .35; brightness: .15
-                        opacity: .55
-                    }
                     IconImage {
                         id: iconoVentana
                         anchors.fill: parent
@@ -226,7 +201,7 @@ PanelWindow {
                     textFormat: Text.PlainText
                     color: EstiloPanel.secundario
                     elide: Text.ElideRight
-                    font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold }
+                    font { family: Paleta.fuente; pixelSize: 12; weight: Font.Medium }
                 }
             }
         }

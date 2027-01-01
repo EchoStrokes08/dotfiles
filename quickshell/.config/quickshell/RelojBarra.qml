@@ -46,12 +46,12 @@ IslaBarra {
 
 
 
-    tinte: modo === "aviso" ? .10 : zona.containsMouse ? .09 : modo === "musica" ? .06 : .04
+    tinte: modo === "aviso" ? .08 : zona.containsMouse ? .04 : modo === "musica" ? .03 : 0
     acento: modo === "aviso" ? Isla.tono : Paleta.acento
-    implicitWidth: capa.implicitWidth + 24
+    implicitWidth: capa.implicitWidth + 20
     Behavior on implicitWidth {
         enabled: EstiloPanel.movimiento
-        NumberAnimation { duration: EstiloPanel.lento; easing.type: Easing.OutBack; easing.overshoot: 1.3 }
+        NumberAnimation { duration: EstiloPanel.lento; easing.type: Easing.OutCubic }
     }
     Behavior on tinte { NumberAnimation { duration: EstiloPanel.normal } }
 
@@ -61,15 +61,6 @@ IslaBarra {
                    : hora + ", " + fechaCompleta + (conCita ? ", " + cita.titulo + ", " + cita.cuando : "")
     Accessible.onPressAction: reloj.pulsado()
 
-    // Halo del acento que destella con cada aviso
-    RectangularShadow {
-        id: destello
-        anchors.fill: parent; z: -1
-        visible: EstiloPanel.profundidad && opacity > 0
-        radius: height / 2; blur: 18; spread: -2
-        color: Qt.alpha(Isla.tono, .55)
-        opacity: 0
-    }
     Connections {
         target: Isla
         function onNumeroChanged() {
@@ -77,82 +68,41 @@ IslaBarra {
             latido.restart();
         }
     }
-    ParallelAnimation {
+    SequentialAnimation {
         id: latido
-        SequentialAnimation {
-            NumberAnimation { target: iconoAviso; property: "scale"; to: 1.25; duration: 70; easing.type: Easing.OutCubic }
-            NumberAnimation { target: iconoAviso; property: "scale"; to: 1; duration: EstiloPanel.lento; easing.type: Easing.OutBack }
-        }
-        SequentialAnimation {
-            NumberAnimation { target: destello; property: "opacity"; to: 1; duration: 70 }
-            NumberAnimation { target: destello; property: "opacity"; to: 0; duration: 600; easing.type: Easing.OutCubic }
-        }
-    }
-
-    // Halo atmosférico difuminado de la carátula dentro de la isla de música
-    ClippingRectangle {
-        anchors { fill: parent; margins: 1 }
-        radius: height / 2
-        color: "transparent"
-        visible: EstiloPanel.profundidad && reloj.modo === "musica" && Isla.caratula !== "" && !reloj.privado
-        Image {
-            id: haloBarraCaratula
-            anchors.fill: parent
-            source: Isla.caratula
-            fillMode: Image.PreserveAspectCrop
-            sourceSize: Qt.size(64, 64)
-            asynchronous: true
-            visible: false
-        }
-        MultiEffect {
-            anchors.fill: parent
-            source: haloBarraCaratula
-            visible: haloBarraCaratula.status === Image.Ready
-            blurEnabled: true; blur: 1; blurMax: 32
-            saturation: .55
-            opacity: EstiloPanel.fondoClaro ? .18 : .24
-        }
+        NumberAnimation { target: iconoAviso; property: "scale"; to: 1.15; duration: 70; easing.type: Easing.OutCubic }
+        NumberAnimation { target: iconoAviso; property: "scale"; to: 1; duration: EstiloPanel.rapido; easing.type: Easing.OutCubic }
     }
 
     Item {
         anchors { fill: parent; leftMargin: 4; rightMargin: 4 }
         clip: true
 
-        // ── Reposo: punto vivo con pulso, hora duotono y fecha (o cita cercana) ──
+        // ── Reposo: punto editorial, hora tabular GeistMono y fecha ──
         IslaCapa {
             id: capaReposo
             activa: reloj.modo === "reposo"
-            Item {
+            Rectangle {
                 Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 6; implicitHeight: 6
-                RectangularShadow {
-                    anchors.fill: parent
-                    visible: EstiloPanel.profundidad
-                    radius: width / 2; blur: 8; spread: 0
-                    color: Qt.alpha(Paleta.acento, .45)
-                }
-                Rectangle {
-                    anchors.fill: parent; radius: height / 2
-                    color: Paleta.acento
-                    opacity: 0.9
-                }
+                implicitWidth: 4; implicitHeight: 4; radius: height / 2
+                color: Paleta.acento
             }
             Row {
                 spacing: 0
                 Text {
                     text: Qt.formatTime(reloj.fecha, "HH")
                     color: Paleta.texto
-                    font { family: Paleta.fuente; pixelSize: 13; bold: true; features: { "tnum": 1 } }
+                    font { family: Paleta.mono; pixelSize: 13; weight: Font.DemiBold; features: { "tnum": 1 } }
                 }
                 Text {
                     text: ":"
                     color: Paleta.acento
-                    font { family: Paleta.fuente; pixelSize: 13; bold: true }
+                    font { family: Paleta.mono; pixelSize: 13; weight: Font.DemiBold }
                 }
                 Text {
                     text: Qt.formatTime(reloj.fecha, "mm")
                     color: Paleta.texto
-                    font { family: Paleta.fuente; pixelSize: 13; weight: Font.DemiBold; features: { "tnum": 1 } }
+                    font { family: Paleta.mono; pixelSize: 13; weight: Font.DemiBold; features: { "tnum": 1 } }
                 }
             }
             Rectangle {
@@ -193,20 +143,17 @@ IslaBarra {
                     color: Paleta.texto
                     font { family: Paleta.fuente; pixelSize: 12; weight: Font.DemiBold }
                 }
-                Row {   // ondas de cava (las mismas que antes iban a la derecha de la barra)
+                Row {   // ondas de cava limpias en acento
                     Layout.alignment: Qt.AlignVCenter
                     spacing: 2
                     Repeater {
                         model: 6
                         Rectangle {
                             required property int index
-                            width: 3; radius: width / 2
-                            height: 3 + (Isla.ondas[index + 2] / 100) * 13
+                            width: 2; radius: width / 2
+                            height: 3 + (Isla.ondas[index + 2] / 100) * 11
                             anchors.verticalCenter: parent.verticalCenter
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: Paleta.acento }
-                                GradientStop { position: 1; color: Paleta.acento2 }
-                            }
+                            color: Paleta.acento
                             // cava llega a 60 fps; SmoothedAnimation conserva la velocidad al cambiar de destino
                             Behavior on height { SmoothedAnimation { velocity: -1; duration: 90 } }
                         }
@@ -217,7 +164,7 @@ IslaBarra {
             Text {
                 text: reloj.hora
                 color: Paleta.texto
-                font { family: Paleta.fuente; pixelSize: 13; bold: true; features: { "tnum": 1 } }
+                font { family: Paleta.mono; pixelSize: 13; weight: Font.DemiBold; features: { "tnum": 1 } }
             }
         }
 
@@ -248,14 +195,14 @@ IslaBarra {
             }
             Text {
                 text: Concentracion.texto()
-                color: Qt.lighter(Paleta.acento, 1.08)
-                font { family: Paleta.fuente; pixelSize: 13; bold: true; features: { "tnum": 1 } }
+                color: Paleta.acento
+                font { family: Paleta.mono; pixelSize: 12; weight: Font.DemiBold; features: { "tnum": 1 } }
             }
             Rectangle { implicitWidth: 1; implicitHeight: 12; color: EstiloPanel.bordeFuerte }
             Text {
                 text: reloj.hora
                 color: EstiloPanel.tenue
-                font { family: Paleta.fuente; pixelSize: 12; weight: Font.Medium; features: { "tnum": 1 } }
+                font { family: Paleta.mono; pixelSize: 12; weight: Font.Medium; features: { "tnum": 1 } }
             }
         }
 
@@ -277,7 +224,7 @@ IslaBarra {
                 color: Isla.apagado ? Paleta.gris : Qt.lighter(Isla.tono, 1.08)
                 font { family: Paleta.mono; pixelSize: 16 }
             }
-            Rectangle {   // barra con punta luminosa
+            Rectangle {   // barra limpia con tirador nítido
                 visible: Isla.valor >= 0
                 implicitWidth: 120; implicitHeight: 4
                 radius: height / 2
@@ -292,23 +239,18 @@ IslaBarra {
                 Rectangle {
                     visible: !Isla.apagado
                     x: relleno.width - width / 2; anchors.verticalCenter: parent.verticalCenter
-                    width: 10; height: 10; radius: height / 2
-                    color: Qt.lighter(Isla.tono, 1.25)
-                    RectangularShadow {
-                        anchors.fill: parent; z: -1
-                        visible: EstiloPanel.profundidad
-                        radius: parent.radius; blur: 8
-                        color: Qt.alpha(Isla.tono, .7)
-                    }
+                    width: 8; height: 8; radius: height / 2
+                    color: Isla.tono
+                    border { width: 1; color: Paleta.fondo }
                 }
             }
             Text {
                 visible: Isla.valor >= 0
-                Layout.preferredWidth: 38
+                Layout.preferredWidth: 40
                 horizontalAlignment: Text.AlignRight
-                text: Math.round(Isla.valor * 100) + " %"
+                text: Math.round(Isla.valor * 100) + "%"
                 color: Isla.apagado ? Paleta.gris : Paleta.texto
-                font { family: Paleta.fuente; pixelSize: 12; bold: true; features: { "tnum": 1 } }
+                font { family: Paleta.mono; pixelSize: 12; weight: Font.DemiBold; features: { "tnum": 1 } }
             }
             RowLayout {
                 id: textoAviso

@@ -11,7 +11,7 @@ Item {
     property color colorTexto: color
     property int tamIcono: 14
     property string ayuda: ""
-    property real relleno: 7
+    property real relleno: 6
     Accessible.role: Accessible.Button
     Accessible.name: (ayuda.split("\n")[0] || texto)
 
@@ -20,9 +20,9 @@ Item {
     property var gestorAyuda: null
 
     implicitWidth: fila.implicitWidth + relleno * 2
-    implicitHeight: 34
+    implicitHeight: 32
 
-    // Solo los estados de peligro/alerta activa llevan cápsula de fondo tenue (sin borde)
+    // Solo los estados de peligro/alerta activa llevan fondo tenue (radio anidado 10 - 4 = 6)
     readonly property bool alerta: Qt.colorEqual(color, Paleta.peligro)
     property real destello: 0
     onColorChanged: if (alerta && EstiloPanel.movimiento) animDestello.restart()
@@ -31,13 +31,13 @@ Item {
         anchors.fill: parent
         anchors.topMargin: 4; anchors.bottomMargin: 4
         visible: modulo.alerta
-        radius: height / 2
+        radius: 6
         color: Qt.alpha(modulo.color, .13 + .10 * modulo.destello)
     }
     Rectangle {
         anchors.fill: parent
         anchors.topMargin: 4; anchors.bottomMargin: 4
-        radius: height / 2
+        radius: 6
         color: zona.containsMouse ? EstiloPanel.rellenoActivo : "transparent"
         border { width: zona.containsMouse ? 1 : 0; color: EstiloPanel.borde }
         Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
@@ -54,15 +54,13 @@ Item {
             text: modulo.icono
             color: modulo.color
             font.pixelSize: modulo.tamIcono
-            scale: zona.containsMouse ? 1.06 : 1
-            Behavior on scale { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
         }
         Glifo {
             visible: modulo.texto !== ""
             alto: modulo.height
             text: modulo.texto
             color: modulo.colorTexto
-            font { pixelSize: 12; weight: Font.DemiBold; features: { "tnum": 1 } }
+            font { family: Paleta.mono; pixelSize: 12; weight: Font.Medium; features: { "tnum": 1 } }
         }
     }
 

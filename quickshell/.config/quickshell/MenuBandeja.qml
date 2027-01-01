@@ -77,7 +77,7 @@ PopupWindow {
             NumberAnimation { property: "opacity"; duration: EstiloPanel.normal }
             NumberAnimation { property: "scale"; duration: EstiloPanel.lento; easing.type: Easing.OutBack }
         }
-        FondoPanel { anchors.fill: parent; opacidad: 1; radio: EstiloPanel.rTarjeta }
+        FondoPanel { anchors.fill: parent; opacidad: EstiloPanel.opacidadPanel; radio: EstiloPanel.rTarjeta }
 
         FocusScope {
             anchors { fill: parent; margins: EstiloPanel.e2 }
@@ -183,12 +183,6 @@ PopupWindow {
                                 color: marcada ? Paleta.acento : "transparent"
                                 border { width: 1; color: marcada ? Paleta.acento : EstiloPanel.bordeFuerte }
                                 Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
-                                RectangularShadow {
-                                    anchors.fill: parent; z: -1
-                                    visible: EstiloPanel.profundidad && parent.marcada
-                                    radius: parent.radius; blur: 8
-                                    color: Qt.alpha(Paleta.acento, .5)
-                                }
                                 Text {
                                     anchors.centerIn: parent
                                     visible: parent.marcada && fila.modelData.buttonType === QsMenuButtonType.CheckBox

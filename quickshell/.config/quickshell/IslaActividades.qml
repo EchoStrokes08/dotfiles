@@ -17,17 +17,17 @@ Item {
     readonly property var primera: lista[0] ?? null
 
     implicitWidth: burbuja.width
-    implicitHeight: 34
+    implicitHeight: 32
     visible: burbuja.opacity > .01 || hay
 
     function g(cp) { return String.fromCodePoint(cp); }
 
     IslaBarra {
         id: burbuja
-        height: 34
-        width: fila.implicitWidth + 20
+        height: 32
+        width: fila.implicitWidth + 16
         acento: ia.primera?.color ?? Paleta.acento
-        tinte: .08
+        tinte: .06
         Behavior on width { NumberAnimation { duration: EstiloPanel.lento; easing.type: Easing.OutBack; easing.overshoot: 1.3 } }
         // Se separa de la isla: sale de detrás (a la izquierda) hasta su sitio
         transform: Translate {
@@ -138,7 +138,7 @@ Item {
             Behavior on scale { NumberAnimation { duration: EstiloPanel.lento; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
             Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido } }
 
-            FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: ia.primera?.color ?? Paleta.acento }
+            FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: ia.primera?.color ?? Paleta.acento; opacidad: EstiloPanel.opacidadPanel }
             MouseArea { anchors.fill: parent }
             HoverHandler { id: sobreTarjeta; onHoveredChanged: hovered ? cerrarT.stop() : cerrarT.restart() }
 

@@ -1,35 +1,22 @@
-// Interruptor: el conmutador sí/no de los paneles (Obsidian Atelier).
+// Interruptor: el conmutador sí/no de los paneles (Grafito Editorial).
 //   Interruptor { activo: …; acento: Paleta.exito; onAlternado: … }
 import QtQuick
-import QtQuick.Effects
 
 Item {
     id: sw
     property bool activo: false
     property color acento: Paleta.exito
     signal alternado()
-    implicitWidth: 40; implicitHeight: 22
+    implicitWidth: 38; implicitHeight: 20
     Accessible.role: Accessible.CheckBox
     Accessible.checked: activo
 
-    RectangularShadow {
-        anchors.fill: pista
-        visible: EstiloPanel.profundidad && sw.activo
-        radius: pista.radius
-        blur: 14; spread: -3
-        color: EstiloPanel.brilloAcento
-    }
     Rectangle {
         id: pista
         anchors.fill: parent
         radius: height / 2
         color: sw.activo ? sw.acento : EstiloPanel.rellenoActivo
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: sw.activo ? sw.acento : EstiloPanel.rellenoActivo }
-            GradientStop { position: 1; color: sw.activo ? Qt.lighter(sw.acento, 1.15) : EstiloPanel.rellenoActivo }
-        }
-        border { width: 1; color: sw.activo ? Qt.alpha(sw.acento, .88) : EstiloPanel.bordeFuerte }
+        border { width: 1; color: sw.activo ? Qt.alpha(sw.acento, .85) : EstiloPanel.bordeFuerte }
         Behavior on color { ColorAnimation { duration: EstiloPanel.normal } }
         Behavior on border.color { ColorAnimation { duration: EstiloPanel.normal } }
     }
@@ -38,19 +25,13 @@ Item {
         width: sw.height - 6; height: width
         y: 3
         x: sw.activo ? sw.width - width - 3 : 3
-        scale: area.pressed ? .9 : 1
+        scale: area.pressed ? .92 : 1
         Behavior on x { NumberAnimation { duration: EstiloPanel.normal; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: EstiloPanel.rapido } }
-        RectangularShadow {
-            anchors.fill: parent
-            visible: EstiloPanel.profundidad
-            radius: width / 2; offset.y: 1; blur: 4; spread: -1
-            color: Qt.alpha("black", .32)
-        }
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: sw.activo ? "white" : EstiloPanel.fondoClaro ? "white" : Paleta.gris
+            color: sw.activo ? Paleta.sobreAcento : Paleta.gris
             Behavior on color { ColorAnimation { duration: EstiloPanel.normal } }
         }
     }

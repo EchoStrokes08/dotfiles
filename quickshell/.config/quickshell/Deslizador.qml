@@ -64,42 +64,26 @@ RowLayout {
         Rectangle {
             id: carril
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width; height: zona.containsMouse || zona.pressed ? 12 : 8; radius: height / 2
+            width: parent.width; height: zona.containsMouse || zona.pressed ? 8 : 6; radius: height / 2
             color: EstiloPanel.rellenoActivo
             border { width: raiz.activeFocus ? 2 : 1; color: raiz.activeFocus ? Paleta.acento : EstiloPanel.borde }
             Behavior on height { NumberAnimation { duration: EstiloPanel.rapido } }
-            RectangularShadow {   // resplandor suave bajo la parte llena
-                width: relleno.width; height: parent.height
-                visible: EstiloPanel.profundidad && !raiz.apagado && raiz.v > 0
-                radius: parent.radius; blur: 12; spread: -1
-                color: Qt.alpha(raiz.tono, .36)
-            }
             Rectangle {
                 id: relleno
                 height: parent.height; radius: parent.radius
                 width: Math.max(height, parent.width * raiz.v)
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: raiz.apagado ? Paleta.gris : Paleta.acento2 }
-                    GradientStop { position: 1; color: raiz.tono }
-                }
+                color: raiz.tono
             }
         }
-        Item {   // tirador circular luminoso con anillo de color
-            width: 16; height: 16
+        Item {   // tirador circular limpio
+            width: 14; height: 14
             anchors.verticalCenter: parent.verticalCenter
             x: (pista.width - width) * raiz.v
-            scale: zona.pressed ? 1.18 : zona.containsMouse ? 1.08 : 1
+            scale: zona.pressed ? 1.14 : zona.containsMouse ? 1.06 : 1
             Behavior on scale { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
-            RectangularShadow {
-                anchors.fill: parent
-                visible: EstiloPanel.profundidad
-                radius: width / 2; offset.y: 1; blur: 8; spread: -1
-                color: raiz.apagado ? Qt.alpha("black", .35) : Qt.alpha(raiz.tono, .48)
-            }
             Rectangle {
                 anchors.fill: parent; radius: height / 2
-                color: "white"
+                color: Paleta.texto
                 border { width: 2; color: raiz.tono }
             }
         }
@@ -115,10 +99,10 @@ RowLayout {
         }
     }
     Text {
-        Layout.preferredWidth: 38
+        Layout.preferredWidth: 40
         horizontalAlignment: Text.AlignRight
         text: raiz.apagado ? "mudo" : Math.round(raiz.valor * 100) + "%"
         color: raiz.apagado ? Paleta.gris : Paleta.texto
-        font { family: Paleta.fuente; pixelSize: 11; bold: true; features: { "tnum": 1 } }
+        font { family: Paleta.mono; pixelSize: 11; weight: Font.DemiBold; features: { "tnum": 1 } }
     }
 }

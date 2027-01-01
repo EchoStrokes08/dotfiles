@@ -136,8 +136,8 @@ RowLayout {
         property int conexion: 0
         readonly property string ayudaTexto: partes[0]?.tooltip ?? "Redmi Buds conectados · esperando lectura de batería"
         visible: mac !== ""
-        implicitWidth: filaBuds.implicitWidth + 20
-        implicitHeight: 34
+        implicitWidth: filaBuds.implicitWidth + 16
+        implicitHeight: 32
 
         function leer() {
             if (!mac) return;
@@ -180,8 +180,7 @@ RowLayout {
         Rectangle {
             anchors.fill: parent
             anchors.topMargin: 4; anchors.bottomMargin: 4
-            radius: height / 2
-            // Una sola cápsula sutil sin borde duro para las tres partes (ORION 5.7)
+            radius: 6
             color: zonaBuds.containsMouse ? EstiloPanel.rellenoActivo : EstiloPanel.relleno
             Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
         }
@@ -491,13 +490,13 @@ RowLayout {
         readonly property int cuantas: Notificaciones.lista.length
         readonly property bool dnd: Notificaciones.noMolestar
         implicitWidth: modNoti.implicitWidth + (insigniaNoti.visible ? insigniaNoti.implicitWidth + 4 : 0)
-        implicitHeight: 34
+        implicitHeight: 32
         Modulo {
             id: modNoti
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             gestorAyuda: ayuda
-            relleno: 8
+            relleno: 6
             tamIcono: 16
             icono: derecha.g(contNoti.dnd ? 0xF009B : contNoti.cuantas > 0 ? 0xF116B : 0xF009A)
             texto: ""
@@ -515,7 +514,7 @@ RowLayout {
             anchors { left: modNoti.right; verticalCenter: parent.verticalCenter }
             implicitWidth: Math.max(18, cuentaNoti.implicitWidth + 8)
             implicitHeight: 18
-            radius: height / 2
+            radius: 6
             color: Paleta.acento
             Text {
                 id: cuentaNoti
