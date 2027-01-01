@@ -109,6 +109,7 @@ Para entender cada función, el [manual de usuario](manual.md).
 | `SUPER+ALT+S` | Filtro de pantalla: ninguno / grises / papel / colores vivos / invertido |
 | `SUPER+CTRL+S` | Estudio de audio: salidas, micrófonos, mezclador por app, códecs Bluetooth, EasyEffects y rutas |
 | `SUPER+CTRL+A` | Estudio de almacenamiento: discos y unidades, explorador de espacio, limpieza segura, archivos gigantes y duplicados |
+| `SUPER+CTRL+R` | Estudio de red: Wi-Fi, Bluetooth, puertos locales en escucha, VPN, DNS y diagnóstico |
 | `SUPER+ALT+E` | Sonido de las bocinas: perfil música / voz / sin efectos (EasyEffects) |
 | `SUPER+SHIFT+W` | Selector de wallpapers |
 | `SUPER+CTRL+W` | Wallpaper al azar |

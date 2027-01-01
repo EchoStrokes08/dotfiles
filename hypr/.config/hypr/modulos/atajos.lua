@@ -90,6 +90,7 @@ u.atajos({
     { mod .. " + ALT + E",   exec("~/.config/hypr/scripts/sonido.sh menu") },      -- mejora de sonido (EasyEffects): perfiles
     { mod .. " + CTRL + S",  exec("qs ipc call sonido toggle") },                  -- Estudio de audio: salidas, entradas, apps y rutas (Sonido.qml)
     { mod .. " + CTRL + A",  exec("qs ipc call disco toggle") },                   -- Estudio de almacenamiento: discos, explorador, limpieza y salud (Disco.qml)
+    { mod .. " + CTRL + R",  exec("qs ipc call red toggle") },                     -- Estudio de red, Bluetooth y puertos locales (Red.qml)
     { mod .. " + ALT + R", exec("~/.config/hypr/scripts/grabar.sh") },     -- grabar pantalla: menú / parar
     { mod .. " + SHIFT + X", exec("~/.config/hypr/scripts/ocr.sh") },      -- OCR: el texto de una zona, al portapapeles
 

@@ -57,6 +57,7 @@ ShellRoot {
     Loader { id: loaderImpresora; active: false; source: "Impresora.qml" }
     Loader { id: loaderSonido; active: false; source: "Sonido.qml" }
     Loader { id: loaderDisco; active: false; source: "Disco.qml" }
+    Loader { id: loaderRed; active: false; source: "Red.qml" }
     // Cargador.qml es un singleton: solo existe si algo lo usa. Esto lo arranca al iniciar.
     readonly property bool conBateria: Cargador.conBateria
     readonly property int recordatoriosPendientes: Recordatorios.lista.length   // arranca Recordatorios.qml
@@ -403,6 +404,7 @@ ShellRoot {
         if (loaderImpresora.item) loaderImpresora.item.abierto = false;
         if (loaderSonido.item) loaderSonido.item.abierto = false;
         if (loaderDisco.item) loaderDisco.item.abierto = false;
+        if (loaderRed.item) loaderRed.item.abierto = false;
         if (loaderVista.item) loaderVista.item.abierto = false;
         if (loaderIA.item) loaderIA.item.abierto = false;
         if (loaderNota.item) loaderNota.item.abierto = false;
@@ -463,6 +465,25 @@ ShellRoot {
                 librePrincipal: d?.principal?.libre ?? 0,
                 porcentajePrincipal: d?.principal?.porcentaje ?? 0,
                 ocupado: !!((d?.ocupacion ?? "") !== "" || d?.cargandoExplorar || d?.cargandoLimpieza || d?.cargandoSalud || d?.cargandoDuplicados)
+            });
+        }
+    }
+    // Estudio de red, Bluetooth y puertos locales (SUPER+CTRL+R): qs ipc call red toggle · abrir <wifi|bluetooth|puertos|diag> · cerrar · estado
+    IpcHandler {
+        target: "red"
+        function toggle(): void { const a = loaderRed.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderRed).abierto = true; }
+        function abrir(pagina: string): void { cerrarTodo(); cargar(loaderRed).abrirEn(pagina); }
+        function cerrar(): void { if (loaderRed.item) loaderRed.item.abierto = false; }
+        function estado(): string {
+            const r = loaderRed.item;
+            return JSON.stringify({
+                abierto: r?.abierto ?? false,
+                cargado: r?.cargado ?? false,
+                pagina: r?.pagina ?? 0,
+                interfaz: r?.resumen?.interfaz ?? "",
+                conectado: r?.resumen?.conectado ?? false,
+                puertos: r?.puertos?.length ?? 0,
+                ocupado: !!((r?.ocupacion ?? "") !== "" || r?.escaneandoWifi || r?.cargandoBt || r?.cargandoPuertos || r?.cargandoDiag)
             });
         }
     }

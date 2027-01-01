@@ -198,6 +198,7 @@ PanelWindow {
         { n: "Actualizar el sistema",   d: "Con snapshot, noticias de Arch y revisión final", i: 0xF03D6, k: "update paquetes pacman yay seguro", c: scripts + "actualizaciones.sh instalar" },
         { n: "Deshacer la última actualización", d: "Devolver / a su snapshot anterior (snapper)", i: 0xF099B, k: "rollback volver snapshot actualizacion rota", c: scripts + "actualizaciones.sh deshacer" },
         { n: "Estudio de almacenamiento", d: "Discos, explorador de espacio, limpieza segura y salud · SUPER+CTRL+A", i: 0xF02CA, k: "disco ssd almacenamiento explorador limpiar cache papelera duplicados smart espacio", c: "qs ipc call disco toggle" },
+        { n: "Estudio de red y puertos", d: "Wi-Fi, Bluetooth, puertos locales, VPN y DNS · SUPER+CTRL+R", i: 0xF0928, k: "red wifi bluetooth puertos vpn dns tailscale ip diagnostico velocidad", c: "qs ipc call red toggle" },
         { n: "Memoria del agente", d: "Ver qué recuerda, olvidar fuentes, excluir dominios o carpetas, pausar", i: 0xF0DD9, k: "memoria agente olvidar excluir privacidad recuerdos indexado", c: "qs ipc call agente memoria" },
         { n: "Agente (asistente que actúa)", d: "Pregunta o pide lo que sea: agenda, memoria, ajustes, móvil… · SUPER+O", i: 0xF06A9, k: "oye asistente ia agente hablar preguntar memoria", c: "qs ipc call agente toggle" },
         { n: "Salud del sistema",       d: "Disco, batería, respaldo, snapshots, servicios…", i: 0xF05E0, k: "estado diagnostico smart temperatura disco bateria", c: "qs ipc call brujula abrir salud" },
