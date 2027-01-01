@@ -107,8 +107,8 @@ Singleton {
     readonly property string artista: jugador?.trackArtist ?? ""
     readonly property string caratula: jugador?.trackArtUrl ?? ""
 
-    // Ondas: cava solo corre mientras suena algo y alguna barra se ve (y nunca con privacidad)
-    readonly property bool quiereOndas: !EstadoEscritorio.privacidad && Object.values(barras).some(v => v)
+    // Ondas: cava solo corre mientras suena algo y alguna barra se ve (y nunca con privacidad, batería ni pantalla completa)
+    readonly property bool quiereOndas: !EstadoEscritorio.privacidad && !Cargador.conBateria && !pantallaCompleta && Object.values(barras).some(v => v)
     property var ondas: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     Process {
         running: isla.suena && isla.quiereOndas

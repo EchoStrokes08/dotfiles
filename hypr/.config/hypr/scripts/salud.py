@@ -205,9 +205,13 @@ def bateria():
                         break
                 except OSError:
                     pass
+        nota_bios = ""
+        klog = sh(["journalctl", "-k", "-b", "--no-pager", "-o", "cat"], 5)
+        if "unexpected charge_types: both [Fast] and [Long_Life]" in klog:
+            nota_bios = " Aviso BIOS: desactiva Rapid Charge para limpiar los avisos de charge_types."
         return c("bateria", "Batería", estado, f"{salud} % de su capacidad",
                  f"{ciclos} ciclos." + (" Modo de conservación activo: carga hasta ~80 % para durar más." if larga
-                                        else " Activa el modo de conservación en la barra para alargar su vida."), glifo="f0079")
+                                        else " Activa el modo de conservación en la barra para alargar su vida.") + nota_bios, glifo="f0079")
     return c("bateria", "Batería", "info", "—", "Sin batería.", glifo="f0079")
 
 
@@ -397,7 +401,56 @@ def escritorio():
              {"texto": "Ver errores", "cmd": terminal("hyprctl configerrors")} if errores else None, "f0379")
 
 
-COMPROBACIONES = [respaldo, disco, espacio, snapshots, actualizaciones, servicios, caidas, potencia_kernel, graficos, arranque, temperatura, bateria, memoria, scrub, usb, pacnew, escritorio]
+def zswap_conflicto():
+    try:
+        zswap = Path("/sys/module/zswap/parameters/enabled").read_text().strip()
+        swaps = Path("/proc/swaps").read_text()
+    except OSError:
+        return None
+    if zswap == "Y" and "zram0" in swaps:
+        opt = HOME / "dotfiles/instalar/optimizar-sistema.sh"
+        return c("zswap_conflicto", "Swap (zswap/zram)", "aviso", "zswap + zram",
+                 "zswap sigue activo junto a zram0. Añade zswap.enabled=0 al kernel con orion-optimizar para evitar doble compresión.",
+                 {"texto": "Optimizar", "cmd": terminal(str(opt))} if opt.exists() else None, "f035b")
+    return c("zswap_conflicto", "Swap (zswap/zram)", "ok", "solo zram" if "zram0" in swaps else "sin zram",
+             "Sin conflicto de doble compresión en memoria.", glifo="f035b")
+
+
+def memoria_ia():
+    import sqlite3
+    cache = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache"))
+    db = cache / "brujula/memoria.db"
+    if not db.exists():
+        return c("memoria_ia", "Memoria del agente", "info", "0 trozos",
+                 "Aún no existe memoria.db. Ejecuta: ollama pull embeddinggemma && memoria.py indexar.", glifo="f06a9")
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=3)
+        trozos = con.execute("SELECT COUNT(*) FROM trozos").fetchone()[0]
+        con.close()
+    except sqlite3.Error:
+        return c("memoria_ia", "Memoria del agente", "info", "sin leer",
+                 "No se pudo leer memoria.db.", glifo="f06a9")
+    if trozos <= 0:
+        return c("memoria_ia", "Memoria del agente", "info", "0 trozos",
+                 "memoria.db está vacía. Ejecuta: ollama pull embeddinggemma && memoria.py indexar.", glifo="f06a9")
+    return c("memoria_ia", "Memoria del agente", "ok", f"{trozos} trozos",
+             "Índice semántico y de texto activo para el agente.", glifo="f06a9")
+
+
+def reconstruir():
+    if not shutil.which("checkrebuild"):
+        return None
+    salida = sh(["checkrebuild"], 10)
+    pkgs = sorted({l.split()[1] for l in salida.splitlines() if len(l.split()) >= 2 and l.startswith("foreign")})
+    if not pkgs:
+        return c("reconstruir", "Paquetes por recompilar", "ok", "al día",
+                 "Ningún paquete AUR requiere recompilación tras actualizaciones.", glifo="f03d6")
+    return c("reconstruir", "Paquetes por recompilar", "aviso", f"{len(pkgs)} por recompilar",
+             "Paquetes con librerías desactualizadas: " + ", ".join(pkgs[:5]) + ".",
+             {"texto": "Recompilar", "cmd": terminal("yay -S --rebuild " + " ".join(pkgs))}, "f03d6")
+
+
+COMPROBACIONES = [respaldo, disco, espacio, snapshots, actualizaciones, servicios, caidas, potencia_kernel, graficos, arranque, temperatura, bateria, memoria, zswap_conflicto, memoria_ia, reconstruir, scrub, usb, pacnew, escritorio]
 
 
 def todo():

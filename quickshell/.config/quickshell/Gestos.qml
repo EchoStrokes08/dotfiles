@@ -65,8 +65,8 @@ Singleton {
 
     Process {
         id: lector
-        running: g.disponible
-        command: ["stdbuf", "-oL", "libinput", "debug-events", "--device", g.dispositivo]
+        running: g.disponible && EstadoEscritorio.datos.juego_activo !== "true"
+        command: ["sh", "-c", 'stdbuf -oL libinput debug-events --device "$1" | grep --line-buffered -E "POINTER_MOTION|GESTURE_SWIPE_"', "gestos", g.dispositivo]
         stdout: SplitParser {
             // libinput mete un contador entre el tipo y la hora cuando se repite el evento:
             //   POINTER_MOTION   2  +0.045s  -11.52/ 0.89   → (?:\d+\s+)? lo salta

@@ -14,7 +14,7 @@ Tipos (prefijo en el lanzador):
     ajustes (s)        cada opción del escritorio (perfiles, tema, energía, reglas, móvil…) → aplicarla ya
     todo (b)           todo lo anterior a la vez (también lo usa el lanzador al escribir 3+ letras)
 """
-import json, os, re, subprocess, sys, unicodedata
+import json, os, re, shutil, subprocess, sys, unicodedata
 from pathlib import Path
 from urllib.parse import urlparse
 from acciones import titulo_web, ocultos
@@ -376,8 +376,80 @@ def todo(q):
     return res
 
 
+def comandos(q):
+    """Historial de comandos de terminal (Atuin) → copiar al portapapeles."""
+    if not shutil.which("atuin"):
+        ERRORES.append("Atuin no está instalado")
+        return []
+    args = ["atuin", "search", "--limit", "25", "--format", "{exit}\t{directory}\t{command}"]
+    q = q.strip()
+    if q:
+        args.append(q)
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        ERRORES.append("No se pudo consultar Atuin")
+        return []
+    res, vistos = [], set()
+    home = str(HOME)
+    for linea in r.stdout.splitlines():
+        partes = linea.split("\t", 2)
+        if len(partes) != 3:
+            continue
+        codigo, carpeta, cmd = partes
+        cmd = cmd.strip()
+        if not cmd or cmd in vistos:
+            continue
+        vistos.add(cmd)
+        if carpeta.startswith(home):
+            carpeta = "~" + carpeta[len(home):]
+        marca = "✓" if codigo == "0" else f"✗ ({codigo})"
+        res.append({"nombre": cmd[:110], "detalle": f"{marca} {carpeta} · Enter: copiar",
+                    "glifo": 0xF018D, "cmd": ["wl-copy", cmd]})
+        if len(res) >= (20 if q else 15):
+            break
+    return res
+
+
+def codigo(q):
+    """Buscar texto dentro de proyectos y dotfiles con ripgrep → abrir en nvim en esa línea."""
+    q = q.strip()
+    if len(q) < 2:
+        return []
+    if not shutil.which("rg"):
+        ERRORES.append("ripgrep (rg) no está instalado")
+        return []
+    carpetas = [str(d) for d in (HOME / "proyectos", HOME / "Projects", HOME / "dotfiles") if d.is_dir()]
+    if not carpetas:
+        return []
+    try:
+        r = subprocess.run(
+            ["rg", "-n", "--no-heading", "--color=never", "--max-count=3", "--max-filesize=512K",
+             "--glob", "!.git", "--glob", "!node_modules", "--glob", "!__pycache__", "-i", "--", q, *carpetas],
+            capture_output=True, text=True, timeout=2,
+        )
+    except (OSError, subprocess.SubprocessError):
+        ERRORES.append("No se pudo buscar en el código")
+        return []
+    res = []
+    home = str(HOME)
+    for linea in r.stdout.splitlines():
+        m = re.match(r"^(.+?):(\d+):(.*)$", linea)
+        if not m:
+            continue
+        ruta, num, frag = m.group(1), m.group(2), m.group(3).strip()
+        rel = "~" + ruta[len(home):] if ruta.startswith(home) else ruta
+        res.append({"nombre": f"{Path(ruta).name}:{num}", "detalle": f"{rel} · {frag[:90]}",
+                    "glifo": 0xF0174, "referencia": {"tipo": "archivo", "id": ruta},
+                    "cmd": ["kitty", "-e", "nvim", f"+{num}", ruta]})
+        if len(res) >= 20:
+            break
+    return res
+
+
 TIPOS = {"ventanas": ventanas, "notas": notas, "portapapeles": portapapeles, "pestanas": pestanas, "claves": claves,
-         "documentos": documentos, "historial": historial, "atajos": atajos, "linea": linea, "todo": todo, "ajustes": ajustes}
+         "documentos": documentos, "historial": historial, "atajos": atajos, "linea": linea, "todo": todo, "ajustes": ajustes,
+         "comandos": comandos, "codigo": codigo}
 
 if __name__ == "__main__":
     tipo=sys.argv[1] if len(sys.argv)>1 else ""

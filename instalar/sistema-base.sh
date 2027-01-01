@@ -193,7 +193,7 @@ escribir /etc/default/earlyoom <<'CONF'
 #   --prefer     primero estos (pestañas del navegador y apps web: se recargan sin perder nada)
 # OJO: systemd parte esta línea por espacios y NO entiende comillas → expresiones sin comillas ni espacios
 # (por eso "Isolated Web Co" se escribe Isolated.Web.Co). Gestionado desde ~/dotfiles/instalar/sistema-base.sh
-EARLYOOM_ARGS="-m 5 -s 10 -r 3600 -n --avoid (^|/)(init|systemd|sddm|Hyprland|Xwayland|qs|kitty|zsh|pipewire|pipewire-pulse|wireplumber|hypridle|dbus-daemon|dbus-broker)$ --prefer (^|/)(Isolated.Web.Co|Web.Content|QtWebEngineProc|electron|code-oss|vesktop|zapzap|java)$"
+EARLYOOM_ARGS="-m 5 -s 10 -r 3600 -n --avoid (^|/)(init|systemd|sddm|Hyprland|Xwayland|qs|kitty|zsh|pipewire|pipewire-pulse|wireplumber|hypridle|dbus-daemon|dbus-broker)$ --prefer (^|/)(Isolated.Web.Co|Web.Content|QtWebEngineProc|electron|code-oss|vesktop|zapzap|java|opera)$"
 CONF
 run sudo systemctl enable --quiet earlyoom && run sudo systemctl restart earlyoom && ok "earlyoom activo"
 

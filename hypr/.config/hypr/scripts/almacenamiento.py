@@ -75,6 +75,7 @@ def disco():
 def categorias():
     cache_total = tam(CACHE)
     segura = sum(tam(CACHE / n) for n in CACHE_SEGURA)
+    opera = tam(CACHE / "opera-gx")
     firefox = tam(CACHE / "mozilla")
     cats = [
         {"id": "papelera", "nombre": "Papelera", "bytes": tam(PAPELERA), "detalle": "Lo que borraste desde las apps",
@@ -82,6 +83,8 @@ def categorias():
         {"id": "cache", "nombre": "Cachés de apps", "bytes": cache_total, "limpiable": segura,
          "detalle": "Se regeneran solas: compilación, pip, AUR, miniaturas. No toca el navegador del agente, el dictado ni la memoria",
          "accion": {"tipo": "limpiar", "orden": "cache", "etiqueta": "Limpiar lo seguro"}},
+        {"id": "opera", "nombre": "Caché de Opera GX", "bytes": opera, "detalle": "Páginas guardadas para cargar más rápido",
+         "accion": {"tipo": "limpiar", "orden": "opera", "etiqueta": "Limpiar", "requiere_cerrado": "opera"}},
         {"id": "firefox", "nombre": "Caché de Firefox", "bytes": firefox, "detalle": "Páginas guardadas para cargar más rápido",
          "accion": {"tipo": "limpiar", "orden": "firefox", "etiqueta": "Limpiar", "requiere_cerrado": "firefox"}},
         {"id": "paquetes", "nombre": "Paquetes descargados", "bytes": tam("/var/cache/pacman/pkg"),
@@ -111,7 +114,7 @@ def estado():
                  "detalle": "Programas instalados, documentos, configuración y snapshots compartidos"})
     cats.sort(key=lambda c: (c["id"] == "otros", -c["bytes"]))
     return {"disco": d, "categorias": cats, "snapshots": {"root": snapshots("root"), "home": snapshots("home")},
-            "firefox_abierto": corriendo("firefox"), "generado": int(time.time())}
+            "opera_abierto": corriendo("opera"), "firefox_abierto": corriendo("firefox"), "generado": int(time.time())}
 
 
 def grandes(n=12):
@@ -154,12 +157,16 @@ def limpiar(que):
         liberado = max(0, antes - tam(PAPELERA))
     elif que == "cache":
         liberado = vaciar(CACHE, CACHE_SEGURA)
+    elif que == "opera":
+        if corriendo("opera"):
+            raise OSError("Cierra Opera GX antes de limpiar su caché")
+        liberado = vaciar(CACHE / "opera-gx")
     elif que == "firefox":
         if corriendo("firefox"):
             raise OSError("Cierra Firefox antes de limpiar su caché")
         liberado = vaciar(CACHE / "mozilla")
     else:
-        raise ValueError("Se limpia: papelera, cache o firefox")
+        raise ValueError("Se limpia: papelera, cache, opera o firefox")
     return {"ok": True, "liberado": liberado, "mensaje": f"Liberados {liberado / 2**20:.0f} MB."}
 
 

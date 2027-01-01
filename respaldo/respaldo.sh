@@ -105,6 +105,33 @@ recordatorio() {
     fi
 }
 
+verificar_secretos() {
+    local rel full tam
+    local patron_clave='-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AIza[0-9A-Za-z_-]{35}|gsk_[A-Za-z0-9]{30,}|nvapi-[A-Za-z0-9_-]{30,}|sk-[A-Za-z0-9]{32,}'
+    while IFS= read -r -d '' rel; do
+        case "$rel" in
+            .env|*/.env|*.env|*.pem|*.key|*/id_rsa|*/id_ed25519|id_rsa|id_ed25519|*claves/*|*calendario/url)
+                git -C "$REPO" reset >/dev/null 2>&1 || true
+                echo "Nombre de archivo sensible bloqueado: $rel" >> "$ESTADO/errores.log"
+                avisar "Copia de seguridad bloqueada" "Archivo sensible detectado: $rel"
+                return 1 ;;
+            respaldo/respaldo.sh|tests/*)
+                continue ;;
+        esac
+        full="$REPO/$rel"
+        [ -f "$full" ] || continue
+        tam=$(stat -c%s "$full" 2>/dev/null || echo 0)
+        [ "$tam" -le 1048576 ] || continue
+        if grep -Iq . -- "$full" 2>/dev/null && grep -qE -e "$patron_clave" -- "$full" 2>/dev/null; then
+            git -C "$REPO" reset >/dev/null 2>&1 || true
+            echo "Posible secreto detectado en: $rel" >> "$ESTADO/errores.log"
+            avisar "Copia de seguridad bloqueada" "Posible secreto detectado en: $rel"
+            return 1
+        fi
+    done < <(git -C "$REPO" diff --cached --name-only -z)
+    return 0
+}
+
 copiar() {
     local mensaje_custom="${1:-}"
     verificar_repo || exit 1
@@ -140,6 +167,9 @@ copiar() {
                 fi
             fi
         done < <(git -C "$REPO" diff --cached --name-only -z)
+
+        # Guardia anti-secretos: evita subir claves o tokens a GitHub
+        verificar_secretos || exit 1
 
         archivos_nuevos=$(git -C "$REPO" diff --cached --name-only | wc -l)
         if [ "$archivos_nuevos" -gt 0 ]; then

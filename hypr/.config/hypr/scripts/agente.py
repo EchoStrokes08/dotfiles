@@ -24,6 +24,7 @@ Eventos: {"t":"herramienta","nombre","resumen"} · {"t":"confirmar","descripcion
 Modelo: ~/.config/ia/agente (de serie qwen3:4b-instruct: necesita «tools» y NO la variante que razona).
 """
 from concurrent.futures import ThreadPoolExecutor
+import base64
 import datetime as dt
 import json
 import os
@@ -523,7 +524,7 @@ def cargar(ident=None):
 
 
 def guardar(d):
-    d["mensajes"] = d["mensajes"][-24:]
+    d["mensajes"] = [{k: v for k, v in m.items() if k != "imagen"} for m in d["mensajes"][-24:]]
     while d["mensajes"] and d["mensajes"][0].get("role") == "tool":   # no empezar a medias
         d["mensajes"].pop(0)
     d["vista"] = (d["vista"] + VISTA)[-MAX_VISTA:]
@@ -913,7 +914,14 @@ def a_openai(mensajes, google=False):
             continue
         cerrar()
         ultimo = None
-        nuevo = {"role": m["role"], "content": m.get("content") or ""}
+        contenido = m.get("content") or ""
+        img = m.get("imagen")
+        if google and m.get("role") == "user" and isinstance(img, dict) and img.get("b64") and img.get("mime"):
+            contenido = [
+                {"type": "text", "text": contenido},
+                {"type": "image_url", "image_url": {"url": f"data:{img['mime']};base64,{img['b64']}"}},
+            ]
+        nuevo = {"role": m["role"], "content": contenido}
         if m.get("tool_calls"):
             nuevo["tool_calls"] = []
             for ll in m["tool_calls"]:
@@ -1018,8 +1026,17 @@ def chat(mensajes, emitir_texto=True, predecir=None):
                 fallo = motivo(e)
     if cadena:   # ninguno respondió
         aviso(f"Ningún modelo de la nube responde ({fallo}); uso el modelo local, más lento")
+    msgs_ollama = []
+    for m in mensajes:
+        img = m.get("imagen")
+        if isinstance(img, dict) and img.get("b64"):
+            limpio = {k: v for k, v in m.items() if k != "imagen"}
+            limpio["images"] = [img["b64"]]
+            msgs_ollama.append(limpio)
+        else:
+            msgs_ollama.append(m)
     cuerpo = {"model": modelo(), "stream": True, "think": False, "keep_alive": "5m",
-              "messages": [{"role": "system", "content": instrucciones()}] + mensajes, "tools": HERRAMIENTAS,
+              "messages": [{"role": "system", "content": instrucciones()}] + msgs_ollama, "tools": HERRAMIENTAS,
               "options": {"num_ctx": 8192, "temperature": 0.3, **({"num_predict": predecir} if predecir else {})}}
     req = urllib.request.Request(OLLAMA, json.dumps(cuerpo).encode(), {"Content-Type": "application/json"})
     texto, llamadas = "", []
@@ -1128,14 +1145,45 @@ MEMORIA = re.compile(r"\b(le[ií]|leyendo|le[ií]do|vi|viendo|visto|estuve|estab
                      r"mis (notas|apuntes|documentos|archivos)|sobre qu[eé])\b", re.I)
 
 
-def turno(texto):
+MIME_IMAGEN = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+MAX_IMAGEN_BYTES = 8 * 1024 * 1024
+
+
+def _cargar_imagen(ruta):
+    """Valida una captura local y devuelve (mime, b64, texto_ocr)."""
+    p = Path(ruta).expanduser()
+    if not p.is_file():
+        raise OSError(f"No existe la imagen: {ruta}")
+    mime = MIME_IMAGEN.get(p.suffix.lower())
+    if not mime:
+        raise ValueError(f"Formato de imagen no soportado: {p.suffix}")
+    tam = p.stat().st_size
+    if tam <= 0 or tam > MAX_IMAGEN_BYTES:
+        raise ValueError(f"La imagen supera el límite de 8 MiB ({tam} bytes)")
+    b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+    ocr = ""
+    if shutil.which("tesseract"):
+        try:
+            r = subprocess.run(["tesseract", str(p), "stdout", "-l", "spa+eng"],
+                               capture_output=True, text=True, timeout=8)
+            if r.returncode == 0:
+                ocr = re.sub(r"\n{3,}", "\n\n", r.stdout.strip())[:4000]
+        except (OSError, subprocess.SubprocessError):
+            ocr = ""
+    return mime, b64, ocr
+
+
+def turno(texto, imagen=None):
     d = cargar()
     descartar_pendiente(d)   # escribir algo nuevo = no a lo pendiente
     d["contaminado"] = False  # cada mensaje tuyo empieza «limpio»; leer una web lo marca (ver requiere_confirmacion)
     VISTA.append({"rol": "tu", "texto": texto[:4000], "hora": time.time()})
     ahora = dt.datetime.now()
-    d["mensajes"].append({"role": "user", "content": f"[{DIAS[ahora.weekday()]} {ahora:%d/%m/%Y %H:%M}] {texto[:4000]}"})
-    if MEMORIA.search(texto):
+    mensaje = {"role": "user", "content": f"[{DIAS[ahora.weekday()]} {ahora:%d/%m/%Y %H:%M}] {texto[:4000]}"}
+    if imagen is not None:
+        mensaje["imagen"] = imagen
+    d["mensajes"].append(mensaje)
+    if MEMORIA.search(texto) and imagen is None:
         emitir(t="herramienta", nombre="buscar_memoria", resumen=resumen_llamada("buscar_memoria", {"pregunta": texto}))
         llamada = {"function": {"name": "buscar_memoria", "arguments": {"pregunta": texto}}}
         d["mensajes"].append({"role": "assistant", "content": "", "tool_calls": [llamada]})
@@ -1205,6 +1253,19 @@ def main():
     try:
         if orden == "turno":
             turno(" ".join(sys.argv[2:]))
+        elif orden == "imagen" and len(sys.argv) > 2:
+            ruta_img = sys.argv[2]
+            pregunta = " ".join(sys.argv[3:]).strip() or "Analiza esta captura de pantalla y explícame qué muestra o cómo ayudarme con ella."
+            try:
+                mime, b64, texto_ocr = _cargar_imagen(ruta_img)
+            except (OSError, ValueError) as e:
+                emitir(t="error", mensaje=str(e))
+                emitir(t="fin")
+                return
+            prompt = f"📷 {pregunta}"
+            if texto_ocr:
+                prompt += f"\n\nTexto extraído (OCR):\n{texto_ocr}"
+            turno(prompt, imagen={"mime": mime, "b64": b64})
         elif orden == "confirmar":
             confirmar(len(sys.argv) > 2 and sys.argv[2] == "si")
         elif orden == "nueva":

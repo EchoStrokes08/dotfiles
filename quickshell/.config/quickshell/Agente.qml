@@ -85,6 +85,13 @@ Superpuesta {
     function reemplazarUltimo(m) { const seguir = lista.contentY + lista.height >= lista.contentHeight - 80; const c = mensajes.slice(); c[c.length - 1] = m; mensajes = c; if (seguir) Qt.callLater(() => lista.positionViewAtEnd()); }
 
     function abrirYPreguntar(t) { abierto = true; if (t) enviar(t); }
+    function abrirConImagen(ruta, pregunta) {
+        abierto = true;
+        if (!ruta || proceso.running) return;
+        const p = (pregunta ?? "").trim() || "Analiza esta captura de pantalla";
+        agregar({ rol: "tu", texto: "📷 " + p });
+        correr(["imagen", ruta, p]);
+    }
     function enviar(t) {
         t = (t ?? "").trim();
         if (!t || proceso.running) return;

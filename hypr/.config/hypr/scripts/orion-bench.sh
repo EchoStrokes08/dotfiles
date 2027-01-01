@@ -82,6 +82,12 @@ if command -v hyprctl >/dev/null 2>&1; then
         kv "Hyprland configerrors" "${ROJ}$ERRS${R}"
     fi
 fi
+HYPID=$(pgrep -x Hyprland | head -n1 || true)
+if [ -n "$HYPID" ]; then
+    HRSS=$(awk '/^VmRSS:/{printf "%.0f MiB", $2/1024}' "/proc/$HYPID/status" 2>/dev/null || echo "?")
+    HCPU=$(ps -p "$HYPID" -o %cpu= 2>/dev/null | xargs || echo "?")
+    kv "Hyprland (PID $HYPID)" "RSS $HRSS · CPU ${HCPU}%"
+fi
 
 # 4. GPU Radeon
 sec "GPU y gráficos"
@@ -109,6 +115,11 @@ kv "RAM" "$(free -h | awk '/^Mem:/{print $3 " usada / " $2 " total (" $7 " dispo
 if command -v zramctl >/dev/null 2>&1; then
     ZR=$(zramctl --noheadings --output NAME,ALGORITHM,DISKSIZE,DATA,COMPR 2>/dev/null | head -n1)
     kv "zram" "${ZR:-no activa}"
+fi
+if [ -r /sys/module/zswap/parameters/enabled ]; then
+    ZS=$(cat /sys/module/zswap/parameters/enabled 2>/dev/null || echo "?")
+    if [ "$ZS" = "Y" ]; then kv "zswap" "${AMA}activo (Y — revisar zswap.enabled=0)${R}"
+    else kv "zswap" "${VER}desactivado ($ZS)${R}"; fi
 fi
 
 # 6. Shell Zsh
@@ -161,5 +172,18 @@ if [ -r "$RESP_ULT" ]; then
     fi
 else
     kv "Respaldo GitHub" "${AMA}sin registro aún${R}"
+fi
+MEM_DB="${XDG_CACHE_HOME:-$HOME/.cache}/brujula/memoria.db"
+if [ -r "$MEM_DB" ] && command -v python3 >/dev/null 2>&1; then
+    TROZOS=$(python3 -c 'import sqlite3,sys; c=sqlite3.connect(f"file:{sys.argv[1]}?mode=ro",uri=True); print(c.execute("SELECT COUNT(*) FROM trozos").fetchone()[0])' "$MEM_DB" 2>/dev/null || echo "?")
+    CM="$VER"; [ "$TROZOS" = "0" ] && CM="$AMA"
+    kv "Memoria IA" "${CM}${TROZOS} trozos${R}"
+fi
+if systemctl is-active --quiet tailscaled 2>/dev/null; then
+    TS_ST=$(tailscale status 2>&1 | head -n1 || true)
+    if grep -qi "logged out" <<<"$TS_ST"; then kv "tailscaled" "${AMA}activo pero deslogueado${R}"
+    else kv "tailscaled" "${VER}activo${R}"; fi
+else
+    kv "tailscaled" "${GRI}inactivo${R}"
 fi
 printf '\n'

@@ -26,8 +26,12 @@ hl.config({
     },
 })
 
--- Permisos (requieren reiniciar Hyprland): https://wiki.hypr.land/configuring/core/advanced-configuration/permissions/
+-- Permisos nativos Wayland (requieren reiniciar Hyprland y probar captura/screen sharing antes de activar):
+-- https://wiki.hypr.land/configuring/core/advanced-configuration/permissions/
 -- hl.config({ ecosystem = { enforce_permissions = true } })
 -- hl.permission("/usr/(bin|local/bin)/grim", "screencopy", "allow")
 -- hl.permission("/usr/(lib|libexec|lib64)/xdg-desktop-portal-hyprland", "screencopy", "allow")
+-- hl.permission("/usr/(bin|local/bin)/gpu-screen-recorder", "screencopy", "allow")
+-- hl.permission("/usr/(bin|local/bin)/quickshell", "screencopy", "allow")
+-- hl.permission("/usr/(bin|local/bin)/hyprpicker", "screencopy", "allow")
 -- hl.permission("/usr/(bin|local/bin)/hyprpm", "plugin", "allow")

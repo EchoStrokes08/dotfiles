@@ -9,12 +9,15 @@
 //   PreferenciasUI.cieloSolar · qs ipc call cielo simular 18:00 · qs ipc call cielo timelapse
 // Alojado en CapaFondo.qml (un solo PanelWindow por pantalla).
 import QtQuick
+import Quickshell.Hyprland
 
 Item {
     id: v
     required property var screen
-    readonly property bool activo: EstiloPanel.efectos && PreferenciasUI.cieloSolar
-    readonly property int suavizado: Sol.rapido ? 0 : 30000
+    readonly property var monitor: Hyprland.monitorFor(screen)
+    readonly property bool vacio: (monitor?.activeWorkspace?.toplevels.values.length ?? 0) === 0
+    readonly property bool activo: vacio && EstiloPanel.efectos && PreferenciasUI.cieloSolar && !Cargador.conBateria
+    readonly property int suavizado: Sol.rapido ? 0 : 1200
     readonly property bool necesario: lienzo.opacity > 0 && (Sol.oro + Sol.ocaso + Sol.azul + Sol.noche) > .01
     visible: necesario
 

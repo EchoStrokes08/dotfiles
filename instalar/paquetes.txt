@@ -119,6 +119,7 @@ rbw
 realtime-privileges
 rebuild-detector
 reflector
+restic
 rsync
 rtkit
 satty
@@ -142,6 +143,7 @@ tesseract-data-eng
 tesseract-data-spa
 thunar
 thunar-archive-plugin
+timeshift
 translate-shell
 ttf-jetbrains-mono-nerd
 ttf-liberation

@@ -233,6 +233,8 @@ En el lanzador, el portapapeles y el selector de wallpapers: `↑↓` (o flechas
 |---|---|
 | `d texto` | Dentro de documentos indexados |
 | `h texto` | Historial de Opera GX |
+| `cmd texto` | Historial de terminal (Atuin) → copiar |
+| `cod texto` | Buscar en tu código (ripgrep) → abrir en nvim |
 | `a texto` | Atajos |
 | `l texto` | Línea de tiempo |
 | `s texto` | Ajustes y acciones del sistema |

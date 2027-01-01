@@ -65,7 +65,7 @@ PanelWindow {
         const a = c.desde.width / c.desde.height;
         let tw = 280, th = tw / a;
         if (th > 200) { th = 200; tw = th * a; }
-        if (tw < 96) { tw = 96; th = Math.min(200, tw / a); }
+        if (tw < 224) { tw = 224; th = Math.min(200, Math.max(88, tw / a)); }
         const mon = Hyprland.monitors.values.find(x => x.name === s?.name);
         const r = mon?.lastIpcObject?.reserved ?? [0, 0, 0, 0];
         c.hacia = Qt.rect(W - r[2] - EstiloPanel.e5 - tw, H - r[3] - EstiloPanel.e5 - th, tw, th);
@@ -202,12 +202,14 @@ PanelWindow {
 
         Row {
             id: zonaBotones
-            property bool encima: b1.encima || b2.encima || b3.encima || b4.encima
+            property bool encima: bOcr.encima || bAgente.encima || b1.encima || b2.encima || b3.encima || b4.encima
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: EstiloPanel.e2 }
-            spacing: EstiloPanel.e1
+            spacing: 4
             visible: c.lista
             opacity: c.encima ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: EstiloPanel.rapido } }
+            BotonCaptura { id: bOcr; glifo: 0xF0EF1; ayuda: "Copiar texto (OCR)"; onPulsado: { c.ejecutar(c.scripts + "ocr.sh archivo " + c.q(c.ruta)); c.irse(); } }
+            BotonCaptura { id: bAgente; glifo: 0xF06A9; ayuda: "Preguntar al Agente"; onPulsado: { Quickshell.execDetached(["qs", "ipc", "call", "agente", "analizarImagen", c.ruta, "Analiza esta captura de pantalla"]); c.irse(); } }
             BotonCaptura { id: b1; glifo: 0xF03CC; ayuda: "Abrir"; onPulsado: { c.ejecutar("xdg-open " + c.q(c.ruta)); c.irse(); } }
             BotonCaptura { id: b2; glifo: 0xF024B; ayuda: "Ver carpeta"; onPulsado: { c.ejecutar("thunar " + c.q(c.ruta.replace(/\/[^/]*$/, ""))); c.irse(); } }
             BotonCaptura { id: b3; glifo: 0xF0A7A; ayuda: "Borrar"; peligro: true

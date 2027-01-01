@@ -114,6 +114,42 @@ class Salud(unittest.TestCase):
             self.assertEqual(rb["estado"], "ok")
             self.assertIn("Modo de conservación activo", rb["detalle"])
 
+    def test_zswap_memoria_ia_y_reconstruir(self):
+        orig_read = Path.read_text
+
+        def fake_read(self, *args, **kwargs):
+            s = str(self)
+            if s == "/sys/module/zswap/parameters/enabled":
+                return "Y\n"
+            if s == "/proc/swaps":
+                return "/dev/zram0 partition 12G 0 100\n"
+            return orig_read(self, *args, **kwargs)
+
+        with patch.object(Path, "read_text", fake_read):
+            rz = salud.zswap_conflicto()
+        self.assertEqual(rz["estado"], "aviso")
+        self.assertIn("zswap + zram", rz["valor"])
+
+        import sqlite3
+        with tempfile.TemporaryDirectory() as t:
+            db = Path(t) / "brujula" / "memoria.db"
+            db.parent.mkdir(parents=True)
+            con = sqlite3.connect(db)
+            con.execute("CREATE TABLE trozos(id INTEGER PRIMARY KEY)")
+            con.executemany("INSERT INTO trozos VALUES (?)", [(1,), (2,), (3,)])
+            con.commit()
+            con.close()
+            with patch.dict(salud.os.environ, {"XDG_CACHE_HOME": t}):
+                rm = salud.memoria_ia()
+            self.assertEqual(rm["estado"], "ok")
+            self.assertEqual(rm["valor"], "3 trozos")
+
+        with patch.object(salud.shutil, "which", return_value="/usr/bin/checkrebuild"), \
+                patch.object(salud, "sh", return_value="foreign\tpaquete-aur\n"):
+            rr = salud.reconstruir()
+        self.assertEqual(rr["estado"], "aviso")
+        self.assertIn("1 por recompilar", rr["valor"])
+
 
 class Respaldo(unittest.TestCase):
     def test_ejecuta_script_github(self):

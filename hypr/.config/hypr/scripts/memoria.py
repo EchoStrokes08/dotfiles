@@ -202,6 +202,32 @@ def web_util(url, titulo):
 
 
 def fuente_web():
+    vistos = set()
+    epoch_webkit = 11644473600
+    opera_db = HOME / ".config/opera-gx/History"
+    if opera_db.exists():
+        desde_webkit = int((time.time() - DIAS_WEB * 86400 + epoch_webkit) * 1_000_000)
+        try:
+            c = sqlite3.connect(f"file:{opera_db}?immutable=1", uri=True, timeout=2)
+            filas = c.execute(
+                "SELECT url, title, last_visit_time FROM urls WHERE hidden = 0 AND title IS NOT NULL "
+                "AND title != '' AND url LIKE 'http%' AND last_visit_time > ? "
+                "ORDER BY typed_count * 4 + visit_count DESC, last_visit_time DESC LIMIT 3000",
+                (desde_webkit,)).fetchall()
+            c.close()
+        except sqlite3.Error:
+            filas = []
+        for url, titulo, visita in filas:
+            if not web_util(url, titulo):
+                continue
+            limpia = url.split("#")[0]
+            if limpia in vistos:
+                continue
+            vistos.add(limpia)
+            ts = int(visita / 1_000_000 - epoch_webkit)
+            yield (f"web:{limpia}", titulo,
+                   lambda u=limpia, t=titulo, v=ts: [("web", t, u, v,
+                                                      f"Página visitada en Opera GX: {t} — {re.sub(r'^https?://(www[.])?', '', u)[:160]}")])
     desde = (time.time() - DIAS_WEB * 86400) * 1_000_000
     for db in (HOME / ".config/mozilla/firefox").glob("*/places.sqlite"):
         try:
@@ -216,6 +242,9 @@ def fuente_web():
             if not web_util(url, titulo):
                 continue
             limpia = url.split("#")[0]
+            if limpia in vistos:
+                continue
+            vistos.add(limpia)
             yield (f"web:{limpia}", titulo,
                    lambda u=limpia, t=titulo, v=visita: [("web", t, u, int(v / 1_000_000),
                                                          f"Página visitada en Firefox: {t} — {re.sub(r'^https?://(www[.])?', '', u)[:160]}")])

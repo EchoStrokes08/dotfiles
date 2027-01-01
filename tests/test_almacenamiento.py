@@ -38,6 +38,20 @@ class Almacenamiento(unittest.TestCase):
         self.assertTrue(all(f.exists() for f in intocables))
         self.assertFalse((self.home / ".cache/pip").exists())
 
+    def test_opera_abierto_no_se_limpia(self):
+        self.archivo(".cache/opera-gx/Default/Cache/x")
+        with patch.object(al, "corriendo", return_value=True):
+            with self.assertRaises(OSError):
+                al.limpiar("opera")
+        self.assertTrue((self.home / ".cache/opera-gx/Default/Cache/x").exists())
+
+    def test_opera_cerrado_se_limpia(self):
+        self.archivo(".cache/opera-gx/Default/Cache/x")
+        with patch.object(al, "corriendo", return_value=False):
+            r = al.limpiar("opera")
+        self.assertTrue(r["ok"])
+        self.assertFalse((self.home / ".cache/opera-gx/Default").exists())
+
     def test_firefox_abierto_no_se_limpia(self):
         self.archivo(".cache/mozilla/firefox/cache2/x")
         with patch.object(al, "corriendo", return_value=True):

@@ -125,23 +125,16 @@ IslaBarra {
             Item {
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: 6; implicitHeight: 6
-                property real pulso: 1
-                SequentialAnimation on pulso {
-                    running: reloj.modo === "reposo" && EstiloPanel.movimiento
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.45; duration: 1800; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: 1.0; duration: 1800; easing.type: Easing.InOutSine }
-                }
                 RectangularShadow {
                     anchors.fill: parent
                     visible: EstiloPanel.profundidad
                     radius: width / 2; blur: 8; spread: 0
-                    color: Qt.alpha(Paleta.acento, .65 * parent.pulso)
+                    color: Qt.alpha(Paleta.acento, .45)
                 }
                 Rectangle {
                     anchors.fill: parent; radius: height / 2
                     color: Paleta.acento
-                    opacity: .65 + .35 * parent.pulso
+                    opacity: 0.9
                 }
             }
             Row {

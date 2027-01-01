@@ -37,7 +37,7 @@ Singleton {
     }
 
     Timer {
-        interval: EstadoEscritorio.datos.juego_activo === "true" ? 10000 : 2000
+        interval: EstadoEscritorio.datos.juego_activo === "true" ? 10000 : (Cargador.conBateria ? 5000 : 2000)
         running: root.activo
         repeat: true
         triggeredOnStart: true
