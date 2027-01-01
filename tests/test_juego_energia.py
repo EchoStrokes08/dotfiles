@@ -27,7 +27,8 @@ class Energia(unittest.TestCase):
         self.env = {**os.environ, "PATH": str(self.bin) + ":" + os.environ["PATH"],
                     "XDG_RUNTIME_DIR": str(self.runtime), "PERFIL_PRUEBA": str(self.perfil),
                     "JUEGO_POTENCIA_ESTADO": str(self.potencia_estado),
-                    "POWER_SUPPLY_DIR": str(self.power_supply)}
+                    "POWER_SUPPLY_DIR": str(self.power_supply),
+                    "ORION_JUEGO_SIN_PERFIL": "1"}
         self.mock("powerprofilesctl", '''case "$1" in
 get) cat "$PERFIL_PRUEBA" ;;
 set) [ "${FALLAR_PERFIL:-0}" = 1 ] && exit 1; printf '%s\\n' "$2" > "$PERFIL_PRUEBA" ;;
@@ -232,6 +233,35 @@ fi''')
         args = self.perfil.read_text().splitlines()
         self.assertEqual(args[-5:], ["--", "env", "LD_PRELOAD=/ruta/gameoverlayrenderer.so", "gamemoderun", "juego"])
         self.assertEqual((self.base / "perfil.env").read_text(), "UNSET")
+
+    def test_fsr_nativo_en_gamescope_omite_filtro_fsr(self):
+        self.mock("gamescope", 'printf "%s\\n" "$@" > "$PERFIL_PRUEBA"')
+        self.mock("hyprctl", '''echo '[{"focused": true, "width": 1920, "height": 1080, "vrr": false}]' ''')
+        r = subprocess.run(["bash", str(FSR), "juego"],
+                           env={**self.env, "FSR_RES": "1920x1080", "FSR_FPS": "0", "FSR_RT": "0"},
+                           capture_output=True, timeout=5)
+        self.assertEqual(r.returncode, 0)
+        args = self.perfil.read_text().splitlines()
+        self.assertEqual(args, ["-w", "1920", "-h", "1080", "-W", "1920", "-H", "1080",
+                                "--immediate-flips", "-f", "--", "gamemoderun", "juego"])
+        self.assertNotIn("-F", args)
+        self.assertNotIn("fsr", args)
+
+    def test_perfil_por_juego_sobrescribe_fsr_res_native(self):
+        self.mock("gamescope", 'printf "%s\\n" "$@" > "$PERFIL_PRUEBA"')
+        self.mock("hyprctl", '''echo '[{"focused": true, "width": 1920, "height": 1080, "vrr": false}]' ''')
+        cfg_home = self.base / "xdg_cfg"
+        juegos_dir = cfg_home / "orion" / "juegos"
+        juegos_dir.mkdir(parents=True)
+        (juegos_dir / "322170.env").write_text("# Perfil\nFSR_RES=1920x1080\n")
+        env = {k: v for k, v in self.env.items() if k != "ORION_JUEGO_SIN_PERFIL"}
+        env.update({"XDG_CONFIG_HOME": str(cfg_home), "SteamAppId": "322170", "FSR_RES": "native", "FSR_RT": "0"})
+        r = subprocess.run(["bash", str(FSR), "juego"], env=env, capture_output=True, timeout=5)
+        self.assertEqual(r.returncode, 0)
+        args = self.perfil.read_text().splitlines()
+        self.assertEqual(args[:8], ["-w", "1920", "-h", "1080", "-W", "1920", "-H", "1080"])
+        self.assertNotIn("-F", args)
+        self.assertNotIn("fsr", args)
 
     def test_fsr_rechaza_opciones_invalidas(self):
         for extra in ({"FSR_TEARING": "2"}, {"FSR_SHARPNESS": "21"}, {"FSR_SHARPNESS": "abc"},

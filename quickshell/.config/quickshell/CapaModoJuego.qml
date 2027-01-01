@@ -235,13 +235,11 @@ PanelWindow {
                 { id: "zapzap", nombre: "ZapZap (WhatsApp)", ram_mb: 1420, vram_mb: 68, num_procesos: 6 },
                 { id: "vesktop", nombre: "Discord / Vesktop", ram_mb: 680, vram_mb: 42, num_procesos: 5 }
             ],
-            pausables_extra: [
-                { id: "steamwebhelper", nombre: "Steam WebHelper", ram_mb: 1200, vram_mb: 180 }
-            ],
+            pausables_extra: [],
             total_ram_mb: 5940,
             total_vram_mb: 274,
-            extra_ram_mb: 1200,
-            extra_vram_mb: 180
+            extra_ram_mb: 0,
+            extra_vram_mb: 0
         };
         mostrarTarjeta();
     }

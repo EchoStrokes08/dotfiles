@@ -38,7 +38,7 @@ hl.window_rule({
 -- Juegos de Steam con Proton (Overcooked, Geometry Dash…), Wine/Heroic y gamescope
 hl.window_rule({
     name      = "steam-juegos-immediate",
-    match     = { class = "^(steam_app_[0-9]+|steam_app_default|gamescope|.+\\.[eE][xX][eE])$" },   -- + Wine/Heroic
+    match     = { class = "^(steam_app_[0-9]+|steam_app_default|gamescope|gamescope-wl|.+\\.[eE][xX][eE])$" },   -- + Wine/Heroic
     immediate = true,
     content   = "game",
     opaque    = true,

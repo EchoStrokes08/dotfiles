@@ -106,6 +106,8 @@ PROTEGIDOS = {
     "zsh",
     "bash",
     "steam",
+    "steamwebhelper",
+    "gameoverlayui",
     "gamescope",
     "gamescope-wl",
     "wineserver",
@@ -691,6 +693,8 @@ _PREFIJOS_PROTEGIDOS = (
     "gvfs",
     "at-spi",
     "steam-runtime",
+    "srt-",
+    "pv-",
 )
 _CLASE_JUEGO_RE = re.compile(r"^(?:steam_app_[0-9]+|steam_app_default|gamescope|gamescope-wl|org\.vinegarhq\.sober|[^/]+\.exe)$", re.I)
 
@@ -1187,9 +1191,6 @@ def _apps_cerrables_auto(procesos: list[dict]) -> tuple[list[dict], list[dict], 
     pausables_extra: list[dict] = []
     for g in procesos:
         if g["protegido"]:
-            continue
-        if g["id"] == "steamwebhelper" and not g["pausado"] and (g["ram_mb"] >= 200 or g["vram_mb"] >= 50):
-            pausables_extra.append(g)
             continue
         if not g.get("puede_cerrar", False):
             continue

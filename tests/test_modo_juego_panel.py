@@ -22,14 +22,23 @@ class ModoJuegoBackendTest(unittest.TestCase):
         self.assertEqual(mj._clasificar_proceso("QtWebEngineProc", "/app/zapzap", ""), ("zapzap", "ZapZap (WhatsApp)"))
         self.assertEqual(mj._clasificar_proceso("opera", "opera-gx", ""), ("opera", "Opera GX"))
         self.assertEqual(mj._clasificar_proceso("steamwebhelper", "", ""), ("steamwebhelper", "Steam WebHelper"))
-        for prot in ("Hyprland", "qs", "pipewire", "systemd", "steam", "gamescope", "wineserver",
+        for prot in ("Hyprland", "qs", "pipewire", "systemd", "steam", "steamwebhelper",
+                     "gameoverlayui", "srt-client-cont", "pv-adverb", "gamescope", "wineserver",
                      "xdg-desktop-por", "easyeffects", "python3", "sober", "GeometryDash.exe"):
             self.assertTrue(mj._es_protegido(prot.lower(), prot), prot)
         ok, msg = mj._pausar_grupo({"id": "hyprland", "nombre": "Hyprland", "protegido": True, "pids": [1]})
         self.assertFalse(ok)
         self.assertIn("protegido", msg)
-        ok2, _ = mj._cerrar_grupo({"id": "steamwebhelper", "nombre": "Steam WebHelper", "protegido": False, "puede_cerrar": False, "pids": [1]})
+        grupo_wh = {"id": "steamwebhelper", "nombre": "Steam WebHelper", "protegido": True, "puede_cerrar": False, "pids": [1], "ram_mb": 1600, "vram_mb": 270, "pausado": False}
+        ok_wh_p, msg_wh_p = mj._pausar_grupo(grupo_wh)
+        self.assertFalse(ok_wh_p)
+        self.assertIn("protegido", msg_wh_p)
+        ok2, msg2 = mj._cerrar_grupo(grupo_wh)
         self.assertFalse(ok2)
+        self.assertIn("protegido", msg2)
+        cerrables, pausables_extra, _ = mj._apps_cerrables_auto([grupo_wh])
+        self.assertEqual(cerrables, [])
+        self.assertEqual(pausables_extra, [])
 
     def test_aviso_inicio_json_y_desactivar_restaura_automatico(self):
         r = subprocess.run(["python3", str(SCRIPT), "aviso-inicio"], capture_output=True, text=True, timeout=10)
@@ -38,8 +47,10 @@ class ModoJuegoBackendTest(unittest.TestCase):
         for clave in ("juego_nombre", "cerrables", "pausables_extra", "total_ram_mb", "total_vram_mb"):
             self.assertIn(clave, d)
         ids = {g["id"] for g in d["cerrables"]}
+        ids_extra = {g["id"] for g in d["pausables_extra"]}
         for prohibido in ("hyprland", "qs", "xdg-desktop-por", "easyeffects", "python3", "agy", "kitty", "steamwebhelper"):
             self.assertNotIn(prohibido, ids)
+        self.assertNotIn("steamwebhelper", ids_extra)
 
         llamadas = []
         with patch.object(mj, "_hay_ventanas_juego", return_value=False), \

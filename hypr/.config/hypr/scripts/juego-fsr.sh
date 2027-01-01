@@ -142,19 +142,27 @@ print(int(m["width"]), int(m["height"]), 1 if m.get("vrr") else 0, vrr_cap)' 2>/
     if [[ "$vrr" == 1 || ( "$vrr" == auto && "${MON_VRR:-0}" == 1 ) ]]; then
         extras+=(--adaptive-sync)
     fi
+    in_w="${res%x*}"
+    in_h="${res#*x}"
+    out_w="${W:-1920}"
+    out_h="${H:-1080}"
+    filtro=()
+    if [[ "$in_w" != "$out_w" || "$in_h" != "$out_h" ]]; then
+        filtro=(-F fsr)
+    fi
     # gamescope con cap_sys_nice (AT_SECURE=1) hace que ld.so borre LD_PRELOAD (Steam Overlay).
     # Con FSR_OVERLAY=1 se limpia antes de gamescope y se reinyecta tras «--» solo para el juego.
     if [[ "$overlay" == 1 && -n "${LD_PRELOAD:-}" ]]; then
         preload="$LD_PRELOAD"
-        exec env -u LD_PRELOAD "$gamescope_bin" -w "${res%x*}" -h "${res#*x}" -W "${W:-1920}" -H "${H:-1080}" "${extras[@]}" \
-            -F fsr -f -- env "LD_PRELOAD=$preload" gamemoderun "$@"
+        exec env -u LD_PRELOAD "$gamescope_bin" -w "$in_w" -h "$in_h" -W "$out_w" -H "$out_h" "${extras[@]}" \
+            "${filtro[@]}" -f -- env "LD_PRELOAD=$preload" gamemoderun "$@"
     fi
     if [[ "$overlay" == 0 && -n "${LD_PRELOAD:-}" ]]; then
-        exec env -u LD_PRELOAD "$gamescope_bin" -w "${res%x*}" -h "${res#*x}" -W "${W:-1920}" -H "${H:-1080}" "${extras[@]}" \
-            -F fsr -f -- gamemoderun "$@"
+        exec env -u LD_PRELOAD "$gamescope_bin" -w "$in_w" -h "$in_h" -W "$out_w" -H "$out_h" "${extras[@]}" \
+            "${filtro[@]}" -f -- gamemoderun "$@"
     fi
-    exec "$gamescope_bin" -w "${res%x*}" -h "${res#*x}" -W "${W:-1920}" -H "${H:-1080}" "${extras[@]}" \
-        -F fsr -f -- gamemoderun "$@"
+    exec "$gamescope_bin" -w "$in_w" -h "$in_h" -W "$out_w" -H "$out_h" "${extras[@]}" \
+        "${filtro[@]}" -f -- gamemoderun "$@"
 fi
 echo "FSR no disponible: falta Gamescope. Se abre el juego sin reescalado, con GameMode." >&2
 cmd=("$@")

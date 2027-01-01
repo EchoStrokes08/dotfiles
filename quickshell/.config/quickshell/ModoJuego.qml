@@ -1128,7 +1128,7 @@ Superpuesta {
                             RowLayout {
                                 spacing: EstiloPanel.e2
                                 BotonCompacto {
-                                    visible: !filaProc.modelData.protegido
+                                    visible: filaProc.modelData.pausado || !filaProc.modelData.protegido
                                     text: filaProc.modelData.pausado ? "Reanudar" : "Pausar"
                                     acento: filaProc.modelData.pausado ? Paleta.exito : Paleta.acento2
                                     enabled: !mj.ocupado
