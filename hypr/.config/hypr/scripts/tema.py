@@ -90,7 +90,8 @@ def paleta(modo, variante, imagen, fijo=None):
     base = DIR / ("ayu-claro" if claro else "ayu") / "colores.css"
     p = dict(re.findall(r"@define-color\s+(\w+)\s+(#[\da-fA-F]{6})", base.read_text()))
     p.update(fondo="#f6f7f9" if claro else "#0f1114", texto="#1a1e24" if claro else "#eceff4",
-             seleccion="#dfe4ec" if claro else "#1f242c", gris="#505866" if claro else "#a6afbe")
+             seleccion="#dfe4ec" if claro else "#1f242c", gris="#505866" if claro else "#a6afbe",
+             borde="#cdd4df" if claro else "#2a303b")
     if modo == "wallpaper" and not fijo:
         datos = json.loads(comando(["matugen", "--dry-run", "--json", "hex", "--type", "scheme-tonal-spot",
                                     "--source-color-index", "0", "-m",

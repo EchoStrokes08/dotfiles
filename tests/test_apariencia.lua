@@ -17,10 +17,11 @@ local function buscar(ruta)
     end
 end
 local borde = buscar({ 'general', 'col', 'active_border' })
-assert(type(borde) == 'table' and #borde.colors == 2 and type(borde.angle) == 'number', 'borde activo sin degradado')
-for _, col in ipairs(borde.colors) do assert(col:match('^rgba%(%x%x%x%x%x%x%x%x%)$'), 'color del borde: ' .. col) end
+assert(type(borde) == 'string' and borde:match('^rgba%(%x%x%x%x%x%x%x%x%)$'), 'borde activo sólido inválido: ' .. tostring(borde))
+local borde_inactivo = buscar({ 'general', 'col', 'inactive_border' })
+assert(type(borde_inactivo) == 'string' and borde_inactivo:match('^rgba%(%x%x%x%x%x%x%x%x%)$'), 'borde inactivo sólido inválido: ' .. tostring(borde_inactivo))
 assert(buscar({ 'decoration', 'shadow', 'color' }):match('^rgba%('), 'sombra sin color')
-assert(buscar({ 'general', 'border_size' }) == 2)
+assert(buscar({ 'general', 'border_size' }) == 1)
 
 -- En caliente: solo colores, nada de tamaños ni efectos
 local antes = #llamadas
@@ -29,9 +30,9 @@ assert(#llamadas == antes + 1, 'colores_tema debe hacer una sola llamada a hl.co
 local t = llamadas[#llamadas]
 assert(t.general.border_size == nil and t.decoration.blur == nil, 'colores_tema toca algo más que colores')
 
--- Nombres antiguos en el archivo de estado se traducen
+-- Nombres por función y tokens editoriales
 local c = require('modulos.colores')
-for _, n in ipairs({ 'acento', 'acento2', 'exito', 'aviso', 'peligro', 'fondo', 'texto', 'seleccion', 'gris' }) do
+for _, n in ipairs({ 'acento', 'acento2', 'exito', 'aviso', 'peligro', 'fondo', 'texto', 'seleccion', 'gris', 'borde', 'sobreAcento' }) do
     assert(type(c[n]) == 'string' and #c[n] == 6, 'color sin definir: ' .. n)
 end
 print('apariencia: ok')
