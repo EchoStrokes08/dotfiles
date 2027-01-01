@@ -603,7 +603,7 @@ def build_state(
     if ee_running_override is not None:
         ee_running = ee_running_override
     else:
-        ee_running = ee_sink_present or (_run(["pgrep", "-x", "easyeffects"], timeout=1.0)[0] == 0)
+        ee_running = ee_sink_present
     ee_targets = _ee_destinos(links, sinks_fisicos_names) if ee_running else []
     ee_routed_to = ee_targets[0] if ee_targets else ""
     ee_profile = _leer_perfil_guardado()

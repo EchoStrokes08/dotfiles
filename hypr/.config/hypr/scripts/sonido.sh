@@ -35,6 +35,13 @@ cargar_perfil() {   # respeta exclusiones por app creadas desde Estudio de Audio
     easyeffects -l "$perfil" >/dev/null 2>&1 || true
 }
 
+detener() {   # evita que `easyeffects -q` quede colgado sosteniendo easyeffects_sink
+    pgrep -x easyeffects >/dev/null || return 0
+    timeout 2 easyeffects -q >/dev/null 2>&1 || true
+    sleep 0.2
+    pkill -x easyeffects >/dev/null 2>&1 || true
+}
+
 saltar_segun_salida() {   # cierra EasyEffects con audífonos/HDMI (ahorra ~214 MiB RAM) y lo activa en bocinas
     exec 9>"$LOCK"
     flock -w 5 9 || return 0
@@ -44,7 +51,7 @@ saltar_segun_salida() {   # cierra EasyEffects con audífonos/HDMI (ahorra ~214 
         cargar_perfil
         easyeffects -b 2 >/dev/null 2>&1 || true
     elif pgrep -x easyeffects >/dev/null; then
-        easyeffects -q >/dev/null 2>&1 || true
+        detener
     fi
 }
 
@@ -58,7 +65,7 @@ case "$1" in
         fi
         [ "$1" = Voz ] && avisar "Sonido: perfil voz" || avisar "Sonido: perfil música" ;;
     off)
-        echo off > "$ESTADO"; easyeffects -q >/dev/null 2>&1; avisar "Sonido: sin efectos" ;;
+        echo off > "$ESTADO"; detener; avisar "Sonido: sin efectos" ;;
     restaurar)
         [ "$perfil" = off ] && exit 0
         en_bocinas || exit 0

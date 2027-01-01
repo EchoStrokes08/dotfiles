@@ -357,7 +357,9 @@ Superpuesta {
                             Text {
                                 id: lblEE
                                 anchors.centerIn: parent
-                                text: panel.ee.bypass ? "EasyEffects (bypass)" : "EasyEffects · " + panel.etiquetaPerfilEE(panel.ee.profile)
+                                text: panel.ee.bypass ? "EasyEffects (bypass)"
+                                    : (panel.ee.profile === "off" || !panel.ee.profile) ? "EasyEffects"
+                                    : "EasyEffects · " + panel.etiquetaPerfilEE(panel.ee.profile)
                                 color: panel.ee.bypass ? EstiloPanel.tenue : Paleta.acento2
                                 font { family: EstiloPanel.fuente; pixelSize: 11; weight: Font.Medium }
                             }
@@ -596,8 +598,9 @@ Superpuesta {
                                     }
                                     Rectangle {
                                         visible: !!modelData.is_default
-                                        height: 18; radius: height / 2
-                                        width: lblAct.implicitWidth + 12
+                                        Layout.alignment: Qt.AlignVCenter
+                                        implicitHeight: 18; radius: height / 2
+                                        implicitWidth: lblAct.implicitWidth + 12
                                         color: Qt.alpha(Paleta.acento, .18)
                                         border { width: 1; color: Qt.alpha(Paleta.acento, .45) }
                                         Text {
@@ -610,8 +613,9 @@ Superpuesta {
                                     }
                                     Rectangle {
                                         visible: !!modelData.via_easyeffects
-                                        height: 18; radius: height / 2
-                                        width: lblEEDev.implicitWidth + 12
+                                        Layout.alignment: Qt.AlignVCenter
+                                        implicitHeight: 18; radius: height / 2
+                                        implicitWidth: lblEEDev.implicitWidth + 12
                                         color: Qt.alpha(Paleta.acento2, .14)
                                         Text {
                                             id: lblEEDev
@@ -623,8 +627,9 @@ Superpuesta {
                                     }
                                     Rectangle {
                                         visible: !!modelData.bluetooth
-                                        height: 18; radius: height / 2
-                                        width: rowBtMeta.implicitWidth + 12
+                                        Layout.alignment: Qt.AlignVCenter
+                                        implicitHeight: 18; radius: height / 2
+                                        implicitWidth: rowBtMeta.implicitWidth + 12
                                         color: EstiloPanel.rellenoActivo
                                         Row {
                                             id: rowBtMeta
@@ -918,8 +923,9 @@ Superpuesta {
                                     }
                                     Rectangle {
                                         visible: !!modelData.is_default
-                                        height: 18; radius: height / 2
-                                        width: lblMicAct.implicitWidth + 12
+                                        Layout.alignment: Qt.AlignVCenter
+                                        implicitHeight: 18; radius: height / 2
+                                        implicitWidth: lblMicAct.implicitWidth + 12
                                         color: Qt.alpha(Paleta.acento, .18)
                                         Text {
                                             id: lblMicAct
@@ -1097,8 +1103,9 @@ Superpuesta {
                             }
                             Rectangle {
                                 visible: !!appCard.modelData.fijada
-                                height: 18; radius: height / 2
-                                width: lblAppFija.implicitWidth + 12
+                                Layout.alignment: Qt.AlignVCenter
+                                implicitHeight: 18; radius: height / 2
+                                implicitWidth: lblAppFija.implicitWidth + 12
                                 color: Qt.alpha(Paleta.acento, .16)
                                 border { width: 1; color: Qt.alpha(Paleta.acento, .38) }
                                 Text {
@@ -1111,8 +1118,9 @@ Superpuesta {
                             }
                             Rectangle {
                                 visible: !!appCard.modelData.via_easyeffects
-                                height: 18; radius: height / 2
-                                width: lblAppEE.implicitWidth + 12
+                                Layout.alignment: Qt.AlignVCenter
+                                implicitHeight: 18; radius: height / 2
+                                implicitWidth: lblAppEE.implicitWidth + 12
                                 color: Qt.alpha(Paleta.acento2, .14)
                                 Text {
                                     id: lblAppEE
@@ -1189,8 +1197,9 @@ Superpuesta {
                                     font { family: EstiloPanel.fuente; pixelSize: 16; weight: Font.DemiBold }
                                 }
                                 Rectangle {
-                                    height: 20; radius: height / 2
-                                    width: lblEstadoEE.implicitWidth + 14
+                                    Layout.alignment: Qt.AlignVCenter
+                                    implicitHeight: 20; radius: height / 2
+                                    implicitWidth: lblEstadoEE.implicitWidth + 14
                                     color: !panel.ee.running ? EstiloPanel.rellenoActivo
                                         : panel.ee.bypass ? Qt.alpha(Paleta.aviso, .16)
                                         : Qt.alpha(Paleta.exito, .16)
@@ -1199,6 +1208,7 @@ Superpuesta {
                                         anchors.centerIn: parent
                                         text: !panel.ee.running ? "Detenido"
                                             : panel.ee.bypass ? "Bypass activo"
+                                            : (panel.ee.profile === "off" || !panel.ee.profile) ? "Activo"
                                             : "Activo · " + panel.etiquetaPerfilEE(panel.ee.profile)
                                         color: !panel.ee.running ? EstiloPanel.tenue
                                             : panel.ee.bypass ? Paleta.aviso
@@ -1272,8 +1282,9 @@ Superpuesta {
                                     font { family: EstiloPanel.fuente; pixelSize: 16; weight: Font.DemiBold }
                                 }
                                 Rectangle {
-                                    height: 20; radius: height / 2
-                                    width: lblSyncEstado.implicitWidth + 14
+                                    Layout.alignment: Qt.AlignVCenter
+                                    implicitHeight: 20; radius: height / 2
+                                    implicitWidth: lblSyncEstado.implicitWidth + 14
                                     color: panel.desalineadas > 0 ? Qt.alpha(Paleta.aviso, .18) : Qt.alpha(Paleta.exito, .16)
                                     Text {
                                         id: lblSyncEstado
