@@ -92,6 +92,7 @@ u.atajos({
     { mod .. " + CTRL + A",  exec("qs ipc call disco toggle") },                   -- Estudio de almacenamiento: discos, explorador, limpieza y salud (Disco.qml)
     { mod .. " + CTRL + R",  exec("qs ipc call red toggle") },                     -- Estudio de red, Bluetooth y puertos locales (Red.qml)
     { mod .. " + CTRL + E",  exec("qs ipc call sistema toggle") },                 -- Estudio de sistema, procesos y servicios (SistemaEstudio.qml)
+    { mod .. " + CTRL + M",  exec("qs ipc call modos toggle") },                   -- Orquestador de modos de entorno: Normal/Enfoque/Presentación/Batería (Modos.qml)
     { mod .. " + ALT + R", exec("~/.config/hypr/scripts/grabar.sh") },     -- grabar pantalla: menú / parar
     { mod .. " + SHIFT + X", exec("~/.config/hypr/scripts/ocr.sh") },      -- OCR: el texto de una zona, al portapapeles
 

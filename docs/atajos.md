@@ -111,6 +111,7 @@ Para entender cada función, el [manual de usuario](manual.md).
 | `SUPER+CTRL+A` | Estudio de almacenamiento: discos y unidades, explorador de espacio, limpieza segura, archivos gigantes y duplicados |
 | `SUPER+CTRL+R` | Estudio de red: Wi-Fi, Bluetooth, puertos locales en escucha, VPN, DNS y diagnóstico |
 | `SUPER+CTRL+E` | Estudio de sistema: CPU/RAM/GPU en vivo, procesos activos, servicios systemd y análisis de arranque |
+| `SUPER+CTRL+M` | Modos de entorno reversibles: Normal, Enfoque, Presentación y Batería extrema |
 | `SUPER+ALT+E` | Sonido de las bocinas: perfil música / voz / sin efectos (EasyEffects) |
 | `SUPER+SHIFT+W` | Selector de wallpapers |
 | `SUPER+CTRL+W` | Wallpaper al azar |

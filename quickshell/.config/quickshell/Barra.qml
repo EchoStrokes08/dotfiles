@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Widgets
@@ -106,6 +107,49 @@ PanelWindow {
                 BarraEspacios { monitor: barra.monitor; ayuda: ayudaBarra; previa: previaEspacio }
 
                 IndicadorTeclado { id: modoTeclado }
+
+                // Indicador discreto de Modo de Entorno (solo visible cuando modo != normal; 0% CPU vía FileView)
+                Rectangle {
+                    id: chipModoEntorno
+                    property string modoId: "normal"
+                    property string modoEtq: "Normal"
+                    FileView {
+                        path: Quickshell.env("HOME") + "/.local/state/orion-modo.json"
+                        watchChanges: true
+                        printErrors: false
+                        onFileChanged: reload()
+                        onLoaded: {
+                            try {
+                                const d = JSON.parse(text());
+                                chipModoEntorno.modoId = d.modo || "normal";
+                                chipModoEntorno.modoEtq = d.etiqueta || "Normal";
+                            } catch (e) {
+                                chipModoEntorno.modoId = "normal";
+                            }
+                        }
+                    }
+                    visible: modoId !== "normal"
+                    implicitWidth: filaModoEntorno.implicitWidth + 16
+                    implicitHeight: 24
+                    radius: 6
+                    readonly property color tono: modoId === "presentacion" ? Paleta.acento2 : modoId === "bateria" ? Paleta.exito : Paleta.acento
+                    color: Qt.alpha(tono, zonaModoEntorno.containsMouse ? .22 : .14)
+                    border { width: 1; color: Qt.alpha(tono, .30) }
+                    Row {
+                        id: filaModoEntorno
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: height / 2; color: chipModoEntorno.tono }
+                        Text { text: chipModoEntorno.modoEtq; color: Paleta.texto; font { family: Paleta.fuente; pixelSize: 11; weight: Font.DemiBold } }
+                    }
+                    MouseArea {
+                        id: zonaModoEntorno
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { barra.marcarOrigen(); Quickshell.execDetached(["qs", "ipc", "call", "modos", "toggle"]); }
+                    }
+                }
 
                 // Perfil del escritorio (o reunión / privacidad)
                 Rectangle {

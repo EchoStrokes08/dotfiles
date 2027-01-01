@@ -59,6 +59,7 @@ ShellRoot {
     Loader { id: loaderDisco; active: false; source: "Disco.qml" }
     Loader { id: loaderRed; active: false; source: "Red.qml" }
     Loader { id: loaderSistema; active: false; source: "SistemaEstudio.qml" }
+    Loader { id: loaderModos; active: false; source: "Modos.qml" }
     // Cargador.qml es un singleton: solo existe si algo lo usa. Esto lo arranca al iniciar.
     readonly property bool conBateria: Cargador.conBateria
     readonly property int recordatoriosPendientes: Recordatorios.lista.length   // arranca Recordatorios.qml
@@ -407,6 +408,7 @@ ShellRoot {
         if (loaderDisco.item) loaderDisco.item.abierto = false;
         if (loaderRed.item) loaderRed.item.abierto = false;
         if (loaderSistema.item) loaderSistema.item.abierto = false;
+        if (loaderModos.item) loaderModos.item.abierto = false;
         if (loaderVista.item) loaderVista.item.abierto = false;
         if (loaderIA.item) loaderIA.item.abierto = false;
         if (loaderNota.item) loaderNota.item.abierto = false;
@@ -506,6 +508,22 @@ ShellRoot {
                 procesos: s?.procesos?.length ?? 0,
                 perfil: s?.snap?.perfil ?? "",
                 ocupado: !!((s?.ocupacion ?? "") !== "" || s?.cargandoProcesos || s?.cargandoServicios || s?.cargandoArranque)
+            });
+        }
+    }
+    // Orquestador reversible de modos de entorno (SUPER+CTRL+M): qs ipc call modos toggle | activar <normal|enfoque|presentacion|bateria> | cerrar | estado
+    IpcHandler {
+        target: "modos"
+        function toggle(): void { const a = loaderModos.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderModos).abierto = true; }
+        function activar(modo: string): void { const m = cargar(loaderModos); m.activar(modo); }
+        function cerrar(): void { if (loaderModos.item) loaderModos.item.abierto = false; }
+        function estado(): string {
+            const m = loaderModos.item;
+            return JSON.stringify({
+                abierto: m?.abierto ?? false,
+                modo: m?.datos?.modo ?? "normal",
+                etiqueta: m?.datos?.etiqueta ?? "Normal",
+                ocupando: m?.ocupando ?? false
             });
         }
     }
