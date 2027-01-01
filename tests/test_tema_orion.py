@@ -44,6 +44,7 @@ class Tema(unittest.TestCase):
                 self.assertGreaterEqual(tema.contraste(tenue,fondo),4.5)
             for rol in ('acento','acento2','aviso','exito','peligro'):
                 self.assertGreaterEqual(tema.contraste(p[rol],p['fondo']),4.5)
+                self.assertGreaterEqual(tema.contraste(p[rol],p['seleccion']),4.5)
             self.assertGreaterEqual(tema.contraste(p['sobreAcento'],p['acento']),4.5)
 
     def test_imagen_no_tine_superficies_y_todas_las_plantillas_resuelven(self):

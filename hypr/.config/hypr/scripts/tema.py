@@ -101,7 +101,7 @@ def paleta(modo, variante, imagen, fijo=None):
     if fijo:
         p.update(fijo)
     for nombre in ("acento", "acento2", "exito", "aviso", "peligro"):
-        p[nombre] = ajustar(p[nombre], p["fondo"])
+        p[nombre] = ajustar(ajustar(p[nombre], p["fondo"]), p["seleccion"])
     p["sobreAcento"] = "#000000" if contraste(p["acento"], "#000000") >= contraste(p["acento"], "#ffffff") else "#ffffff"
     return p
 
@@ -109,6 +109,7 @@ def paleta(modo, variante, imagen, fijo=None):
 def renderizar(p, variante):
     claro = variante == "claro"
     roles = {"surface": p["fondo"], "on_surface": p["texto"], "outline": p["gris"],
+             "outline_variant": "#cdd4df" if claro else "#2a303b",
              "surface_container_lowest": "#ffffff" if claro else "#0b0d10",
              "surface_container": "#eceff4" if claro else "#16191e",
              "surface_container_highest": p["seleccion"], "primary": p["acento"],

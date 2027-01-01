@@ -5,9 +5,9 @@
 @define-color texto     #eceff4;
 @define-color acento    #f59e2d;   /* foco, selección, acción principal */
 @define-color acento2   #4eb4eb;   /* solo en parejas: hora/minutos, gráficas */
-@define-color exito     #a9cf54;   /* fijo: conectado, cargando, hecho */
-@define-color aviso     #ecc54f;   /* fijo: atención sin urgencia */
-@define-color peligro   #ff555c;   /* fijo: error, batería baja, borrar */
+@define-color exito     #8ab58e;   /* fijo: salvia editorial (conectado, cargando, hecho) */
+@define-color aviso     #d6b16a;   /* fijo: ámbar suave (atención sin urgencia) */
+@define-color peligro   #d97378;   /* fijo: coral contenido (error, batería baja, borrar) */
 @define-color seleccion #1f242c;
 @define-color gris      #a6afbe;   /* neutro secundario */
 
