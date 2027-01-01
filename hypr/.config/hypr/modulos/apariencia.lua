@@ -14,33 +14,35 @@ hl.config({
     },
 
     decoration = {
-        rounding       = base.decoration.rounding,  -- radio de las esquinas
-        rounding_power = 3,
+        rounding       = base.decoration.rounding,  -- radio 10px, igual que las islas de la barra
+        rounding_power = 2.0,                       -- curva circular limpia coherente con QML/CSS
 
         active_opacity     = base.decoration.active_opacity,
         inactive_opacity   = base.decoration.inactive_opacity,
         fullscreen_opacity = 1.0,  -- en pantalla completa nada es transparente
 
-        -- Sombra amplia y suave, equilibrada con los paneles de Quickshell
+        -- Sombra discreta y contenida (sin halos negros pesados)
         shadow = {
             enabled      = true,
-            range        = 36,
+            range        = 18,
             render_power = 3,
+            offset       = { 0, 4 },
         },
 
-        -- Blur sedoso en cristal aprovechando los 2048 MiB de VRAM de la Radeon 610M: 3 pasadas + new_optimizations.
+        -- Blur eficiente para Radeon 610M @ 60 Hz: 2 pasadas, size 6, noise muy sutil.
         blur = {
             enabled           = true,
-            size              = 10,
-            passes            = 3,
+            size              = 6,
+            passes            = 2,
             new_optimizations = true,
             ignore_opacity    = true,
             popups            = true,
-            noise             = 0.018,
-            contrast          = 1.04,
-            brightness        = 0.90,
-            vibrancy          = 0.34,
-            vibrancy_darkness = 0.14,
+            xray              = false,
+            noise             = 0.008,
+            contrast          = 1.02,
+            brightness        = 0.94,
+            vibrancy          = 0.12,
+            vibrancy_darkness = 0.05,
         },
     },
 
@@ -66,12 +68,12 @@ hl.config({
     group = {
         groupbar = {
             enabled             = true,
-            font_family         = "Adwaita Sans",
-            font_size           = 12,
-            height              = 24,
+            font_family         = "IBM Plex Sans",
+            font_size           = 11,
+            height              = 22,
             gradients           = true,   -- pestañas rellenas de color (no solo una línea)
-            rounding            = 10,
-            gradient_rounding   = 10,
+            rounding            = 6,
+            gradient_rounding   = 6,
             indicator_height    = 0,      -- sin rayita extra: ya se ve por el relleno
             gaps_in             = 4,
             keep_upper_gap      = false,
@@ -85,33 +87,29 @@ hl.config({
 -- llama en caliente (hyprctl dispatch 'colores_tema() or hl.dsp.no_op()') en vez de hacer «hyprctl reload».
 -- Una recarga completa reinicia temporizadores y reglas de espacio, y el 13-11-2026 dejó Hyprland colgado.
 -- borde_musica(a, b, sombra): mientras suena algo con carátula, Quickshell (BordeMusica.qml) pone en el
--- borde activo y su resplandor los colores de la portada; borde_musica() vuelve a los del tema.
+-- borde activo los colores de la portada; borde_musica() vuelve a los del tema.
 local musica = nil
 local function colores()
-    local acento, acento2 = c.rgba("acento", "ee"), c.rgba("acento2", "dd")
-    local brillo = c.rgba("acento", "44")
-    if musica then acento, acento2, brillo = musica[1], musica[2], musica[3] end
+    local acento = musica and musica[1] or c.rgba("acento", "a8")
     hl.config({
         general = { col = {
-            -- borde activo: degradado acento → acento2 en diagonal (gira una vez al enfocar: borderangle en
-            -- animaciones.lua). El inactivo, casi invisible: la ventana activa se reconoce por su luz
-            active_border   = { colors = { acento, acento2 }, angle = 45 },
-            inactive_border = c.rgba("texto", "18"),
+            -- Borde sólido 1px Grafito Editorial: sin degradado ni animación borderangle
+            active_border   = acento,
+            inactive_border = c.rgba("borde", "ff"),
         } },
-        -- La ventana activa proyecta un resplandor suave del acento; las demás, una sombra neutra
-        decoration = { shadow = { color = brillo, color_inactive = c.rgba("fondo", "99") } },
+        -- Sombras neutras contenidas sin halo neón
+        decoration = { shadow = { color = c.rgba("fondo", "55"), color_inactive = c.rgba("fondo", "2e") } },
         group = {
             col = {
-                -- borde de una ventana agrupada: acento2, para distinguirla de una normal (acento)
-                border_active   = c.rgba("acento2", "ee"),
-                border_inactive = c.rgba("seleccion", "aa"),
+                border_active   = c.rgba("acento2", "a8"),
+                border_inactive = c.rgba("borde", "ff"),
             },
             groupbar = {
-                text_color          = c.rgba("fondo"),         -- texto de la pestaña activa (sobre el acento)
+                text_color          = c.rgba("sobreAcento"),
                 text_color_inactive = c.rgba("texto", "cc"),
                 col = {
                     active   = c.rgba("acento", "ee"),
-                    inactive = c.rgba("seleccion", "dd"),
+                    inactive = c.rgba("seleccion", "ee"),
                 },
             },
         },

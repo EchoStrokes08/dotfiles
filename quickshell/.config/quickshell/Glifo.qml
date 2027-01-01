@@ -9,7 +9,7 @@ Item {
     property alias text: etiqueta.text
     property alias color: etiqueta.color
     property alias font: etiqueta.font
-    property real alto: 34                // alto de la fila donde se centra (la barra)
+    property real alto: 32                // alto de la fila donde se centra (la barra)
 
     implicitWidth: etiqueta.implicitWidth
     implicitHeight: alto

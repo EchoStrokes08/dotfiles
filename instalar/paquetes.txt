@@ -96,6 +96,7 @@ nwg-look
 ollama
 opencode
 openssh
+otf-geist-mono-nerd
 pacman-contrib
 papirus-icon-theme
 pass
@@ -146,6 +147,7 @@ thunar
 thunar-archive-plugin
 timeshift
 translate-shell
+ttf-ibm-plex
 ttf-jetbrains-mono-nerd
 ttf-liberation
 tumbler

@@ -2,30 +2,34 @@
  * Los colores Ayu originales están en ~/.config/tema/ayu/gtk3.css */
 @import url("file:///home/orion/.local/state/tema/gtk3.css");
 
-/* ── ORION · Obsidian Atelier (GTK3) ───────────────────────────────────────────
- * Solo forma y jerarquía tonal: los colores salen de la paleta importada arriba.
- * Selección neutra elevada con marca lateral del acento (igual que Quickshell). */
+/* ── ORION · Grafito Editorial (GTK3) ────────────────────────────────────────
+ * Forma arquitectónica y radios anidados exactos (contenedor 10px - padding 4px = item 6px).
+ * Los colores vienen de la paleta importada arriba; sin tintes ni sombras pesadas. */
 
-/* Lateral (Thunar, diálogos): filas redondeadas con aire y marca del acento */
+/* Lateral (Thunar, diálogos): filas sobrias con marca lateral de 2px */
 placessidebar row, .sidebar row {
-    border-radius: 10px;
+    border-radius: 6px;
     margin: 2px 6px;
-    padding: 3px 8px;
+    padding: 4px 8px;
+    transition: background-color 160ms ease-out;
 }
 placessidebar row:selected, .sidebar row:selected {
     background-color: mix(@view_bg_color, @accent_bg_color, 0.12);
     color: @window_fg_color;
-    box-shadow: inset 3px 0 0 0 @accent_bg_color;
+    box-shadow: inset 2px 0 0 0 @accent_bg_color;
 }
 placessidebar row:hover:not(:selected), .sidebar row:hover:not(:selected) {
     background-color: alpha(@window_fg_color, 0.06);
 }
+placessidebar row:active, .sidebar row:active {
+    background-color: mix(@view_bg_color, @accent_bg_color, 0.18);
+}
 
-/* Vistas de archivos y listas: selección neutra elevada y redondeada */
+/* Vistas de archivos y listas: selección neutra elevada y nítida */
 .view:selected, iconview:selected, treeview.view:selected, flowboxchild:selected {
     background-color: @theme_selected_bg_color;
     color: @view_fg_color;
-    border-radius: 8px;
+    border-radius: 6px;
 }
 .view:selected:focus, iconview:selected:focus {
     background-color: mix(@theme_selected_bg_color, @accent_bg_color, 0.14);
@@ -33,54 +37,66 @@ placessidebar row:hover:not(:selected), .sidebar row:hover:not(:selected) {
 rubberband, .rubberband {
     background-color: alpha(@accent_bg_color, 0.12);
     border: 1px solid alpha(@accent_bg_color, 0.55);
-    border-radius: 8px;
+    border-radius: 6px;
 }
 
-/* Campos y botones: bordes suaves coherentes con rControl (12px) */
+/* Campos y botones: bordes finos de 1px y estados completos (hover, focus, active) */
 entry {
-    border-radius: 12px;
-    border-color: alpha(@window_fg_color, 0.14);
-    transition: border-color 140ms ease, box-shadow 140ms ease;
+    border-radius: 8px;
+    border: 1px solid alpha(@window_fg_color, 0.14);
+    transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
 }
 entry:focus {
-    border-color: alpha(@accent_bg_color, 0.68);
-    box-shadow: 0 0 0 3px alpha(@accent_bg_color, 0.16);
+    border-color: alpha(@accent_bg_color, 0.72);
+    box-shadow: 0 0 0 2px alpha(@accent_bg_color, 0.16);
 }
 button {
-    border-radius: 10px;
-    transition: background-color 120ms ease, border-color 120ms ease;
+    border-radius: 8px;
+    transition: background-color 160ms ease-out, border-color 160ms ease-out;
 }
 button:hover {
-    border-color: alpha(@accent_bg_color, 0.34);
+    border-color: alpha(@accent_bg_color, 0.36);
+}
+button:focus {
+    border-color: alpha(@accent_bg_color, 0.65);
+    outline: none;
+}
+button:active {
+    background-color: mix(@window_bg_color, @window_fg_color, 0.10);
 }
 switch:checked {
     background-color: @accent_bg_color;
     border-color: alpha(@accent_bg_color, 0.85);
 }
 headerbar {
-    box-shadow: inset 0 1px 0 0 alpha(@window_fg_color, 0.12);
+    box-shadow: inset 0 1px 0 0 alpha(@window_fg_color, 0.08);
+    border-bottom: 1px solid alpha(@window_fg_color, 0.08);
 }
 
-/* Menús y desplegables: tarjetas de cristal redondeadas */
+/* Menús y desplegables: radio 10px, padding 4px, filo superior sutil */
 menu, .menu, .context-menu, popover.menu contents {
-    border-radius: 16px;
-    padding: 6px;
-    border: 1px solid alpha(@window_fg_color, 0.16);
-    box-shadow: inset 0 1px 0 0 alpha(@window_fg_color, 0.16), 0 10px 28px rgba(0, 0, 0, 0.38);
+    border-radius: 10px;
+    padding: 4px;
+    border: 1px solid alpha(@window_fg_color, 0.14);
+    box-shadow: inset 0 1px 0 0 alpha(@window_fg_color, 0.10), 0 6px 20px rgba(0, 0, 0, 0.28);
 }
 menu menuitem, .menu menuitem, .context-menu menuitem {
-    border-radius: 10px;
+    border-radius: 6px;
     padding: 6px 10px;
-    margin: 1px 2px;
+    margin: 1px 0;
+    transition: background-color 160ms ease-out;
 }
 menu menuitem:hover, .menu menuitem:hover {
     background-color: mix(@popover_bg_color, @accent_bg_color, 0.14);
     color: @window_fg_color;
 }
+menu menuitem:active, .menu menuitem:active {
+    background-color: mix(@popover_bg_color, @accent_bg_color, 0.22);
+}
 menubar { padding: 2px 6px; }
-menubar > menuitem { border-radius: 8px; padding: 4px 10px; }
+menubar > menuitem { border-radius: 6px; padding: 4px 10px; }
 tooltip, tooltip.background {
-    border-radius: 12px;
+    border-radius: 8px;
     border: 1px solid alpha(@window_fg_color, 0.12);
 }
 
@@ -90,6 +106,7 @@ scrollbar slider {
     min-width: 6px;
     min-height: 6px;
     background-color: alpha(@window_fg_color, 0.20);
+    transition: background-color 160ms ease-out;
 }
 scrollbar slider:hover { background-color: alpha(@window_fg_color, 0.36); }
 scrollbar slider:active { background-color: @accent_bg_color; }

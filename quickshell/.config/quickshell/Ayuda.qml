@@ -39,7 +39,7 @@ PopupWindow {
         FondoPanel {
             anchors.fill: parent
             radio: EstiloPanel.rControl
-            opacidad: 1
+            opacidad: 0.92
         }
         Text {
             id: etiqueta

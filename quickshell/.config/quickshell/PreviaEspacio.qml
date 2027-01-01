@@ -87,7 +87,7 @@ PopupWindow {
         FondoPanel {
             anchors.fill: parent
             radio: EstiloPanel.rTarjeta
-            opacidad: 1
+            opacidad: EstiloPanel.opacidadPanel
         }
 
         // cabecera: número, nombre y ventanas

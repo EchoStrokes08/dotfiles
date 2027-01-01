@@ -5,10 +5,11 @@
 -- Uso en otro módulo:  local c = require("modulos.colores")
 --                      c.rgba("acento", "ee")  ->  "rgba(f19618ee)"
 
--- Ayu de respaldo, por si todavía no existe la paleta activa
+-- Respaldo Grafito Editorial, por si todavía no existe la paleta activa
 local M = {
-    fondo = "0e1419", texto = "e5e1cf", acento = "f19618", acento2 = "36a3d9",
-    exito = "b8cc52", aviso = "e6c446", peligro = "ff3333", seleccion = "243340", gris = "78818b",
+    fondo = "0f1114", texto = "eceff4", acento = "a9cbe8", acento2 = "d1bfe7",
+    exito = "8ab58e", aviso = "d6b16a", peligro = "d97378", seleccion = "1f242c",
+    gris = "a6afbe", borde = "2a303b", sobreAcento = "000000",
 }
 
 -- Archivos de estado anteriores a los nombres por función
@@ -27,7 +28,7 @@ M.recargar()
 
 -- Arma "rgba(RRGGBBAA)". alpha en hex: "ff" = opaco, "00" = invisible
 function M.rgba(nombre, alpha)
-    return "rgba(" .. M[nombre] .. (alpha or "ff") .. ")"
+    return "rgba(" .. (M[nombre] or M.gris) .. (alpha or "ff") .. ")"
 end
 
 return M

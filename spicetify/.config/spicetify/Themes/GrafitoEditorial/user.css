@@ -1,0 +1,10 @@
+/* Spotify (spicetify) — Grafito Editorial (colores dinámicos en color.ini) */
+:root {
+  --font-family: "IBM Plex Sans", sans-serif !important;
+}
+body, input, button, textarea {
+  font-family: "IBM Plex Sans", sans-serif !important;
+}
+.progress-bar { --fg-color: var(--spice-button) !important; }
+.main-card-card, .main-image-image { border-radius: 10px !important; }
+.main-card-card { border: 1px solid var(--spice-misc) !important; }

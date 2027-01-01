@@ -8,5 +8,5 @@ Rectangle {
     Layout.alignment: Qt.AlignVCenter
     implicitWidth: 1
     implicitHeight: 12
-    color: EstiloPanel.borde
+    color: EstiloPanel.bordeFuerte
 }

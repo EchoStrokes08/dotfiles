@@ -12,9 +12,9 @@ Item {
     property var previa: null            // PreviaEspacio de esta barra
     property var monitor: null           // HyprlandMonitor de la pantalla de esta barra
 
-    readonly property int anchoBoton: 30
+    readonly property int anchoBoton: 28
     implicitWidth: fila.implicitWidth
-    implicitHeight: 34
+    implicitHeight: 32
 
     function ir(destino) {
         Hyprland.dispatch(`hl.dsp.focus({ workspace = ${destino} })`);
@@ -59,28 +59,16 @@ Item {
         width: Math.max(0, raiz.der - raiz.izq)
         height: 24
         anchors.verticalCenter: parent.verticalCenter
-        RectangularShadow {
-            anchors.fill: parent
-            visible: EstiloPanel.profundidad
-            radius: 12; offset.y: 2; blur: 14; spread: -2
-            color: Qt.alpha(Paleta.acento, .40)
-        }
         Rectangle {
             anchors.fill: parent
-            radius: 12
-            gradient: Gradient {
-                GradientStop { position: 0; color: Qt.lighter(Paleta.acento, 1.12) }
-                GradientStop { position: 1; color: Paleta.acento }
-            }
+            radius: 6
+            color: Paleta.seleccion
+            border { width: 1; color: Qt.alpha(Paleta.acento, .55) }
+            // Indicador editorial puntual bajo el espacio activo
             Rectangle {
-                visible: EstiloPanel.profundidad
-                x: 8; y: 1; width: Math.max(0, parent.width - 16); height: 1
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: .5; color: Qt.alpha("white", .55) }
-                    GradientStop { position: 1; color: "transparent" }
-                }
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
+                width: 10; height: 2; radius: height / 2
+                color: Paleta.acento
             }
         }
     }
@@ -107,27 +95,28 @@ Item {
                 Accessible.name: detalle + (modelData.active ? ", activo" : "")
                 Accessible.onPressAction: raiz.ir(modelData.id)
 
-                Rectangle {   // fondo al pasar el ratón
+                Rectangle {   // fondo al pasar el ratón (radio anidado 10 - 4 = 6)
                     anchors.centerIn: parent
                     width: raiz.anchoBoton - 4; height: 24
-                    radius: 12
-                    color: Qt.alpha(Paleta.texto, zona.containsMouse && !boton.modelData.active ? 0.09 : 0)
+                    radius: 6
+                    color: zona.containsMouse && !boton.modelData.active ? EstiloPanel.rellenoActivo : "transparent"
                     Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
                 }
                 Text {
                     anchors.centerIn: parent
+                    anchors.verticalCenterOffset: boton.modelData.active || boton.ocupado ? -1 : 0
                     text: boton.modelData.id
-                    color: boton.modelData.active ? Paleta.sobreAcento
+                    color: boton.modelData.active ? Paleta.texto
                          : boton.modelData.urgent ? Paleta.peligro
-                         : boton.ocupado ? EstiloPanel.secundario : Qt.alpha(Paleta.gris, .85)
-                    font { family: Paleta.fuente; pixelSize: 13; weight: boton.modelData.active ? Font.Bold : Font.DemiBold; features: { "tnum": 1 } }
+                         : boton.ocupado ? EstiloPanel.secundario : EstiloPanel.apagado
+                    font { family: Paleta.mono; pixelSize: 12; weight: boton.modelData.active ? Font.DemiBold : Font.Medium; features: { "tnum": 1 } }
                     Behavior on color { ColorAnimation { duration: EstiloPanel.normal } }
                 }
-                // Indicador de espacio ocupado: trazo luminoso de 8×2 en acento2; urgente = punto pulsante
+                // Indicador de espacio ocupado: misma línea base (y=24..26) que el subrayado activo
                 Item {
                     visible: boton.ocupado && !boton.modelData.active
-                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 4 }
-                    width: boton.modelData.urgent ? 4 : 8; height: boton.modelData.urgent ? 4 : 2
+                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 }
+                    width: boton.modelData.urgent ? 4 : 6; height: boton.modelData.urgent ? 4 : 2
                     property real latido: 0
                     SequentialAnimation on latido {
                         running: boton.modelData.urgent && EstiloPanel.movimiento
@@ -135,15 +124,10 @@ Item {
                         NumberAnimation { to: 1; duration: 600; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 0; duration: 600; easing.type: Easing.InOutSine }
                     }
-                    RectangularShadow {
-                        anchors.fill: parent
-                        visible: EstiloPanel.profundidad
-                        radius: width / 2; blur: boton.modelData.urgent ? 6 + 6 * parent.latido : 6; spread: boton.modelData.urgent ? 1 : 0
-                        color: boton.modelData.urgent ? Qt.alpha(Paleta.peligro, .5 + .4 * parent.latido) : Qt.alpha(Paleta.acento2, .45)
-                    }
                     Rectangle {
                         anchors.fill: parent; radius: height / 2
-                        color: boton.modelData.urgent ? Paleta.peligro : Paleta.acento2
+                        color: boton.modelData.urgent ? Paleta.peligro : EstiloPanel.tenue
+                        opacity: boton.modelData.urgent ? .65 + .35 * parent.latido : .75
                     }
                 }
                 MouseArea {

@@ -136,15 +136,15 @@ Scope {
         Rectangle {
             id: pastilla
             anchors.centerIn: parent
-            width: fila.implicitWidth + 36
-            height: 60
+            width: fila.implicitWidth + 24
+            height: 48
             color: "transparent"
-            FondoPanel { anchors.fill: parent; radio: 24; acento: osd.tono }
+            FondoPanel { anchors.fill: parent; radio: EstiloPanel.rPanel; acento: osd.tono; opacidad: EstiloPanel.opacidadPanel }
 
             opacity: osd.activo ? 1 : 0
-            scale: osd.activo ? 1 : 0.92
+            scale: osd.activo ? 1 : 0.94
             Behavior on opacity { NumberAnimation { id: animSalida; duration: EstiloPanel.normal } }
-            Behavior on scale   { NumberAnimation { duration: EstiloPanel.normal; easing.type: Easing.OutBack } }
+            Behavior on scale   { NumberAnimation { duration: EstiloPanel.normal; easing.type: Easing.OutCubic } }
             Behavior on width   { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
 
             RowLayout {
@@ -154,60 +154,36 @@ Scope {
 
                 Rectangle {
                     id: medallon
-                    implicitWidth: 36; implicitHeight: 36; radius: height / 2
-                    color: osd.apagado ? EstiloPanel.rellenoActivo : Qt.alpha(osd.tono, .16)
-                    border { width: 1; color: osd.apagado ? EstiloPanel.borde : Qt.alpha(osd.tono, .30) }
-                    RectangularShadow {
-                        anchors.fill: parent; z: -1
-                        visible: EstiloPanel.profundidad && !osd.apagado
-                        radius: parent.radius; blur: 14
-                        color: Qt.alpha(osd.tono, .20 + .28 * medallon.brillo)
-                    }
-                    // latido: crece un poco y vuelve con rebote; el halo destella a la vez
-                    property real brillo: 0
+                    implicitWidth: 32; implicitHeight: 32; radius: EstiloPanel.rControl
+                    color: osd.apagado ? EstiloPanel.rellenoActivo : Qt.alpha(osd.tono, .14)
+                    border { width: 1; color: osd.apagado ? EstiloPanel.borde : Qt.alpha(osd.tono, .32) }
                     Connections { target: osd; function onLatido() { if (EstiloPanel.movimiento) latidoIcono.restart(); } }
-                    ParallelAnimation {
+                    SequentialAnimation {
                         id: latidoIcono
-                        SequentialAnimation {
-                            NumberAnimation { target: medallon; property: "scale"; to: 1.08; duration: 70; easing.type: Easing.OutCubic }
-                            NumberAnimation { target: medallon; property: "scale"; to: 1; duration: EstiloPanel.lento; easing.type: Easing.OutBack }
-                        }
-                        SequentialAnimation {
-                            NumberAnimation { target: medallon; property: "brillo"; to: 1; duration: 70 }
-                            NumberAnimation { target: medallon; property: "brillo"; to: 0; duration: EstiloPanel.lento; easing.type: Easing.OutCubic }
-                        }
+                        NumberAnimation { target: medallon; property: "scale"; to: 1.06; duration: 70; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: medallon; property: "scale"; to: 1; duration: EstiloPanel.rapido; easing.type: Easing.OutCubic }
                     }
                     Text {
                         anchors.centerIn: parent
                         text: osd.icono
                         color: osd.apagado ? Paleta.gris : osd.tono
-                        font { family: Paleta.fuente; pixelSize: 20 }
+                        font { family: Paleta.mono; pixelSize: 16 }
                     }
                 }
 
-                // Barra (volumen / brillo) limpia y refinada
+                // Barra limpia y arquitectónica
                 Rectangle {
                     visible: osd.valor >= 0
-                    implicitWidth: 220
-                    implicitHeight: 8
+                    implicitWidth: 200
+                    implicitHeight: 6
                     radius: height / 2
                     color: EstiloPanel.rellenoActivo
-                    RectangularShadow {
-                        width: barraOsd.width; height: parent.height
-                        visible: EstiloPanel.profundidad && !osd.apagado
-                        radius: height / 2; blur: 10; spread: -1
-                        color: Qt.alpha(osd.tono, .35)
-                    }
                     Rectangle {
                         id: barraOsd
                         height: parent.height
                         radius: height / 2
                         width: Math.max(height, parent.width * Math.max(0, Math.min(1, osd.valor)))
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: Qt.alpha(osd.tono, .70) }
-                            GradientStop { position: 1; color: osd.apagado ? Paleta.gris : osd.tono }
-                        }
+                        color: osd.apagado ? Paleta.gris : osd.tono
                         Behavior on width { NumberAnimation { duration: EstiloPanel.rapido; easing.type: Easing.OutCubic } }
                     }
                 }
@@ -217,7 +193,7 @@ Scope {
                     horizontalAlignment: Text.AlignRight
                     text: Math.round(osd.valor * 100) + "%"
                     color: Paleta.texto
-                    font { family: Paleta.fuente; pixelSize: 14; bold: true; features: { "tnum": 1 } }
+                    font { family: Paleta.mono; pixelSize: 13; weight: Font.DemiBold; features: { "tnum": 1 } }
                 }
 
                 // Mensaje (Bloq Mayús, micro, música, avisos)
@@ -227,7 +203,7 @@ Scope {
                     text: osd.texto
                     elide: Text.ElideRight
                     color: Paleta.texto
-                    font { family: Paleta.fuente; pixelSize: 14; bold: true }
+                    font { family: Paleta.fuente; pixelSize: 13; weight: Font.DemiBold }
                 }
             }
         }

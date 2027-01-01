@@ -1,85 +1,43 @@
 /**
- * @name Orion Obsidian Atelier
+ * @name Orion Grafito Editorial (Respaldo)
  * @author orion
- * @description Discord (Vesktop) armonizado con Obsidian Atelier (kitty, GTK y Quickshell)
- * @version 2.0.0
+ * @description Respaldo alineado con Grafito Editorial; el tema activo dinámico es grafito-editorial.theme.css
+ * @version 3.0.0
  */
 
 :root,
 .theme-dark,
 .visual-refresh.theme-dark {
-  --ayu-hondo:     #0c0f13;
-  --ayu-fondo:     #121519;
-  --ayu-campo:     #191d24;
-  --ayu-seleccion: #252d38;
-  --ayu-texto:     #edf0f5;
-  --ayu-suave:     #b6bfcc;
-  --ayu-gris:      #9aa4b2;
-  --ayu-naranja:   #f59e2d;
-  --ayu-azul:      #4eb4eb;
-  --ayu-verde:     #a9cf54;
-  --ayu-rojo:      #ff555c;
+  --font-primary: "IBM Plex Sans", sans-serif !important;
+  --font-display: "IBM Plex Sans", sans-serif !important;
+  --font-code: "GeistMono Nerd Font", monospace !important;
 
-  /* Fondos (clásicos) */
-  --background-primary:        var(--ayu-fondo) !important;
-  --background-secondary:      var(--ayu-hondo) !important;
-  --background-secondary-alt:  var(--ayu-hondo) !important;
-  --background-tertiary:       var(--ayu-hondo) !important;
-  --background-floating:       var(--ayu-campo) !important;
-  --background-modifier-hover:    rgba(237, 240, 245, 0.06) !important;
-  --background-modifier-active:   rgba(237, 240, 245, 0.10) !important;
-  --background-modifier-selected: var(--ayu-seleccion) !important;
-  --channeltextarea-background: var(--ayu-campo) !important;
-  --input-background:           var(--ayu-campo) !important;
-  --modal-background:           var(--ayu-fondo) !important;
-  --modal-footer-background:    var(--ayu-hondo) !important;
+  --ge-hondo:      #0b0d10;
+  --ge-fondo:      #0f1114;
+  --ge-superficie: #16191e;
+  --ge-seleccion:  #1f242c;
+  --ge-borde:      #2a303b;
+  --ge-texto:      #eceff4;
+  --ge-suave:      #c2c7d0;
+  --ge-gris:       #a6afbe;
+  --ge-acento:     #a9cbe8;
+  --ge-exito:      #8ab58e;
+  --ge-peligro:    #d97378;
 
-  /* Fondos (visual refresh) */
-  --background-base-lowest:   var(--ayu-hondo) !important;
-  --background-base-lower:    var(--ayu-hondo) !important;
-  --background-base-low:      var(--ayu-fondo) !important;
-  --background-surface-high:  var(--ayu-campo) !important;
-  --background-surface-higher: var(--ayu-campo) !important;
-  --background-surface-highest: var(--ayu-seleccion) !important;
-  --bg-base-primary:   var(--ayu-fondo) !important;
-  --bg-base-secondary: var(--ayu-hondo) !important;
-  --bg-base-tertiary:  var(--ayu-hondo) !important;
-  --bg-surface-raised:  var(--ayu-campo) !important;
-  --bg-surface-overlay: var(--ayu-campo) !important;
-  --chat-background-default: var(--ayu-fondo) !important;
-
-  /* Texto */
-  --text-normal:     var(--ayu-texto) !important;
-  --text-default:    var(--ayu-texto) !important;
-  --text-strong:     var(--ayu-texto) !important;
-  --text-muted:      var(--ayu-gris) !important;
-  --text-subtle:     var(--ayu-suave) !important;
-  --header-primary:  var(--ayu-texto) !important;
-  --header-secondary: var(--ayu-suave) !important;
-  --channels-default: var(--ayu-suave) !important;
-  --interactive-normal: var(--ayu-suave) !important;
-  --interactive-hover:  var(--ayu-texto) !important;
-  --interactive-active: var(--ayu-naranja) !important;
-  --interactive-muted:  var(--ayu-gris) !important;
-  --text-link:       var(--ayu-azul) !important;
-
-  /* Acento */
-  --brand-500:        var(--ayu-naranja) !important;
-  --brand-560:        #d9871c !important;
-  --brand-experiment: var(--ayu-naranja) !important;
-  --control-brand-foreground: var(--ayu-naranja) !important;
-  --button-filled-brand-background: var(--ayu-naranja) !important;
-  --button-filled-brand-background-hover: #ffb454 !important;
-  --button-filled-brand-text: var(--ayu-fondo) !important;
-  --mention-foreground: var(--ayu-naranja) !important;
-  --mention-background: rgba(245, 158, 45, 0.12) !important;
-  --status-positive: var(--ayu-verde) !important;
-  --status-danger:   var(--ayu-rojo) !important;
-
-  --scrollbar-auto-thumb: rgba(237, 240, 245, 0.18) !important;
-  --scrollbar-thin-thumb: rgba(237, 240, 245, 0.18) !important;
-  --border-subtle: rgba(237, 240, 245, 0.08) !important;
-  --border-faint:  rgba(237, 240, 245, 0.05) !important;
+  --background-primary:           var(--ge-fondo) !important;
+  --background-secondary:         var(--ge-superficie) !important;
+  --background-secondary-alt:     var(--ge-hondo) !important;
+  --background-tertiary:          var(--ge-hondo) !important;
+  --background-floating:          var(--ge-superficie) !important;
+  --background-modifier-selected: var(--ge-seleccion) !important;
+  --channeltextarea-background:   var(--ge-superficie) !important;
+  --input-background:             var(--ge-superficie) !important;
+  --modal-background:             var(--ge-fondo) !important;
+  --text-normal:                  var(--ge-texto) !important;
+  --text-muted:                   var(--ge-gris) !important;
+  --interactive-active:           var(--ge-acento) !important;
+  --brand-500:                    var(--ge-acento) !important;
+  --status-positive:              var(--ge-exito) !important;
+  --status-danger:                var(--ge-peligro) !important;
+  --border-subtle:                var(--ge-borde) !important;
 }
-
-::selection { background: rgba(245, 158, 45, 0.28); }

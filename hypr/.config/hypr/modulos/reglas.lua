@@ -47,13 +47,20 @@ hl.window_rule({
     no_anim   = true,
 })
 
--- Blur detrás de la barra, avisos y el centro de control: solo bajo las islas y tarjetas (≥ 0.92 de opacidad).
--- Su sombra (hasta ~0.58 sumada a otra capa) queda por debajo de ignore_alpha: sin «marco fantasma».
+-- Blur detrás de la barra, avisos y el centro de control: ignore_alpha 0.5 queda por encima de
+-- sombras suaves (<= 0.34) y por debajo de la opacidad 0.88 de islas y paneles → cero sangrado.
 hl.layer_rule({
     name         = "quickshell-blur",
     match        = { namespace = "^quickshell-(barra|osd|notificaciones|centro|audifonos|unidad|descarga|grabacion|ayuda-super|aviso-juego)$" },
     blur         = true,
-    ignore_alpha = 0.45,
+    ignore_alpha = 0.5,
+})
+hl.layer_rule({
+    name         = "fuzzel-blur",
+    match        = { namespace = "^launcher$" },
+    blur         = true,
+    ignore_alpha = 0.5,
+    animation    = "popin 95%",
 })
 -- Paneles con velo (lanzador y todos los de Superpuesta.qml): el velo cubre la pantalla entera (0.25–0.28),
 -- así que con un umbral bajo se desenfoca TODO el fondo de forma uniforme al abrirlos («escritorio que respira»).
@@ -91,12 +98,12 @@ hl.window_rule({
     opaque = true,
 })
 
--- Diálogos que no deberían ocupar medio mosaico: flotantes y centrados
+-- Diálogos que no deberían ocupar medio mosaico: flotantes, proporcionados a 1.5x (1280×720) y centrados
 hl.window_rule({
     name   = "dialogos-flotantes",
     match  = { title = "^(Open File|Save As|Save File|Abrir archivo|Guardar como|Guardar archivo|File Operation Progress|Progreso de la operación con archivos|Rename.*|Renombrar.*)$" },
     float  = true,
-    size   = "(monitor_w*0.75) (monitor_h*0.8)",   -- que nunca se salga de la pantalla
+    size   = "(monitor_w*0.68) (monitor_h*0.74)",
     center = true,
 })
 
@@ -105,16 +112,25 @@ hl.window_rule({
     name   = "polkit-portal-flotante",
     match  = { class = "^(hyprpolkitagent|xdg-desktop-portal-gtk|org.freedesktop.impl.portal.desktop.kde)$" },
     float  = true,
-    max_size = "(monitor_w*0.9) (monitor_h*0.9)",
+    max_size = "(monitor_w*0.78) (monitor_h*0.80)",
     center = true,
 })
 
--- Descargas / biblioteca de Firefox: flotante, tamaño cómodo
+-- Utilidades del sistema: flotantes, centradas y proporcionadas a 1.5x
+hl.window_rule({
+    name   = "utilidades-flotantes",
+    match  = { class = "^(org\\.pulseaudio\\.pavucontrol|nm-connection-editor|blueman-manager|nwg-look|qt6ct)$" },
+    float  = true,
+    size   = "760 500",
+    center = true,
+})
+
+-- Descargas / biblioteca de Firefox: flotante, tamaño cómodo a 1.5x
 hl.window_rule({
     name   = "firefox-biblioteca",
     match  = { class = "^firefox$", title = "^(Library|Biblioteca)$" },
     float  = true,
-    size   = "900 600",
+    size   = "820 520",
     center = true,
 })
 
@@ -123,7 +139,7 @@ hl.window_rule({
     name   = "kitty-instalador",
     match  = { class = "^kitty$", title = "^Instalando.*" },
     float  = true,
-    size   = "900 500",
+    size   = "820 480",
     center = true,
 })
 
@@ -182,7 +198,7 @@ hl.window_rule({
     name   = "kitty-actualizar",
     match  = { class = "^kitty-actualizar$" },
     float  = true,
-    size   = "900 520",
+    size   = "820 480",
     center = true,
 })
 
@@ -199,6 +215,6 @@ hl.window_rule({
     name   = "orbita-terminal",
     match  = { class = "^orbita-terminal$" },
     float  = true,
-    size   = "900 520",
+    size   = "820 480",
     center = true,
 })

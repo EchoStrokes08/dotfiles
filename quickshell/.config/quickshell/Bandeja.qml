@@ -27,7 +27,7 @@ RowLayout {
         model: bandeja.visibles
         Item {
             required property var modelData
-            implicitWidth: 28; implicitHeight: 34
+            implicitWidth: 26; implicitHeight: 32
             IconImage { anchors.centerIn: parent; implicitSize: 16; source: modelData.icon }
             MouseArea {
                 anchors.fill: parent; hoverEnabled: true
@@ -40,13 +40,13 @@ RowLayout {
     // Antes era un BotonCompacto de 34 px de alto cuyo borde se salía del filo de la isla.
     Item {
         id: abrir
-        implicitWidth: 30; implicitHeight: 34
+        implicitWidth: 28; implicitHeight: 32
         visible: bandeja.items.length > 0
         Accessible.role: Accessible.Button
         Accessible.name: "Bandeja · " + bandeja.items.length + " aplicaciones"
         Rectangle {
             anchors.centerIn: parent
-            width: 24; height: 24; radius: height / 2
+            width: 24; height: 24; radius: 6
             color: bandeja.expandida ? EstiloPanel.rellenoActivo : zonaAbrir.containsMouse ? EstiloPanel.relleno : "transparent"
             border { width: 1; color: bandeja.expandida || zonaAbrir.containsMouse ? EstiloPanel.borde : "transparent" }
             scale: zonaAbrir.pressed ? .9 : 1
@@ -75,7 +75,7 @@ RowLayout {
         visible: bandeja.expandida
         anchor.window: bandeja.ventana
         anchor.rect.x: Math.max(4,Math.min(abrir.mapToItem(null,0,0).x-implicitWidth+28,(bandeja.ventana?.width ?? 1280)-implicitWidth-8))
-        anchor.rect.y: (bandeja.ventana?.height ?? 42)+4
+        anchor.rect.y: (bandeja.ventana?.height ?? 32) + 6
         implicitWidth: 320
         implicitHeight: contenido.implicitHeight+24
         color: "transparent"
@@ -89,9 +89,9 @@ RowLayout {
             transitions: Transition {
                 to: "*"
                 NumberAnimation { property: "opacity"; duration: EstiloPanel.normal }
-                NumberAnimation { property: "scale"; duration: EstiloPanel.lento; easing.type: Easing.OutBack }
+                NumberAnimation { property: "scale"; duration: EstiloPanel.lento; easing.type: Easing.OutCubic }
             }
-            FondoPanel { anchors.fill: parent; opacidad: 1 }   // las emergentes no reciben el blur de Hyprland
+            FondoPanel { anchors.fill: parent; opacidad: EstiloPanel.opacidadPanel; radio: EstiloPanel.rPanel }
             ColumnLayout {
                 id: contenido
                 anchors { fill: parent; margins: 12 }
@@ -157,27 +157,16 @@ RowLayout {
                         RowLayout {
                             anchors { fill: parent; leftMargin: 12; rightMargin: 4 }
                             spacing: 12
-                            Rectangle {   // baldosa del icono; brilla con sus colores al pasar
+                            Rectangle {   // baldosa del icono limpia
                                 implicitWidth: 30; implicitHeight: 30; radius: EstiloPanel.rChip
                                 color: zona.containsMouse ? EstiloPanel.elevada : EstiloPanel.relleno
                                 border { width: 1; color: zona.containsMouse ? EstiloPanel.bordeFuerte : EstiloPanel.borde }
                                 Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
-                                MultiEffect {
-                                    z: -1
-                                    visible: EstiloPanel.profundidad && zona.containsMouse && icono.status === Image.Ready
-                                    anchors.centerIn: parent
-                                    width: 44; height: 44
-                                    source: icono
-                                    blurEnabled: true; blur: 1; blurMax: 32
-                                    saturation: .5; brightness: .25
-                                }
                                 IconImage {
                                     id: icono
                                     anchors.centerIn: parent
                                     implicitSize: 20
                                     source: fila.modelData.icon
-                                    scale: zona.containsMouse ? 1.1 : 1
-                                    Behavior on scale { NumberAnimation { duration: EstiloPanel.normal; easing.type: Easing.OutBack } }
                                 }
                             }
                             ColumnLayout {
@@ -207,17 +196,7 @@ RowLayout {
                                     text: fila.fijada ? "★" : "☆"
                                     color: fila.fijada ? Paleta.aviso : zonaEstrella.containsMouse ? Paleta.texto : EstiloPanel.apagado
                                     font { family: Paleta.fuente; pixelSize: 16 }
-                                    scale: zonaEstrella.pressed ? .8 : zonaEstrella.containsMouse ? 1.15 : 1
-                                    Behavior on scale { NumberAnimation { duration: EstiloPanel.normal; easing.type: Easing.OutBack } }
                                     Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
-                                }
-                                MultiEffect {   // brillo dorado de la estrella fijada
-                                    z: -1
-                                    visible: EstiloPanel.profundidad && fila.fijada
-                                    anchors.fill: estrella
-                                    source: estrella
-                                    blurEnabled: true; blur: .8; blurMax: 16
-                                    brightness: .2
                                 }
                                 MouseArea {
                                     id: zonaEstrella

@@ -27,14 +27,14 @@ function M.es_juego(clase, entorno)
             or ("\0" .. entorno):match("%zLUTRIS_GAME_UUID=[^%z]") ~= nil))
 end
 M.base = {
-    general = { gaps_in = 6, gaps_out = 10, border_size = 2 },
+    general = { gaps_in = 5, gaps_out = { top = 6, right = 8, bottom = 8, left = 8 }, border_size = 1 },
     render = { direct_scanout = 2 }, -- auto para ventanas con content = "game"
     animations = { enabled = true },
     -- Cursor: que no estorbe al escribir ni al leer (se esconde al teclear y tras 5 s quieto)
     cursor = { hide_on_key_press = true, inactive_timeout = 5 },
     decoration = {
-        -- Ventanas opacas: el cristal es para los paneles, no para el contenido (kitty lleva su propio fondo translúcido)
-        rounding = 16, active_opacity = 1.0, inactive_opacity = 1.0,
+        -- Ventanas de trabajo 100% sólidas: la translucidez es para Quickshell, Fuzzel y (en Capa 4) Kitty
+        rounding = 10, active_opacity = 1.0, inactive_opacity = 1.0,
         shadow = { enabled = true }, blur = { enabled = true },
         -- Modo zen: durante una sesión de concentración, las ventanas que no usas se atenúan
         dim_inactive = false, dim_strength = 0.22,
