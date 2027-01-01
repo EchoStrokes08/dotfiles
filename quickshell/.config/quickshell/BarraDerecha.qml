@@ -271,14 +271,17 @@ RowLayout {
         texto: mudo ? "" : Math.round(vol * 100) + "%"
         color: mudo ? Paleta.peligro : Paleta.acento2
         colorTexto: mudo ? Paleta.peligro : Paleta.texto
-        ayuda: (salida?.description ?? "") + "\nClic: sonido · Clic derecho: silenciar · Rueda: volumen"
-        onClic: boton => derecha.ejecutar(boton === Qt.RightButton ? "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" : "qs ipc call notificaciones sonido")   // el OSD reacciona solo
+        ayuda: (salida?.description ?? "") + "\nClic: sonido · Derecho: silenciar · Central: estudio de audio · Rueda: volumen"
+        onClic: boton => derecha.ejecutar(
+            boton === Qt.RightButton ? "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+          : boton === Qt.MiddleButton ? "qs ipc call sonido toggle"
+          : "qs ipc call notificaciones sonido")   // el OSD reacciona solo
         onRueda: (arriba) => derecha.ejecutar(arriba ? "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+" : "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
     }
 
     Modulo {
         id: microActividad
-        readonly property var flujos: Pipewire.nodes.values.filter(n => n.isStream && n.properties["media.class"] === "Stream/Input/Audio")
+        readonly property var flujos: Pipewire.nodes.values.filter(n => n.isStream && n.properties["media.class"] === "Stream/Input/Audio" && n.properties["application.name"] !== "orion-audio-meter")
         readonly property string aplicaciones: EstadoEscritorio.privacidad ? "" : [...new Set(flujos.map(n => n.properties["application.name"]).filter(Boolean))].join(", ")
         visible: flujos.length > 0
         texto: derecha.compacto ? "" : aplicaciones ? "Micrófono · " + (aplicaciones.length > 18 ? aplicaciones.slice(0, 17) + "…" : aplicaciones) : "Micrófono en uso"

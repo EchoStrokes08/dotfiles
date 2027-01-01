@@ -204,6 +204,7 @@ PanelWindow {
         { n: "Reabrir ventana cerrada", d: "La última que cerraste, en su sitio · SUPER+SHIFT+Z", i: 0xF099B, k: "deshacer cerrar recuperar ventana", c: scripts + "brujula.py reabrir" },
         { n: "Cerrar el día",           d: "Guarda la sesión, silencia y baja la luz",       i: 0xF0594, k: "jornada fin dormir noche terminar", c: scripts + "brujula.py jornada cerrar" },
         { n: "Filtro de pantalla",      d: "Grises, papel, vivo, invertido · SUPER+ALT+S", i: 0xF03D8, k: "shader grises sepia",   c: "qs ipc call menu shaders" },
+        { n: "Estudio de audio",        d: "Salidas, micrófonos, mezclador por app, códecs y rutas · SUPER+CTRL+S", i: 0xF057E, k: "audio sonido mezclador microfono bluetooth codec pipewire easyeffects pavucontrol", c: "qs ipc call sonido toggle" },
         { n: "Sonido de las bocinas",   d: "Perfil música / voz / sin efectos · SUPER+ALT+E", i: 0xF057E, k: "audio ecualizador easyeffects", c: scripts + "sonido.sh menu" },
         { n: "Brújula", d: "Tu día, línea de tiempo y salud del equipo · SUPER+D", i: 0xF018B, k: "hoy sugerencias asistente dia", c: "qs ipc call brujula abrir hoy" },
         { n: "Línea de tiempo", d: "Qué tuviste delante y cuándo", i: 0xF0954, k: "historial actividad timeline ayer", c: "qs ipc call brujula abrir linea" },

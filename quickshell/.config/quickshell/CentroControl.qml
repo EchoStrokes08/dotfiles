@@ -439,13 +439,24 @@ PanelWindow {
                 visible: ventana.seccion === "notificaciones" || ventana.seccion === "sonido"
                 espaciado: 8
                 relleno: ventana.seccion === "sonido" ? EstiloPanel.e3 : EstiloPanel.e2
-                Text {
+                RowLayout {
                     Layout.fillWidth: true
                     visible: ventana.seccion === "sonido"
-                    text: ventana.salida?.description || "Sin salida de audio"
-                    color: Paleta.texto
-                    font { family: Paleta.fuente; pixelSize: 14; bold: true }
-                    elide: Text.ElideRight
+                    spacing: 8
+                    Text {
+                        Layout.fillWidth: true
+                        text: ventana.salida?.description || "Sin salida de audio"
+                        color: Paleta.texto
+                        font { family: Paleta.fuente; pixelSize: 14; bold: true }
+                        elide: Text.ElideRight
+                    }
+                    BotonCompacto {
+                        text: "Estudio de audio"
+                        implicitHeight: 28
+                        ToolTip.visible: hovered; ToolTip.delay: 400
+                        ToolTip.text: "Abrir estudio de audio completo · SUPER+CTRL+S"
+                        onClicked: Quickshell.execDetached(["qs", "ipc", "call", "sonido", "toggle"])
+                    }
                 }
                 GridLayout {
                     id: controlesAudio
@@ -574,6 +585,19 @@ PanelWindow {
                             valor: ventana.entrada?.audio?.volume ?? 0
                             onMovido: (v) => { if (ventana.entrada?.audio) ventana.entrada.audio.volume = v; }
                             onIconoPulsado: { if (ventana.entrada?.audio) ventana.entrada.audio.muted = !mudo; }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: ventana.sonidoAmpliado && ventana.seccion !== "sonido"
+                            Item { Layout.fillWidth: true }
+                            BotonCompacto {
+                                text: "Estudio de audio"
+                                implicitHeight: 28
+                                ToolTip.visible: hovered; ToolTip.delay: 400
+                                ToolTip.text: "Abrir estudio de audio completo · SUPER+CTRL+S"
+                                onClicked: Quickshell.execDetached(["qs", "ipc", "call", "sonido", "toggle"])
+                            }
                         }
                     }
                 }

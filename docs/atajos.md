@@ -107,6 +107,7 @@ Para entender cada función, el [manual de usuario](manual.md).
 | `SUPER+SHIFT+T` | Colores: Ayu ↔ sacados del wallpaper |
 | `SUPER+CTRL+T` | Tema claro ↔ oscuro |
 | `SUPER+ALT+S` | Filtro de pantalla: ninguno / grises / papel / colores vivos / invertido |
+| `SUPER+CTRL+S` | Estudio de audio: salidas, micrófonos, mezclador por app, códecs Bluetooth, EasyEffects y rutas |
 | `SUPER+ALT+E` | Sonido de las bocinas: perfil música / voz / sin efectos (EasyEffects) |
 | `SUPER+SHIFT+W` | Selector de wallpapers |
 | `SUPER+CTRL+W` | Wallpaper al azar |
@@ -169,7 +170,7 @@ Para entender cada función, el [manual de usuario](manual.md).
 | Barra: reloj | Al pasar el ratón muestra la fecha · clic = Brújula › Hoy |
 | Barra: bandeja | Clic = abrir · clic derecho = menú · clic central = acción secundaria |
 | Barra: Buds | Clic = cambiar modo · derecho = ANC / apagado · central = Buds Manager |
-| Barra: volumen | Clic = abrir sonido · derecho = silenciar · rueda = volumen |
+| Barra: volumen | Clic = abrir sonido · derecho = silenciar · central = estudio de audio · rueda = volumen |
 | Barra: red | Clic = panel de Wi-Fi y Bluetooth · derecho = nmtui |
 | Barra: brillo | Rueda = brillo |
 | Barra: energía | Clic = cambiar modo |

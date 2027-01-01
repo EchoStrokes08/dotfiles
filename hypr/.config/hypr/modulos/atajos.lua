@@ -88,6 +88,7 @@ u.atajos({
     { "SHIFT + PRINT",    exec("~/.config/hypr/scripts/capturas.sh") },  -- menú: región, pantalla, ventana, 5 s, anotar, OCR
     { mod .. " + SHIFT + A", exec("~/.config/hypr/scripts/capturas.sh anotar") },  -- región → editor (satty): flechas, texto, difuminar
     { mod .. " + ALT + E",   exec("~/.config/hypr/scripts/sonido.sh menu") },      -- mejora de sonido (EasyEffects): perfiles
+    { mod .. " + CTRL + S",  exec("qs ipc call sonido toggle") },                  -- Estudio de audio: salidas, entradas, apps y rutas (Sonido.qml)
     { mod .. " + ALT + R", exec("~/.config/hypr/scripts/grabar.sh") },     -- grabar pantalla: menú / parar
     { mod .. " + SHIFT + X", exec("~/.config/hypr/scripts/ocr.sh") },      -- OCR: el texto de una zona, al portapapeles
 

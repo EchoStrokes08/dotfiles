@@ -55,6 +55,7 @@ ShellRoot {
     Loader { id: loaderMovil; active: false; source: "Movil.qml" }
     Loader { id: loaderAgente; active: false; source: "Agente.qml" }
     Loader { id: loaderImpresora; active: false; source: "Impresora.qml" }
+    Loader { id: loaderSonido; active: false; source: "Sonido.qml" }
     // Cargador.qml es un singleton: solo existe si algo lo usa. Esto lo arranca al iniciar.
     readonly property bool conBateria: Cargador.conBateria
     readonly property int recordatoriosPendientes: Recordatorios.lista.length   // arranca Recordatorios.qml
@@ -399,6 +400,7 @@ ShellRoot {
         if (loaderMenu.item) loaderMenu.item.abierto = false;
         chuleta.abierto = false;
         if (loaderImpresora.item) loaderImpresora.item.abierto = false;
+        if (loaderSonido.item) loaderSonido.item.abierto = false;
         if (loaderVista.item) loaderVista.item.abierto = false;
         if (loaderIA.item) loaderIA.item.abierto = false;
         if (loaderNota.item) loaderNota.item.abierto = false;
@@ -420,6 +422,26 @@ ShellRoot {
         function estado(): string {
             const imp = loaderImpresora.item;
             return JSON.stringify({abierto:imp?.abierto ?? false,estado:imp?.textoEstado ?? "",trabajos:imp?.trabajos.length ?? 0});
+        }
+    }
+    // Estudio de audio (SUPER+CTRL+S): qs ipc call sonido toggle · abrir <salidas|entradas|apps|rutas> · cerrar · estado
+    IpcHandler {
+        target: "sonido"
+        function toggle(): void { const a = loaderSonido.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderSonido).abierto = true; }
+        function abrir(pagina: string): void { cerrarTodo(); cargar(loaderSonido).abrirEn(pagina); }
+        function cerrar(): void { if (loaderSonido.item) loaderSonido.item.abierto = false; }
+        function estado(): string {
+            const s = loaderSonido.item;
+            return JSON.stringify({
+                abierto: s?.abierto ?? false,
+                cargado: s?.cargado ?? false,
+                pagina: s?.pagina ?? 0,
+                salidas: s?.salidas?.length ?? 0,
+                entradas: s?.entradas?.length ?? 0,
+                apps: s?.appsSalida?.length ?? 0,
+                salidaActiva: s?.salidaActiva?.name ?? "",
+                desalineadas: s?.desalineadas ?? 0
+            });
         }
     }
     IpcHandler {
