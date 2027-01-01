@@ -196,7 +196,13 @@ def check_consistencia_atajos(shell_path: Path = SHELL_QML, atajos_lua: Path = A
     lua_txt = atajos_lua.read_text(encoding="utf-8", errors="ignore")
     md_txt = atajos_md.read_text(encoding="utf-8", errors="ignore")
 
-    targets = set(re.findall(r'target:\s*"([^"]+)"', shell_txt))
+    targets: set[str] = set(re.findall(r'target:\s*"([^"]+)"', shell_txt))
+    qs_dir = shell_path.parent
+    for qml_file in qs_dir.glob("*.qml"):
+        try:
+            targets.update(re.findall(r'target:\s*"([^"]+)"', qml_file.read_text(encoding="utf-8", errors="ignore")))
+        except OSError:
+            continue
     invocados = set(re.findall(r"qs ipc call\s+(\w+)", lua_txt))
     faltan_ipc = sorted(t for t in invocados if t not in targets)
 
