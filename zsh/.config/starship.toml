@@ -1,87 +1,75 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
-# Mismo diseño que tu prompt anterior, en dos líneas:
-#   ~/ruta/actual   rama  !2 ?1   3s     <- arriba
-#   ✦ orion ❯                               <- abajo
-# Los módulos que no aplican (git fuera de un repo, duración < 2 s…) no aparecen.
+# Prompt minimalista y arquitectónico · Grafito Editorial
+# Usa exclusivamente los colores ANSI calibrados de Kitty (~/.local/state/tema/kitty.conf),
+# así se actualiza al instante con el wallpaper y al alternar oscuro/claro sin regenerar.
 
 add_newline = true
-palette = "ayu"
 
 format = """
 $directory$git_branch$git_state$git_status$python$nodejs$rust$golang$lua$cmd_duration
 ${env_var.HOST_MIN}$jobs$status$character"""
 
-[palettes.ayu]
-naranja  = "#F59E2D"
-amarillo = "#ECC54F"
-menta    = "#68D3C1"
-morado   = "#C79BFF"
-azul     = "#4EB4EB"
-verde    = "#A9CF54"
-rojo     = "#FF555C"
-gris     = "#9AA4B2"
-
 [directory]
-style = "italic menta"
+style = "bold cyan"
 truncation_length = 4
 truncate_to_repo = false
 read_only = " 󰌾"
-read_only_style = "rojo"
+read_only_style = "red"
 format = "[$path]($style)[$read_only]($read_only_style) "
 
 [env_var.HOST_MIN]
-format = "[✦ $env_value](bold morado) "
+format = "[$env_value](bright-black) "
 
 [character]
-success_symbol = "[❯](naranja)"
-error_symbol = "[❯](rojo)"
+success_symbol = "[❯](bold blue)"
+error_symbol = "[❯](bold red)"
 
 [status]
 disabled = false
-symbol = "✘ "
-style = "rojo"
+symbol = "× "
+style = "red"
 format = "[$symbol$status]($style) "
 
 [jobs]
 symbol = "\uf013 "
-style = "verde"
+style = "green"
 
 [git_branch]
 symbol = "\ue0a0 "
-style = "azul"
+style = "blue"
 format = "[$symbol$branch]($style) "
 
 [git_status]
-style = "amarillo"
+style = "yellow"
 format = "([$all_status$ahead_behind]($style) )"
 
 [cmd_duration]
 min_time = 2000
-style = "gris"
+style = "bright-black"
 format = "[\uf017 $duration]($style) "
 
 [python]
 symbol = "\ue235 "
-style = "amarillo"
+style = "yellow"
 format = "[$symbol$version( \\($virtualenv\\))]($style) "
 
 [nodejs]
 symbol = "\ued0d "
-style = "verde"
+style = "green"
 format = "[$symbol$version]($style) "
 
 [rust]
 symbol = "\ue7a8 "
-style = "rojo"
+style = "red"
 format = "[$symbol$version]($style) "
 
 [golang]
 symbol = "\ue627 "
-style = "azul"
+style = "cyan"
 format = "[$symbol$version]($style) "
 
 [lua]
 symbol = "\ue620 "
-style = "azul"
+style = "blue"
 format = "[$symbol$version]($style) "

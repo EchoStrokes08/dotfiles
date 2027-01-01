@@ -9,10 +9,13 @@ __pycache__/
 # Estado generado por el tema (matugen); stow lo deja dentro del repo
 gtk/.local/state/
 
-# Caché y logs generados por Code - OSS (stow enlaza el directorio completo)
-vscode/.config/Code - OSS/CachedExtensionVSIXs/
-vscode/.config/Code - OSS/CachedProfilesData/
-vscode/.config/Code - OSS/logs/
+# Caché, sesiones y estado local de Code - OSS (allowlist: solo configuración real en User/)
+vscode/.config/Code - OSS/*
+!vscode/.config/Code - OSS/User/
+vscode/.config/Code - OSS/User/*
+!vscode/.config/Code - OSS/User/settings.json
+!vscode/.config/Code - OSS/User/keybindings.json
+!vscode/.config/Code - OSS/User/snippets/
 
 # Capturas pesadas y posibles secretos locales (no deben ir al respaldo en GitHub)
 wallpapers/Imágenes/screenshots/
