@@ -315,7 +315,8 @@ PanelWindow {
                     }
                 }
                 Repeater {
-                    model: [{icono: "󰌾", nombre: "Bloquear", peligro: false, accion: () => ventana.ejecutar("loginctl lock-session", true)},
+                    model: [{icono: "󰋊", nombre: "Estudio de almacenamiento · SUPER+CTRL+A", peligro: false, accion: () => ventana.ejecutar("qs ipc call disco toggle", true)},
+                            {icono: "󰌾", nombre: "Bloquear", peligro: false, accion: () => ventana.ejecutar("loginctl lock-session", true)},
                             {icono: "󰐥", nombre: "Opciones de apagado", peligro: false, accion: () => ventana.apagadoSolicitado()},
                             {icono: "󰅖", nombre: "Cerrar centro de control", peligro: true, accion: () => ventana.abierto = false}]
                     BotonCompacto {
@@ -1056,6 +1057,7 @@ PanelWindow {
                             onClicked: ventana.escritorio(["privacidad"])
                         }
                         BotonPanel { text: "Diagnóstico"; simbolo: ventana.g(0xF02CA); enabled: !procEscritorio.running; onClicked: ventana.escritorio(["diagnostico"]) }
+                        BotonPanel { text: "Almacenamiento"; simbolo: ventana.g(0xF02CA); onClicked: ventana.ejecutar("qs ipc call disco toggle", true) }
                         BotonPanel { text: "Respaldo GitHub"; simbolo: ventana.g(0xF0E26); onClicked: ventana.ejecutar('kitty --class kitty-salud --hold -e python3 "$HOME/.config/hypr/scripts/respaldo_brujula.py"', true) }
                         BotonPanel { text: "Limpiar caché"; simbolo: ventana.g(0xF01B4); onClicked: ventana.ejecutar('kitty --class kitty-salud --hold -e "$HOME/.config/hypr/scripts/limpiar-cache.sh"', true) }
                     }

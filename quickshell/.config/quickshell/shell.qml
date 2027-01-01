@@ -56,6 +56,7 @@ ShellRoot {
     Loader { id: loaderAgente; active: false; source: "Agente.qml" }
     Loader { id: loaderImpresora; active: false; source: "Impresora.qml" }
     Loader { id: loaderSonido; active: false; source: "Sonido.qml" }
+    Loader { id: loaderDisco; active: false; source: "Disco.qml" }
     // Cargador.qml es un singleton: solo existe si algo lo usa. Esto lo arranca al iniciar.
     readonly property bool conBateria: Cargador.conBateria
     readonly property int recordatoriosPendientes: Recordatorios.lista.length   // arranca Recordatorios.qml
@@ -401,6 +402,7 @@ ShellRoot {
         chuleta.abierto = false;
         if (loaderImpresora.item) loaderImpresora.item.abierto = false;
         if (loaderSonido.item) loaderSonido.item.abierto = false;
+        if (loaderDisco.item) loaderDisco.item.abierto = false;
         if (loaderVista.item) loaderVista.item.abierto = false;
         if (loaderIA.item) loaderIA.item.abierto = false;
         if (loaderNota.item) loaderNota.item.abierto = false;
@@ -441,6 +443,26 @@ ShellRoot {
                 apps: s?.appsSalida?.length ?? 0,
                 salidaActiva: s?.salidaActiva?.name ?? "",
                 desalineadas: s?.desalineadas ?? 0
+            });
+        }
+    }
+    // Estudio de almacenamiento (SUPER+CTRL+A): qs ipc call disco toggle · abrir <discos|explorador|limpieza|salud> · cerrar · estado
+    IpcHandler {
+        target: "disco"
+        function toggle(): void { const a = loaderDisco.item?.abierto ?? false; cerrarTodo(); if (!a) cargar(loaderDisco).abierto = true; }
+        function abrir(pagina: string): void { cerrarTodo(); cargar(loaderDisco).abrirEn(pagina); }
+        function cerrar(): void { if (loaderDisco.item) loaderDisco.item.abierto = false; }
+        function estado(): string {
+            const d = loaderDisco.item;
+            return JSON.stringify({
+                abierto: d?.abierto ?? false,
+                cargado: d?.cargado ?? false,
+                pagina: d?.pagina ?? 0,
+                discos: d?.discos?.length ?? 0,
+                rutaActual: d?.rutaActual ?? "",
+                librePrincipal: d?.principal?.libre ?? 0,
+                porcentajePrincipal: d?.principal?.porcentaje ?? 0,
+                ocupado: !!((d?.ocupacion ?? "") !== "" || d?.cargandoExplorar || d?.cargandoLimpieza || d?.cargandoSalud || d?.cargandoDuplicados)
             });
         }
     }
