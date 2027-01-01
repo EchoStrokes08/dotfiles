@@ -63,6 +63,33 @@ assert(estado('juego_espacio_manual') == '3', 'modo manual solo en su espacio in
 c.juego('automatico')
 assert(not c.juego_activo() and contar('fin escritorio') == 3)
 assert(estado('juego_espacio_manual') == '')
+-- Si se activó manual ('si') antes de abrir el juego, al cerrar el juego vuelve solo a 'automatico'
+ventanas = {}
+c.ventanas_cambiaron()
+c.juego('si')
+assert(c.juego_activo() and estado('juego') == 'si')
+ventanas = {{class='steam_app_322170', address='juego3'}}
+c.ventanas_cambiaron()
+assert(c.juego_activo() and estado('juego_ventanas') == 'juego3')
+ventanas = {}
+c.ventanas_cambiaron()
+assert(not c.juego_activo())
+assert(estado('juego') == 'automatico', 'al cerrar el juego debe volver a automatico')
+assert(estado('juego_espacio_manual') == '')
+-- Si se desactivó manual ('no') con un juego abierto, al cerrar el juego vuelve solo a 'automatico'
+ventanas = {{class='org.vinegarhq.Sober', address='juego4'}}
+c.ventanas_cambiaron()
+assert(c.juego_activo())
+c.juego('no')
+assert(not c.juego_activo() and estado('juego') == 'no')
+ventanas = {}
+c.ventanas_cambiaron()
+assert(estado('juego') == 'automatico', 'al cerrar juego desactivado manualmente debe volver a automatico')
+-- alternar_juego sin juego abierto alterna si -> automatico (no deja 'no' pegado)
+c.alternar_juego()
+assert(estado('juego') == 'si' and c.juego_activo())
+c.alternar_juego()
+assert(estado('juego') == 'automatico' and not c.juego_activo())
 local recargas = contar('pkill -USR1')
 c.perfil('lectura')
 assert(estado('perfil') == 'lectura' and contar('pkill -USR1') == recargas + 1)

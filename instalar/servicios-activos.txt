@@ -35,6 +35,7 @@ ufw.service
 
 [usuario]
 agente-modelos.timer
+buds-manager-daemon.service
 buds-tray.service
 gnome-keyring-daemon.socket
 limpiar-cache.timer

@@ -55,6 +55,7 @@ def _cpu_prev_file() -> Path:
 
 
 DEFAULT_PREFS = {
+    "AUTO_AVISO_JUEGO": "1",
     "AUTO_CONGELAR_NAVEGADORES": "0",
     "AUTO_CONGELAR_SPOTIFY": "1",
     "AUTO_CONGELAR_SYNCTHING": "1",
@@ -113,6 +114,35 @@ PROTEGIDOS = {
     "reaper",
     "proton",
     "agy",
+    "xdg-desktop-por",
+    "xdg-document-po",
+    "xdg-permission-",
+    "gnome-keyring-d",
+    "gcr-ssh-agent",
+    "kdeconnectd",
+    "easyeffects",
+    "kitten",
+    "python3",
+    "python",
+    "bwrap",
+    "flatpak",
+    "xdg-dbus-proxy",
+    "pressure-vessel",
+    "pv-bwrap",
+    "srt-bwrap",
+    "sober",
+    "gamemoderun",
+    "umu-run",
+    "udiskie",
+    "dconf-service",
+    "keyd",
+    "wl-paste",
+    "cliphist",
+    "hyprsunset",
+    "hyprpaper",
+    "swww-daemon",
+    "syncthing",
+    "steam-runtime-l",
 }
 
 GRUPOS_AMIGABLES = {
@@ -652,10 +682,68 @@ def _clasificar_proceso(comm: str, cmdline: str, cgroup: str) -> tuple[str, str]
     return c_low, comm
 
 
+_PREFIJOS_PROTEGIDOS = (
+    "steam_app_",
+    "gamescope",
+    "wine",
+    "proton",
+    "xdg-desktop-",
+    "gvfs",
+    "at-spi",
+    "steam-runtime",
+)
+_CLASE_JUEGO_RE = re.compile(r"^(?:steam_app_[0-9]+|steam_app_default|gamescope|gamescope-wl|org\.vinegarhq\.sober|[^/]+\.exe)$", re.I)
+
+
 def _es_protegido(gid: str, comm: str) -> bool:
-    if gid in PROTEGIDOS or comm.lower() in PROTEGIDOS:
+    c_low = comm.lower()
+    if gid in PROTEGIDOS or c_low in PROTEGIDOS:
         return True
-    if gid.startswith(("steam_app_", "gamescope", "wine")):
+    if gid.startswith(_PREFIJOS_PROTEGIDOS) or c_low.startswith(_PREFIJOS_PROTEGIDOS):
+        return True
+    if c_low.endswith(".exe") or gid.endswith(".exe"):
+        return True
+    return False
+
+
+def _pids_juego_activos() -> set[int]:
+    pids: set[int] = set()
+    if not shutil.which("hyprctl"):
+        return pids
+    addrs = {a for a in _estado_escritorio().get("juego_ventanas", "").split(",") if a}
+    rc, out = _run_cmd(["hyprctl", "-j", "clients"], 1.5)
+    if rc != 0 or not out:
+        return pids
+    try:
+        ventanas = json.loads(out)
+    except json.JSONDecodeError:
+        return pids
+    for w in ventanas:
+        pid = w.get("pid")
+        if not isinstance(pid, int) or pid <= 0:
+            continue
+        addr = str(w.get("address", ""))
+        clase = str(w.get("class", ""))
+        if addr in addrs or _CLASE_JUEGO_RE.match(clase):
+            pids.add(pid)
+    return pids
+
+
+def _proceso_es_juego(pid: int, cgroup: str, pids_juego: set[int]) -> bool:
+    if pid in pids_juego:
+        return True
+    if "org.vinegarhq.sober" in cgroup.lower():
+        return True
+    try:
+        raw = Path(f"/proc/{pid}/environ").read_bytes()
+    except OSError:
+        return False
+    if b"libgamemodeauto" in raw:
+        return True
+    padded = b"\x00" + raw + b"\x00"
+    if re.search(rb"\x00(?:SteamAppId|SteamGameId|STEAM_COMPAT_APP_ID)=[1-9][0-9]*\x00", padded):
+        return True
+    if re.search(rb"\x00(?:HEROIC_APP_NAME|LUTRIS_GAME_UUID)=[^\x00]", padded):
         return True
     return False
 
@@ -665,6 +753,7 @@ def listar_procesos() -> tuple[list[dict], dict]:
     scopes = _scopes_usuario()
     congeladas = _unidades_congeladas()
     pausados_guardados = _pids_pausados_guardados()
+    pids_juego = _pids_juego_activos()
     grupos: dict[str, dict] = {}
 
     for entry in os.scandir("/proc"):
@@ -706,6 +795,9 @@ def listar_procesos() -> tuple[list[dict], dict]:
 
         vram_mb = _leer_vram_proceso(pid)
         gid, nombre = _clasificar_proceso(comm, cmdline, cgroup)
+        protegido = _es_protegido(gid, comm)
+        if not protegido and _proceso_es_juego(pid, cgroup, pids_juego):
+            protegido = True
         if gid not in grupos:
             grupos[gid] = {
                 "id": gid,
@@ -716,11 +808,13 @@ def listar_procesos() -> tuple[list[dict], dict]:
                 "vram_mb": 0,
                 "nice": nice,
                 "pausado": False,
-                "protegido": _es_protegido(gid, comm),
+                "protegido": protegido,
                 "scope": scopes.get(gid, ""),
                 "servicio": "syncthing.service" if gid == "syncthing" else "",
             }
         g = grupos[gid]
+        if protegido:
+            g["protegido"] = True
         g["pids"].append(pid)
         g["num_procesos"] += 1
         g["ram_kb"] += rss_kb
@@ -744,7 +838,7 @@ def listar_procesos() -> tuple[list[dict], dict]:
             if rc != 0 or st != "active":
                 g["servicio"] = ""
         g["recomendado"] = (not g["protegido"]) and (ram_mb >= 250 or g["vram_mb"] >= 50)
-        g["puede_cerrar"] = (not g["protegido"]) and g["id"] != "steamwebhelper"
+        g["puede_cerrar"] = (not g["protegido"]) and g["id"] not in ("steamwebhelper", "syncthing", "easyeffects")
         if g["pausado"]:
             num_pausados += 1
         if g["recomendado"] and not g["pausado"]:
@@ -1035,6 +1129,121 @@ def _energia_script(accion: str) -> None:
         _run_cmd([str(script), accion, "escritorio"], 5.0)
 
 
+def _hay_ventanas_juego() -> bool:
+    return bool(_estado_escritorio().get("juego_ventanas", "").strip())
+
+
+def _nombre_steam_appid(appid: str) -> str:
+    steam_dir = Path.home() / ".local/share/Steam"
+    man = steam_dir / "steamapps" / f"appmanifest_{appid}.acf"
+    if man.is_file():
+        try:
+            st = _analizar_vdf(man.read_text(encoding="utf-8", errors="ignore"))["AppState"]
+            nombre = str(st.get("name", "")).strip()
+            if nombre:
+                return nombre
+        except (OSError, ValueError, KeyError):
+            pass
+    return ""
+
+
+def _nombre_juego_activo() -> str:
+    addrs = {a for a in _estado_escritorio().get("juego_ventanas", "").split(",") if a}
+    if not shutil.which("hyprctl"):
+        return "Juego detectado"
+    rc, out = _run_cmd(["hyprctl", "-j", "clients"], 1.5)
+    if rc != 0 or not out:
+        return "Juego detectado"
+    try:
+        ventanas = json.loads(out)
+    except json.JSONDecodeError:
+        return "Juego detectado"
+    genericos = {"", "gamescope", "wine", "proton", "steam_app_default"}
+    for w in ventanas:
+        addr = str(w.get("address", ""))
+        clase = str(w.get("class", ""))
+        titulo = str(w.get("title", "")).strip()
+        if addrs and addr not in addrs:
+            continue
+        if not addrs and not _CLASE_JUEGO_RE.match(clase):
+            continue
+        m = re.fullmatch(r"steam_app_([1-9][0-9]*)", clase, re.I)
+        if m:
+            nombre_steam = _nombre_steam_appid(m.group(1))
+            if nombre_steam:
+                return nombre_steam
+        if clase.lower() == "org.vinegarhq.sober":
+            return "Roblox (Sober)"
+        if titulo.lower() not in genericos:
+            return titulo
+        if clase:
+            return clase
+    return "Juego detectado"
+
+
+def _apps_cerrables_auto(procesos: list[dict]) -> tuple[list[dict], list[dict], bool]:
+    spotify_sonando = _audio_reproduciendo("spotify")
+    cerrables: list[dict] = []
+    pausables_extra: list[dict] = []
+    for g in procesos:
+        if g["protegido"]:
+            continue
+        if g["id"] == "steamwebhelper" and not g["pausado"] and (g["ram_mb"] >= 200 or g["vram_mb"] >= 50):
+            pausables_extra.append(g)
+            continue
+        if not g.get("puede_cerrar", False):
+            continue
+        if g["id"] in ("syncthing", "easyeffects", "steamwebhelper"):
+            continue
+        if g["id"] == "spotify" and spotify_sonando:
+            continue
+        if g["ram_mb"] >= 80 or g["vram_mb"] >= 20 or g["id"] in GRUPOS_AMIGABLES:
+            cerrables.append(g)
+    return cerrables, pausables_extra, spotify_sonando
+
+
+def _aviso_inicio() -> dict:
+    procesos, _ = listar_procesos()
+    cerrables, pausables_extra, spotify_sonando = _apps_cerrables_auto(procesos)
+    rc_pp, perfil_pp = _run_cmd(["powerprofilesctl", "get"], 1.5)
+    perfil_pp = perfil_pp if rc_pp == 0 and perfil_pp else "n/d"
+    gpu_dev = _gpu_card()
+    gpu_nivel = _leer_texto(gpu_dev / "power_dpm_force_performance_level") if gpu_dev else "n/d"
+    potencia = _leer_kv(Path("/run/juego-potencia.estado"))
+    cargador, _ = _bateria_info()
+    return {
+        "juego_nombre": _nombre_juego_activo(),
+        "energia_perfil": perfil_pp,
+        "gpu_nivel": gpu_nivel or "n/d",
+        "scx_modo": potencia.get("scx_modo", "n/d"),
+        "cargador": cargador,
+        "spotify_sonando": spotify_sonando,
+        "cerrables": [
+            {
+                "id": g["id"],
+                "nombre": g["nombre"],
+                "ram_mb": g["ram_mb"],
+                "vram_mb": g["vram_mb"],
+                "num_procesos": g["num_procesos"],
+            }
+            for g in cerrables
+        ],
+        "pausables_extra": [
+            {
+                "id": g["id"],
+                "nombre": g["nombre"],
+                "ram_mb": g["ram_mb"],
+                "vram_mb": g["vram_mb"],
+            }
+            for g in pausables_extra
+        ],
+        "total_ram_mb": sum(g["ram_mb"] for g in cerrables),
+        "total_vram_mb": sum(g["vram_mb"] for g in cerrables),
+        "extra_ram_mb": sum(g["ram_mb"] for g in pausables_extra),
+        "extra_vram_mb": sum(g["vram_mb"] for g in pausables_extra),
+    }
+
+
 def _parse_kv_args(pares: list[str]) -> dict[str, str]:
     salida: dict[str, str] = {}
     for item in pares:
@@ -1059,6 +1268,9 @@ def main() -> int:
     sub.add_parser("restaurar")
     sub.add_parser("pausar-pesados")
     sub.add_parser("reanudar-todos")
+    sub.add_parser("aviso-inicio")
+    sub.add_parser("cerrar-optimizar")
+    sub.add_parser("optimizar-silencioso")
 
     p_proc = sub.add_parser("proceso")
     p_proc.add_argument("accion", choices=("pausar", "reanudar", "cerrar"))
@@ -1102,8 +1314,59 @@ def main() -> int:
             return 0
 
         if args.cmd == "desactivar":
-            _hypr_juego("no")
+            _hypr_juego("no" if _hay_ventanas_juego() else "automatico")
             print(json.dumps(_estado_completo("Modo Juego desactivado.")))
+            return 0
+
+        if args.cmd == "aviso-inicio":
+            print(json.dumps(_aviso_inicio()))
+            return 0
+
+        if args.cmd == "cerrar-optimizar":
+            procesos, _ = listar_procesos()
+            cerrables, pausables_extra, _ = _apps_cerrables_auto(procesos)
+            cerrados = []
+            ram_lib = 0
+            vram_lib = 0
+            for g in cerrables:
+                ok, _ = _cerrar_grupo(g)
+                if ok:
+                    cerrados.append(g["nombre"])
+                    ram_lib += g["ram_mb"]
+                    vram_lib += g["vram_mb"]
+            pausados = []
+            for g in pausables_extra:
+                ok, _ = _pausar_grupo(g)
+                if ok:
+                    pausados.append(g["nombre"])
+                    ram_lib += g["ram_mb"]
+                    vram_lib += g["vram_mb"]
+            _run_cmd(["powerprofilesctl", "set", "performance"], 2.0)
+            _energia_script("priorizar")
+            msg = f"PC optimizado al máximo: {len(cerrados)} cerradas" + (f", {len(pausados)} pausadas" if pausados else "") + "."
+            print(json.dumps({
+                "cerrados": cerrados,
+                "pausados": pausados,
+                "ram_liberada_mb": ram_lib,
+                "vram_liberada_mb": vram_lib,
+                "mensaje": msg,
+            }))
+            return 0
+
+        if args.cmd == "optimizar-silencioso":
+            procesos, _ = listar_procesos()
+            _, pausables_extra, _ = _apps_cerrables_auto(procesos)
+            pausados = []
+            for g in pausables_extra:
+                ok, _ = _pausar_grupo(g)
+                if ok:
+                    pausados.append(g["nombre"])
+            _energia_script("priorizar")
+            msg = "Modo Juego activo · PC optimizado" + (f" ({', '.join(pausados)} pausado)" if pausados else "") + "."
+            print(json.dumps({
+                "pausados": pausados,
+                "mensaje": msg,
+            }))
             return 0
 
         if args.cmd == "turbo":
@@ -1125,7 +1388,7 @@ def main() -> int:
         if args.cmd == "restaurar":
             _energia_script("descongelar")
             n = _reanudar_todos()
-            _hypr_juego("no")
+            _hypr_juego("no" if _hay_ventanas_juego() else "automatico")
             print(json.dumps(_estado_completo(f"Sistema restaurado ({n} elementos reanudados).")))
             return 0
 

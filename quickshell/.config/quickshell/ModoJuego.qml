@@ -1187,6 +1187,7 @@ Superpuesta {
 
                             Repeater {
                                 model: [
+                                    { clave: "AUTO_AVISO_JUEGO", titulo: "Aviso al abrir juego", desc: "Pregunta si cerrar apps abiertas para optimizar al máximo." },
                                     { clave: "AUTO_CONGELAR_NAVEGADORES", titulo: "Congelar navegadores sin audio", desc: "Pausa Opera GX / Firefox si no reproducen sonido." },
                                     { clave: "AUTO_CONGELAR_SPOTIFY", titulo: "Congelar Spotify en pausa", desc: "Si estás escuchando música, se mantiene activo." },
                                     { clave: "AUTO_CONGELAR_SYNCTHING", titulo: "Congelar Syncthing", desc: "Evita picos de CPU e I/O durante la partida." },

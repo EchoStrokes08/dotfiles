@@ -193,7 +193,7 @@ gpu_fin() {
         return 0
     fi
     local dispositivo previo
-    if read -r dispositivo previo < "$run/juego-energia.gpu" 2>/dev/null; then
+    if [ -r "$run/juego-energia.gpu" ] && read -r dispositivo previo < "$run/juego-energia.gpu"; then
         # Si cambió la numeración del dispositivo no se modifica otra tarjeta.
         if [ "$dispositivo" = "$gpu" ]; then gpu_nivel "$previo"; fi
         rm -f "$run/juego-energia.gpu"
@@ -213,7 +213,7 @@ split_lock_inicio() {
 }
 split_lock_fin() {
     local previo
-    if read -r previo < "$split_lock_estado" 2>/dev/null; then
+    if [ -r "$split_lock_estado" ] && read -r previo < "$split_lock_estado"; then
         if id -nG | grep -qw gamemode && [ -x /usr/lib/gamemode/procsysctl ]; then
             timeout 2 pkexec /usr/lib/gamemode/procsysctl split_lock_mitigate "$previo" >/dev/null 2>&1
         fi
@@ -238,7 +238,7 @@ inhibir_inicio() {
 }
 inhibir_fin() {
     local pid
-    if read -r pid < "$inhibidor" 2>/dev/null && [[ $pid =~ ^[0-9]+$ ]]; then
+    if [ -r "$inhibidor" ] && read -r pid < "$inhibidor" && [[ $pid =~ ^[0-9]+$ ]]; then
         kill "$pid" 2>/dev/null
     fi
     rm -f "$inhibidor"
@@ -331,8 +331,11 @@ preguntar_whatsapp() {  # en segundo plano: el juego arranca sin esperar la resp
 }
 cancelar_pregunta() {
     local pid
-    read -r pid < "$pregunta" 2>/dev/null && [[ $pid =~ ^[0-9]+$ ]] && kill "$pid" 2>/dev/null
+    [ -r "$pregunta" ] && read -r pid < "$pregunta" && [[ $pid =~ ^[0-9]+$ ]] && kill "$pid" 2>/dev/null
     rm -f "$pregunta"
+}
+quickshell_activo() {
+    [ -d "$run/quickshell" ] && command -v qs >/dev/null 2>&1
 }
 descongelar() {
     local u pid
@@ -355,7 +358,12 @@ case "${1:-}" in
     inicio)
         touch "$run/juego-energia.$origen"
         if [ -e "$run/juego-activo" ]; then
-            [ "$origen" = escritorio ] && priorizar_juegos
+            if [ "$origen" = escritorio ]; then
+                priorizar_juegos
+                if quickshell_activo; then
+                    qs ipc call avisoJuego actualizar 9>&- </dev/null >/dev/null 2>&1 &
+                fi
+            fi
             exit 0
         fi
         previo=$(powerprofilesctl get 2>/dev/null)
@@ -369,9 +377,17 @@ case "${1:-}" in
         congelar_syncthing
         congelar_spotify
         congelar_navegadores
-        cancelar_pregunta
-        preguntar_whatsapp 9>&- </dev/null >/dev/null 2>&1 &
-        echo $! > "$pregunta"
+        if quickshell_activo; then
+            if [ "$(leer_kv "$orion_modo_env" AUTO_AVISO_JUEGO || echo 1)" != "0" ]; then
+                qs ipc call avisoJuego mostrar 9>&- </dev/null >/dev/null 2>&1 &
+            else
+                qs ipc call osd mensaje "Modo Juego activo · PC optimizado" f0297 9>&- </dev/null >/dev/null 2>&1 &
+            fi
+        else
+            cancelar_pregunta
+            preguntar_whatsapp 9>&- </dev/null >/dev/null 2>&1 &
+            echo $! > "$pregunta"
+        fi
         easyeffects_bypass 1 ;;
     fin)
         rm -f "$run/juego-energia.$origen"
@@ -386,7 +402,11 @@ case "${1:-}" in
         split_lock_fin
         cancelar_pregunta
         descongelar
-        easyeffects_bypass 2 ;;
+        easyeffects_bypass 2
+        if quickshell_activo; then
+            qs ipc call avisoJuego ocultar 9>&- </dev/null >/dev/null 2>&1 &
+            qs ipc call osd mensaje "Modo Juego desactivado · PC normal" f0297 9>&- </dev/null >/dev/null 2>&1 &
+        fi ;;
     descongelar) descongelar ;;
     priorizar)   priorizar_juegos ;;
     *) echo "uso: $0 inicio|fin|descongelar|priorizar|diagnostico [--resumen]" >&2; exit 2 ;;

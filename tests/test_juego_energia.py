@@ -288,6 +288,29 @@ echo "$*" >> "$REGISTRO"''')
         self.assertEqual(len(resumen.stdout.strip().splitlines()), 1)
         self.assertIn("perfil=balanced", resumen.stdout)
 
+    def test_quickshell_aviso_juego_y_sin_errores_stderr(self):
+        import time
+        (self.runtime / "quickshell").mkdir()
+        qs_log = self.base / "qs.log"
+        self.env["QS_LOG"] = str(qs_log)
+        self.mock("qs", 'echo "$*" >> "$QS_LOG"')
+        r_ini = self.energia("inicio", "escritorio")
+        self.assertEqual(r_ini.returncode, 0)
+        self.assertEqual(r_ini.stderr, "")
+        for _ in range(40):
+            if qs_log.exists() and "avisoJuego mostrar" in qs_log.read_text():
+                break
+            time.sleep(0.05)
+        self.assertIn("ipc call avisoJuego mostrar", qs_log.read_text())
+        r_fin = self.energia("fin", "escritorio")
+        self.assertEqual(r_fin.returncode, 0)
+        self.assertEqual(r_fin.stderr, "")
+        for _ in range(40):
+            if "avisoJuego ocultar" in qs_log.read_text():
+                break
+            time.sleep(0.05)
+        self.assertIn("ipc call avisoJuego ocultar", qs_log.read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

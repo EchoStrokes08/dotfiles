@@ -53,11 +53,16 @@ assert(motor.es_juego('org.vinegarhq.Sober'))
 assert(motor.es_juego('steam_app_728880') and motor.es_juego('steam_app_322170') and motor.es_juego('gamescope'))
 assert(not motor.es_juego('steam') and not motor.es_juego('steam_app_') and not motor.es_juego('xsteam_app_1'))
 assert(not motor.es_juego(nil) and not motor.es_juego('kitty'))
--- Wine, Heroic (Epic/GOG) y emuladores
+-- Wine, Heroic (Epic/GOG), Steam/Lutris y emuladores
 assert(motor.es_juego('Game.EXE') and motor.es_juego('witcher3.exe') and motor.es_juego('steam_app_default'))
+assert(motor.es_juego('gamescope-wl') and motor.es_juego('org.vinegarhq.sober'))
 assert(motor.es_juego('lutris') and motor.es_juego('retroarch') and motor.es_juego('org.prismlauncher.PrismLauncher'))
+assert(motor.es_juego('ryujinx') and motor.es_juego('yuzu') and motor.es_juego('ddnet'))
 assert(not motor.es_juego('.exe') and not motor.es_juego('exe') and not motor.es_juego('heroic'))
 assert(motor.es_juego('heroic', 'OTRA=1\0HEROIC_APP_NAME=Fortnite\0'))
+assert(motor.es_juego('juego', 'SteamGameId=1426210\0'))
+assert(motor.es_juego('juego', 'STEAM_COMPAT_APP_ID=238320\0'))
+assert(motor.es_juego('juego', 'LUTRIS_GAME_UUID=abc-123\0'))
 assert(not motor.es_juego('heroic', 'HEROIC_APP_NAME=\0') and not motor.es_juego('x', 'XHEROIC_APP_NAME=a\0'))
 print(casos .. ' combinaciones de política correctas')
 -- Modo zen: con concentración se atenúan las ventanas inactivas; sin ella (o jugando), no

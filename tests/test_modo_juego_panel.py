@@ -22,13 +22,41 @@ class ModoJuegoBackendTest(unittest.TestCase):
         self.assertEqual(mj._clasificar_proceso("QtWebEngineProc", "/app/zapzap", ""), ("zapzap", "ZapZap (WhatsApp)"))
         self.assertEqual(mj._clasificar_proceso("opera", "opera-gx", ""), ("opera", "Opera GX"))
         self.assertEqual(mj._clasificar_proceso("steamwebhelper", "", ""), ("steamwebhelper", "Steam WebHelper"))
-        for prot in ("Hyprland", "qs", "pipewire", "systemd", "steam", "gamescope", "wineserver"):
+        for prot in ("Hyprland", "qs", "pipewire", "systemd", "steam", "gamescope", "wineserver",
+                     "xdg-desktop-por", "easyeffects", "python3", "sober", "GeometryDash.exe"):
             self.assertTrue(mj._es_protegido(prot.lower(), prot), prot)
         ok, msg = mj._pausar_grupo({"id": "hyprland", "nombre": "Hyprland", "protegido": True, "pids": [1]})
         self.assertFalse(ok)
         self.assertIn("protegido", msg)
         ok2, _ = mj._cerrar_grupo({"id": "steamwebhelper", "nombre": "Steam WebHelper", "protegido": False, "puede_cerrar": False, "pids": [1]})
         self.assertFalse(ok2)
+
+    def test_aviso_inicio_json_y_desactivar_restaura_automatico(self):
+        r = subprocess.run(["python3", str(SCRIPT), "aviso-inicio"], capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        d = json.loads(r.stdout)
+        for clave in ("juego_nombre", "cerrables", "pausables_extra", "total_ram_mb", "total_vram_mb"):
+            self.assertIn(clave, d)
+        ids = {g["id"] for g in d["cerrables"]}
+        for prohibido in ("hyprland", "qs", "xdg-desktop-por", "easyeffects", "python3", "agy", "kitty", "steamwebhelper"):
+            self.assertNotIn(prohibido, ids)
+
+        llamadas = []
+        with patch.object(mj, "_hay_ventanas_juego", return_value=False), \
+             patch.object(mj, "_hypr_juego", side_effect=lambda m: llamadas.append(m)), \
+             patch.object(mj, "_energia_script"), \
+             patch.object(mj, "_reanudar_todos", return_value=0), \
+             patch.object(mj, "_estado_completo", return_value={"ok": True}), \
+             patch("sys.argv", [str(SCRIPT), "desactivar"]):
+            self.assertEqual(mj.main(), 0)
+        with patch.object(mj, "_hay_ventanas_juego", return_value=False), \
+             patch.object(mj, "_hypr_juego", side_effect=lambda m: llamadas.append(m)), \
+             patch.object(mj, "_energia_script"), \
+             patch.object(mj, "_reanudar_todos", return_value=0), \
+             patch.object(mj, "_estado_completo", return_value={"ok": True}), \
+             patch("sys.argv", [str(SCRIPT), "restaurar"]):
+            self.assertEqual(mj.main(), 0)
+        self.assertEqual(llamadas, ["automatico", "automatico"])
 
     def test_prefs_globales_y_validacion(self):
         with tempfile.TemporaryDirectory() as tmp:

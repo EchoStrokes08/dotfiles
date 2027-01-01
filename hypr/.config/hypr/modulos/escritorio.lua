@@ -122,13 +122,24 @@ function M.juego(valor)
     M.sincronizar()
 end
 function M.alternar_juego()
-    M.juego(motor.resolver(e).juego and "no" or "si")
+    if motor.resolver(e).juego then
+        M.juego(e.juego_auto and "no" or "automatico")
+    else
+        M.juego("si")
+    end
 end
 function M.juego_activo() return motor.resolver(e).juego end
 function M.ventanas_cambiaron(excluida)
+    local habia_juegos = #ventanas_juego > 0
     local anteriores = table.concat(ventanas_juego, ",")
+    local cambio = false
     detectar_juegos(excluida)
-    if table.concat(ventanas_juego, ",") ~= anteriores then M.sincronizar() end
+    if habia_juegos and not e.juego_auto and (e.juego == "si" or e.juego == "no") then
+        e.juego = "automatico"
+        e.juego_espacio_manual = nil
+        cambio = true
+    end
+    if table.concat(ventanas_juego, ",") ~= anteriores or cambio then M.sincronizar() end
 end
 leer()
 detectar()

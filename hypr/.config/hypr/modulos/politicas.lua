@@ -9,16 +9,22 @@ local EMULADORES = {
     lutris = true, retroarch = true, rpcs3 = true, pcsx2 = true, ["pcsx2-qt"] = true,
     ["dolphin-emu"] = true, ppsspp = true, ppssppsdl = true, cemu = true,
     prismlauncher = true, ["org.prismlauncher.prismlauncher"] = true,
+    ryujinx = true, yuzu = true, suyu = true, citra = true, azahar = true,
+    duckstation = true, melonds = true, mgba = true, xemu = true,
+    ["osu!"] = true, minecraft = true, ddnet = true,
 }
 function M.es_juego(clase, entorno)
     local c = type(clase) == "string" and clase:lower() or nil
-    return clase == "org.vinegarhq.Sober" or clase == "gamescope"
-        or (c ~= nil and (EMULADORES[c] == true
+    return (c ~= nil and (c == "org.vinegarhq.sober" or c == "gamescope" or c == "gamescope-wl"
+            or EMULADORES[c] == true
             or c:match("^steam_app_%d+$") ~= nil
             or c == "steam_app_default" or c:match("^[^/]+%.exe$") ~= nil))
         or (type(entorno) == "string" and (entorno:find("libgamemodeauto", 1, true) ~= nil
             or ("\0" .. entorno):match("%zSteamAppId=[1-9]%d*%z") ~= nil
-            or ("\0" .. entorno):match("%zHEROIC_APP_NAME=[^%z]") ~= nil))
+            or ("\0" .. entorno):match("%zSteamGameId=[1-9]%d*%z") ~= nil
+            or ("\0" .. entorno):match("%zSTEAM_COMPAT_APP_ID=[1-9]%d*%z") ~= nil
+            or ("\0" .. entorno):match("%zHEROIC_APP_NAME=[^%z]") ~= nil
+            or ("\0" .. entorno):match("%zLUTRIS_GAME_UUID=[^%z]") ~= nil))
 end
 M.base = {
     general = { gaps_in = 6, gaps_out = 10, border_size = 2 },

@@ -51,7 +51,7 @@ hl.window_rule({
 -- Su sombra (hasta ~0.58 sumada a otra capa) queda por debajo de ignore_alpha: sin «marco fantasma».
 hl.layer_rule({
     name         = "quickshell-blur",
-    match        = { namespace = "^quickshell-(barra|osd|notificaciones|centro|audifonos|unidad|descarga|grabacion|ayuda-super)$" },
+    match        = { namespace = "^quickshell-(barra|osd|notificaciones|centro|audifonos|unidad|descarga|grabacion|ayuda-super|aviso-juego)$" },
     blur         = true,
     ignore_alpha = 0.45,
 })
