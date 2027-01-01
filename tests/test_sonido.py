@@ -300,6 +300,128 @@ class AudioEstudioTest(unittest.TestCase):
             self.assertFalse(e["name"].endswith(".monitor"))
             self.assertNotEqual(e["name"], "easyeffects_source")
 
+    def test_move_app_fuera_y_vuelta_easyeffects(self):
+        import tempfile
+        info, sinks, _, sink_inputs, _, _, pw_links = _sample_fixtures()
+        sink_inputs[0]["properties"]["node.name"] = "Opera"
+        sink_inputs[0]["properties"]["object.id"] = 135
+        llamadas = []
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            presets = tmp_path / "output"
+            presets.mkdir()
+            base_file = presets / "Portatil.json"
+            base_content = {"output": {"blocklist": ["buds_pceq."], "plugins_order": []}}
+            base_file.write_text(json.dumps(base_content), encoding="utf-8")
+            rutas_file = tmp_path / "rutas.json"
+            estado_sonido = tmp_path / "sonido"
+            estado_sonido.write_text("Portatil", encoding="utf-8")
+
+            def fake_pactl_json(*args, fallback=None):
+                if args == ("info",):
+                    return info
+                if args == ("list", "sinks"):
+                    return sinks
+                if args == ("list", "sink-inputs"):
+                    return sink_inputs
+                return fallback
+
+            def fake_run(cmd, timeout=4.0):
+                llamadas.append(cmd)
+                if cmd[:2] == ["pw-link", "-l"]:
+                    return 0, pw_links, ""
+                return 0, "", ""
+
+            with patch.object(ae, "PRESETS_DIR", presets), \
+                 patch.object(ae, "RUTAS_STATE", rutas_file), \
+                 patch.object(ae, "ESTADO_SONIDO", estado_sonido), \
+                 patch.object(ae, "_pactl_json", side_effect=fake_pactl_json), \
+                 patch.object(ae, "_run", side_effect=fake_run), \
+                 patch.object(ae, "_sink_actual_de_stream", return_value="bluez_output.AA_BB_CC_DD_EE_FF.1"), \
+                 patch.object(ae.time, "sleep"):
+                res_out = ae.cmd_move_app("out", "100", "bluez_output.AA_BB_CC_DD_EE_FF.1")
+
+            self.assertTrue(res_out["ok"], res_out)
+            # No modifica el preset base
+            self.assertEqual(json.loads(base_file.read_text(encoding="utf-8"))["output"]["blocklist"], ["buds_pceq."])
+            # Genera _orion_rutas.json con la exclusión
+            rt_data = json.loads((presets / "_orion_rutas.json").read_text(encoding="utf-8"))
+            self.assertIn("Opera", rt_data["output"]["blocklist"])
+            self.assertIn("buds_pceq.", rt_data["output"]["blocklist"])
+            self.assertIn(["easyeffects", "-l", "_orion_rutas"], llamadas)
+            self.assertIn(["pw-metadata", "-n", "default", "-d", "135", "target.node"], llamadas)
+            self.assertIn(["pactl", "move-sink-input", "100", "bluez_output.AA_BB_CC_DD_EE_FF.1"], llamadas)
+            self.assertNotIn("_orion_rutas", ae._listar_presets_ee())
+
+            # Verificar que en build_state la ruta fija NO se marca como desalineada
+            sink_inputs_bt = [dict(sink_inputs[0], sink=30)]
+            st_fija = ae.build_state(
+                info={"default_sink_name": "alsa_output.pci-0000_04_00.6.analog-stereo", "default_source_name": ""},
+                sinks=sinks,
+                sources=[],
+                sink_inputs=sink_inputs_bt,
+                source_outputs=[],
+                cards=[],
+                pw_links_raw=pw_links,
+                baterias={},
+                ee_bypass_override=False,
+                ee_running_override=True,
+                rutas_state_override=json.loads(rutas_file.read_text(encoding="utf-8")),
+            )
+            self.assertEqual(st_fija["desalineadas"], 0)
+            self.assertTrue(st_fija["apps_salida"][0]["fijada"])
+            self.assertTrue(any(r["detalle"] == "Ruta fija" for r in st_fija["rutas"]))
+
+            # Mover de vuelta a la salida de EasyEffects restaura preset base y elimina _orion_rutas.json
+            llamadas.clear()
+            with patch.object(ae, "PRESETS_DIR", presets), \
+                 patch.object(ae, "RUTAS_STATE", rutas_file), \
+                 patch.object(ae, "ESTADO_SONIDO", estado_sonido), \
+                 patch.object(ae, "_pactl_json", side_effect=fake_pactl_json), \
+                 patch.object(ae, "_run", side_effect=fake_run), \
+                 patch.object(ae.time, "sleep"):
+                res_back = ae.cmd_move_app("out", "100", "alsa_output.pci-0000_04_00.6.analog-stereo")
+
+            self.assertTrue(res_back["ok"], res_back)
+            self.assertFalse((presets / "_orion_rutas.json").exists())
+            self.assertIn(["easyeffects", "-l", "Portatil"], llamadas)
+            self.assertIn(["pactl", "move-sink-input", "100", "easyeffects_sink"], llamadas)
+
+    def test_move_all_apps_limpia_rutas_fijas(self):
+        import tempfile
+        info, sinks, _, sink_inputs, _, _, pw_links = _sample_fixtures()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            presets = tmp_path / "output"
+            presets.mkdir()
+            (presets / "Portatil.json").write_text(json.dumps({"output": {"blocklist": ["buds_pceq."]}}), encoding="utf-8")
+            (presets / "_orion_rutas.json").write_text("{}", encoding="utf-8")
+            rutas_file = tmp_path / "rutas.json"
+            rutas_file.write_text(json.dumps({"excluidas_ee": ["Opera"], "rutas_app": {"Opera": "bluez_output.AA_BB_CC_DD_EE_FF.1"}}), encoding="utf-8")
+            estado_sonido = tmp_path / "sonido"
+            estado_sonido.write_text("Portatil", encoding="utf-8")
+
+            def fake_pactl_json(*args, fallback=None):
+                if args == ("info",):
+                    return info
+                if args == ("list", "sinks"):
+                    return sinks
+                if args == ("list", "sink-inputs"):
+                    return sink_inputs
+                return fallback
+
+            with patch.object(ae, "PRESETS_DIR", presets), \
+                 patch.object(ae, "RUTAS_STATE", rutas_file), \
+                 patch.object(ae, "ESTADO_SONIDO", estado_sonido), \
+                 patch.object(ae, "_pactl_json", side_effect=fake_pactl_json), \
+                 patch.object(ae, "_run", return_value=(0, pw_links, "")):
+                res = ae.cmd_move_all_apps("alsa_output.pci-0000_04_00.6.analog-stereo")
+
+            self.assertTrue(res["ok"])
+            self.assertEqual(json.loads(rutas_file.read_text(encoding="utf-8")), {"excluidas_ee": [], "rutas_app": {}})
+            self.assertFalse((presets / "_orion_rutas.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

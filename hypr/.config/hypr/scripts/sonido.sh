@@ -27,13 +27,21 @@ en_bocinas() {   # ¿la salida actual son las bocinas internas? (no Bluetooth, n
     ! pactl list sinks 2>/dev/null | awk -v s="$s" '$1=="Name:"{ok=($2==s)} ok && /Active Port:/{print $3}' | grep -qi headphone
 }
 
+cargar_perfil() {   # respeta exclusiones por app creadas desde Estudio de Audio
+    local py="$HOME/.config/hypr/scripts/audio_estudio.py"
+    if [ -f "$py" ]; then
+        python3 "$py" aplicar-perfil-ee "$perfil" >/dev/null 2>&1 && return 0
+    fi
+    easyeffects -l "$perfil" >/dev/null 2>&1 || true
+}
+
 saltar_segun_salida() {   # cierra EasyEffects con audífonos/HDMI (ahorra ~214 MiB RAM) y lo activa en bocinas
     exec 9>"$LOCK"
     flock -w 5 9 || return 0
     if en_bocinas; then
         [ "$perfil" = off ] && return 0
         arrancar
-        easyeffects -l "$perfil" >/dev/null 2>&1 || true
+        cargar_perfil
         easyeffects -b 2 >/dev/null 2>&1 || true
     elif pgrep -x easyeffects >/dev/null; then
         easyeffects -q >/dev/null 2>&1 || true
@@ -46,7 +54,7 @@ case "$1" in
     Portatil|Voz)
         perfil="$1"; echo "$perfil" > "$ESTADO"
         if en_bocinas; then
-            arrancar; easyeffects -l "$perfil" >/dev/null 2>&1; easyeffects -b 2 >/dev/null 2>&1
+            arrancar; cargar_perfil; easyeffects -b 2 >/dev/null 2>&1
         fi
         [ "$1" = Voz ] && avisar "Sonido: perfil voz" || avisar "Sonido: perfil música" ;;
     off)

@@ -1096,6 +1096,20 @@ Superpuesta {
                                 }
                             }
                             Rectangle {
+                                visible: !!appCard.modelData.fijada
+                                height: 18; radius: height / 2
+                                width: lblAppFija.implicitWidth + 12
+                                color: Qt.alpha(Paleta.acento, .16)
+                                border { width: 1; color: Qt.alpha(Paleta.acento, .38) }
+                                Text {
+                                    id: lblAppFija
+                                    anchors.centerIn: parent
+                                    text: "Ruta fija"
+                                    color: Paleta.acento
+                                    font { family: EstiloPanel.fuente; pixelSize: 11; weight: Font.Medium }
+                                }
+                            }
+                            Rectangle {
                                 visible: !!appCard.modelData.via_easyeffects
                                 height: 18; radius: height / 2
                                 width: lblAppEE.implicitWidth + 12

@@ -48,7 +48,9 @@ from pathlib import Path
 PR_SET_PDEATHSIG = 1
 SONIDO_SH = Path.home() / ".config/hypr/scripts/sonido.sh"
 ESTADO_SONIDO = Path.home() / ".local/state/sonido"
+RUTAS_STATE = Path.home() / ".local/state/orion-audio-rutas.json"
 PRESETS_DIR = Path.home() / ".local/share/easyeffects/output"
+RUNTIME_PRESET_NAME = "_orion_rutas"
 
 PERFIL_CODEC_MAP = {
     "a2dp-sink": "LDAC",
@@ -383,8 +385,90 @@ def _listar_presets_ee() -> list[str]:
     presets = []
     if PRESETS_DIR.is_dir():
         for p in sorted(PRESETS_DIR.glob("*.json")):
+            if p.stem == RUNTIME_PRESET_NAME:
+                continue
             presets.append(p.stem)
     return presets or ["Portatil", "Voz"]
+
+
+def _cargar_rutas_state() -> dict:
+    try:
+        data = json.loads(RUTAS_STATE.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            excl = [str(x) for x in data.get("excluidas_ee", []) if x]
+            rutas = {str(k): str(v) for k, v in (data.get("rutas_app") or {}).items() if k and v}
+            return {"excluidas_ee": sorted(set(excl)), "rutas_app": rutas}
+    except (OSError, json.JSONDecodeError):
+        pass
+    return {"excluidas_ee": [], "rutas_app": {}}
+
+
+def _guardar_rutas_state(state: dict) -> None:
+    RUTAS_STATE.parent.mkdir(parents=True, exist_ok=True)
+    limpio = {
+        "excluidas_ee": sorted({str(x) for x in state.get("excluidas_ee", []) if x}),
+        "rutas_app": {str(k): str(v) for k, v in (state.get("rutas_app") or {}).items() if k and v},
+    }
+    RUTAS_STATE.write_text(json.dumps(limpio, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _aplicar_perfil_ee(base_profile: str | None = None, excluidas: list[str] | None = None) -> tuple[bool, str]:
+    """Aplica el perfil EasyEffects combinando la blocklist dinámica sin tocar los JSON base."""
+    perfil = base_profile if base_profile in ("Portatil", "Voz") else _leer_perfil_guardado()
+    if perfil not in ("Portatil", "Voz"):
+        perfil = "Portatil"
+    if excluidas is None:
+        excluidas = _cargar_rutas_state()["excluidas_ee"]
+    excluidas = sorted({str(x) for x in excluidas if x})
+
+    runtime_path = PRESETS_DIR / f"{RUNTIME_PRESET_NAME}.json"
+    if not excluidas:
+        if runtime_path.exists():
+            try:
+                runtime_path.unlink()
+            except OSError:
+                pass
+        rc, _, err = _run(["easyeffects", "-l", perfil], timeout=4.0)
+        return rc == 0, err.strip()
+
+    base_path = PRESETS_DIR / f"{perfil}.json"
+    if not base_path.is_file():
+        return False, f"No existe el perfil base {perfil}"
+    try:
+        data = json.loads(base_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return False, str(exc)
+
+    out_cfg = data.setdefault("output", {})
+    base_bl = [str(x) for x in (out_cfg.get("blocklist") or []) if x]
+    merged = list(dict.fromkeys(base_bl + excluidas))
+    out_cfg["blocklist"] = merged
+
+    try:
+        PRESETS_DIR.mkdir(parents=True, exist_ok=True)
+        runtime_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError as exc:
+        return False, str(exc)
+
+    rc, _, err = _run(["easyeffects", "-l", RUNTIME_PRESET_NAME], timeout=4.0)
+    return rc == 0, err.strip()
+
+
+def _limpiar_metadata_nodo(node_id) -> None:
+    if not node_id:
+        return
+    nid = str(node_id)
+    for key in ("target.node", "target.object"):
+        _run(["pw-metadata", "-n", "default", "-d", nid, key], timeout=1.5)
+
+
+def _sink_actual_de_stream(idx: str) -> str:
+    sinks = _pactl_json("list", "sinks", fallback=[])
+    sink_by_idx = {s.get("index"): s.get("name", "") for s in sinks}
+    for si in _pactl_json("list", "sink-inputs", fallback=[]):
+        if str(si.get("index")) == str(idx):
+            return sink_by_idx.get(si.get("sink"), "")
+    return ""
 
 
 def _ee_bypass_activo() -> bool | None:
@@ -408,11 +492,13 @@ def _construir_rutas(
     ee_targets: list[str],
     apps_salida: list[dict],
     apps_entrada: list[dict],
+    rutas_app: dict[str, str] | None = None,
 ) -> tuple[list[dict], int]:
     """Resume las rutas activas de PipeWire ocultando saltos internos de EasyEffects."""
     rutas: list[dict] = []
     seen: set[tuple[str, str, str]] = set()
     desalineadas = 0
+    rutas_app = rutas_app or {}
 
     def add_ruta(origen: str, destino: str, tipo: str, detalle: str = "") -> None:
         key = (origen, destino, tipo)
@@ -428,7 +514,9 @@ def _construir_rutas(
             add_ruta(app["name"], "EasyEffects", "app", "Con efectos")
         elif sname in sinks_fisicos:
             label = sinks_fisicos[sname]["short_name"]
-            if default_sink and sname != default_sink:
+            if rutas_app.get(app["name"]) == sname:
+                add_ruta(app["name"], label, "app", "Ruta fija")
+            elif default_sink and sname != default_sink:
                 add_ruta(app["name"], label, "desalineado", "Distinta a la salida activa")
                 desalineadas += 1
             else:
@@ -491,6 +579,7 @@ def build_state(
     baterias: dict[str, int] | None = None,
     ee_bypass_override: bool | None = None,
     ee_running_override: bool | None = None,
+    rutas_state_override: dict | None = None,
 ) -> dict:
     """Construye el estado JSON limpio de PipeWire. Acepta datos inyectados para pruebas."""
     info = info if info is not None else _pactl_json("info", fallback={})
@@ -610,6 +699,8 @@ def build_state(
     source_by_idx = {s.get("index"): s.get("name", "") for s in sources}
 
     # Apps de reproducción
+    rutas_state = rutas_state_override if rutas_state_override is not None else _cargar_rutas_state()
+    rutas_app = rutas_state.get("rutas_app") or {}
     apps_salida = []
     for si in sink_inputs:
         if _es_stream_interno(si):
@@ -619,6 +710,7 @@ def build_state(
         sname = sink_by_idx.get(si.get("sink"), "")
         eff = ee_routed_to if (sname == "easyeffects_sink" and ee_routed_to) else sname
         app_name = props.get("application.name") or props.get("node.name") or props.get("media.name") or "Aplicación"
+        fijada = bool(rutas_app.get(app_name) and rutas_app.get(app_name) == eff)
         apps_salida.append({
             "index": si.get("index", -1),
             "name": app_name,
@@ -627,6 +719,7 @@ def build_state(
             "sink_name": sname,
             "effective_sink": eff,
             "via_easyeffects": sname == "easyeffects_sink",
+            "fijada": fijada,
             "volume": vol,
             "mute": bool(si.get("mute", False)),
             "corked": bool(si.get("corked", False)),
@@ -653,7 +746,7 @@ def build_state(
         })
 
     rutas, desalineadas = _construir_rutas(
-        links, salidas_map, entradas_map, default_sink, ee_running, ee_targets, apps_salida, apps_entrada
+        links, salidas_map, entradas_map, default_sink, ee_running, ee_targets, apps_salida, apps_entrada, rutas_app
     )
     if default_sink_es_virtual:
         desalineadas += 1
@@ -837,6 +930,94 @@ def cmd_easyeffects(action: str) -> dict:
     return {"ok": False, "mensaje": "Acción de EasyEffects inválida"}
 
 
+def cmd_move_app(kind: str, idx: str, target: str) -> dict:
+    if kind == "in":
+        rc, _, err = _run(["pactl", "move-source-output", idx, target], timeout=2.5)
+        return {"ok": rc == 0, "mensaje": "Entrada redirigida" if rc == 0 else (err.strip() or "No se pudo mover la entrada")}
+
+    info = _pactl_json("info", fallback={})
+    sinks = _pactl_json("list", "sinks", fallback=[])
+    target_obj = next((s for s in sinks if s.get("name") == target), None)
+    if not target_obj:
+        return {"ok": False, "mensaje": "Salida destino no encontrada"}
+    if _es_sink_virtual(target_obj):
+        return {"ok": False, "mensaje": "Selecciona una salida física"}
+
+    sinks_fisicos = {s.get("name", "") for s in sinks if not _es_sink_virtual(s)}
+    sink_inputs = _pactl_json("list", "sink-inputs", fallback=[])
+    si = next((x for x in sink_inputs if str(x.get("index")) == str(idx)), None)
+    if not si:
+        return {"ok": False, "mensaje": "La aplicación ya no está reproduciendo audio"}
+
+    props = si.get("properties") or {}
+    app_name = props.get("application.name") or props.get("node.name") or props.get("media.name") or ""
+    node_name = props.get("node.name") or ""
+    object_id = props.get("object.id")
+    app_keys = list(dict.fromkeys([k for k in (app_name, node_name) if k]))
+
+    ee_sink_present = any((s.get("name") or "") == "easyeffects_sink" for s in sinks)
+    _, pw_raw, _ = _run(["pw-link", "-l"], timeout=2.0)
+    ee_dest = _ee_destinos(_parse_pw_links(pw_raw), sinks_fisicos) if ee_sink_present else []
+    ee_routed_to = ee_dest[0] if ee_dest else ""
+    def_sink = info.get("default_sink_name") or ""
+
+    state = _cargar_rutas_state()
+    excluidas = set(state["excluidas_ee"])
+    rutas_app = dict(state["rutas_app"])
+    short_target = _limpiar_nombre_salida(target_obj)
+
+    if ee_sink_present and target != ee_routed_to:
+        # Excluir la app de EasyEffects para que no vuelva a capturarla
+        for k in app_keys:
+            excluidas.add(k)
+        if app_name:
+            rutas_app[app_name] = target
+        _guardar_rutas_state({"excluidas_ee": list(excluidas), "rutas_app": rutas_app})
+
+        ok_ee, err_ee = _aplicar_perfil_ee(excluidas=list(excluidas))
+        if not ok_ee:
+            return {"ok": False, "mensaje": err_ee or "No se pudo actualizar la exclusión en EasyEffects"}
+        time.sleep(0.15)
+        _limpiar_metadata_nodo(object_id)
+        rc, _, err = _run(["pactl", "move-sink-input", str(idx), target], timeout=2.5)
+        if rc != 0:
+            return {"ok": False, "mensaje": err.strip() or "No se pudo redirigir la app"}
+        time.sleep(0.18)
+        actual = _sink_actual_de_stream(str(idx))
+        if actual != target:
+            _limpiar_metadata_nodo(object_id)
+            _run(["pactl", "move-sink-input", str(idx), target], timeout=2.5)
+            time.sleep(0.22)
+            actual = _sink_actual_de_stream(str(idx))
+        if actual and actual != target:
+            return {"ok": False, "mensaje": f"EasyEffects retuvo la app en {actual}"}
+        return {"ok": True, "mensaje": f"{app_name or 'App'} → {short_target} (fija)"}
+
+    if ee_sink_present and target == ee_routed_to:
+        for k in app_keys:
+            excluidas.discard(k)
+        if app_name:
+            rutas_app.pop(app_name, None)
+        _guardar_rutas_state({"excluidas_ee": list(excluidas), "rutas_app": rutas_app})
+        _aplicar_perfil_ee(excluidas=list(excluidas))
+        _limpiar_metadata_nodo(object_id)
+        rc, _, err = _run(["pactl", "move-sink-input", str(idx), "easyeffects_sink"], timeout=2.5)
+        if rc != 0:
+            rc, _, err = _run(["pactl", "move-sink-input", str(idx), target], timeout=2.5)
+        return {"ok": rc == 0, "mensaje": f"{app_name or 'App'} → {short_target}" if rc == 0 else (err.strip() or "No se pudo mover la app")}
+
+    # EasyEffects no está activo
+    if target == def_sink:
+        if app_name:
+            rutas_app.pop(app_name, None)
+    elif app_name:
+        rutas_app[app_name] = target
+    _guardar_rutas_state({"excluidas_ee": list(excluidas), "rutas_app": rutas_app})
+    _limpiar_metadata_nodo(object_id)
+    rc, _, err = _run(["pactl", "move-sink-input", str(idx), target], timeout=2.5)
+    return {"ok": rc == 0, "mensaje": f"{app_name or 'App'} → {short_target}" if rc == 0 else (err.strip() or "No se pudo mover la app")}
+
+
 def cmd_sync_routes() -> dict:
     info = _pactl_json("info", fallback={})
     sinks = _pactl_json("list", "sinks", fallback=[])
@@ -857,6 +1038,17 @@ def cmd_sync_routes() -> dict:
             def_sink = elegido
             reparados += 1
 
+    # Limpiar rutas fijas cuyos dispositivos ya no existen
+    state = _cargar_rutas_state()
+    rutas_validas = {k: v for k, v in state["rutas_app"].items() if v in fisicos_names}
+    if len(rutas_validas) != len(state["rutas_app"]):
+        excl_limpias = [x for x in state["excluidas_ee"] if x in rutas_validas]
+        state = {"excluidas_ee": excl_limpias, "rutas_app": rutas_validas}
+        _guardar_rutas_state(state)
+        if any((s.get("name") or "") == "easyeffects_sink" for s in sinks):
+            _aplicar_perfil_ee(excluidas=excl_limpias)
+        reparados += 1
+
     reparados += _alinear_easyeffects(def_sink)
 
     # Confirmar si EasyEffects quedó enlazado al default_sink
@@ -865,10 +1057,22 @@ def cmd_sync_routes() -> dict:
     ee_ok = bool(ee_dest and ee_dest[0] == def_sink)
 
     sink_by_idx = {s.get("index"): s.get("name", "") for s in sinks}
+    rutas_app = state["rutas_app"]
     for si in _pactl_json("list", "sink-inputs", fallback=[]):
         if _es_stream_interno(si):
             continue
+        props = si.get("properties") or {}
+        app_name = props.get("application.name") or props.get("node.name") or ""
         cur = sink_by_idx.get(si.get("sink"), "")
+        destino_fijo = rutas_app.get(app_name)
+        if destino_fijo and destino_fijo in fisicos_names:
+            if cur == destino_fijo:
+                continue
+            _limpiar_metadata_nodo(props.get("object.id"))
+            rc_f, _, _ = _run(["pactl", "move-sink-input", str(si["index"]), destino_fijo], timeout=2.0)
+            if rc_f == 0:
+                reparados += 1
+            continue
         if cur == def_sink:
             continue
         if cur == "easyeffects_sink" and ee_ok:
@@ -885,11 +1089,44 @@ def cmd_move_all_apps(target_sink: str) -> dict:
     sinks = _pactl_json("list", "sinks", fallback=[])
     if not any(s.get("name") == target_sink for s in sinks):
         return {"ok": False, "mensaje": "Salida destino no encontrada"}
+
+    fisicos_names = {s.get("name", "") for s in sinks if not _es_sink_virtual(s)}
+    ee_sink_present = any((s.get("name") or "") == "easyeffects_sink" for s in sinks)
+    _, raw, _ = _run(["pw-link", "-l"], timeout=2.0)
+    ee_dest = _ee_destinos(_parse_pw_links(raw), fisicos_names) if ee_sink_present else []
+    ee_routed_to = ee_dest[0] if ee_dest else ""
+
+    sink_inputs = [si for si in _pactl_json("list", "sink-inputs", fallback=[]) if not _es_stream_interno(si)]
+
+    if ee_sink_present and target_sink == ee_routed_to:
+        _guardar_rutas_state({"excluidas_ee": [], "rutas_app": {}})
+        _aplicar_perfil_ee(excluidas=[])
+        destino_real = "easyeffects_sink"
+    elif ee_sink_present and target_sink != ee_routed_to:
+        excl = []
+        rutas_app = {}
+        for si in sink_inputs:
+            props = si.get("properties") or {}
+            an = props.get("application.name") or props.get("node.name") or ""
+            nn = props.get("node.name") or ""
+            if an:
+                excl.append(an)
+                rutas_app[an] = target_sink
+            if nn and nn != an:
+                excl.append(nn)
+        _guardar_rutas_state({"excluidas_ee": excl, "rutas_app": rutas_app})
+        _aplicar_perfil_ee(excluidas=excl)
+        time.sleep(0.15)
+        destino_real = target_sink
+    else:
+        _guardar_rutas_state({"excluidas_ee": [], "rutas_app": {}})
+        destino_real = target_sink
+
     movidas = 0
-    for si in _pactl_json("list", "sink-inputs", fallback=[]):
-        if _es_stream_interno(si):
-            continue
-        rc, _, _ = _run(["pactl", "move-sink-input", str(si["index"]), target_sink], timeout=2.0)
+    for si in sink_inputs:
+        props = si.get("properties") or {}
+        _limpiar_metadata_nodo(props.get("object.id"))
+        rc, _, _ = _run(["pactl", "move-sink-input", str(si["index"]), destino_real], timeout=2.0)
         if rc == 0:
             movidas += 1
     return {"ok": True, "mensaje": f"{movidas} app(s) movida(s)" if movidas else "No había apps activas para mover"}
@@ -1168,10 +1405,11 @@ def main(argv: list[str]) -> int:
         rc, _, err = _run(["pactl", p_cmd, idx, "toggle"], timeout=2.0)
         return _emit({"ok": rc == 0, "mensaje": "" if rc == 0 else err.strip()})
     if cmd == "move-app" and len(args) >= 3:
-        kind, idx, target = args[0], args[1], args[2]
-        p_cmd = "move-sink-input" if kind == "out" else "move-source-output"
-        rc, _, err = _run(["pactl", p_cmd, idx, target], timeout=2.5)
-        return _emit({"ok": rc == 0, "mensaje": "App redirigida" if rc == 0 else (err.strip() or "No se pudo mover la app")})
+        return _emit(cmd_move_app(args[0], args[1], args[2]))
+    if cmd == "aplicar-perfil-ee":
+        base = args[0] if args else None
+        ok, err = _aplicar_perfil_ee(base_profile=base)
+        return _emit({"ok": ok, "mensaje": err if not ok else "Perfil aplicado"})
     if cmd == "move-all-apps" and args:
         return _emit(cmd_move_all_apps(args[0]))
     if cmd == "easyeffects" and args:
