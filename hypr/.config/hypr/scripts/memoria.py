@@ -27,6 +27,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import subprocess
 import sys
 import time
 import urllib.request
@@ -253,8 +254,47 @@ def fuente_web():
 FUENTES = {"documentos": fuente_documentos, "linea": fuente_linea, "web": fuente_web}
 
 
-def indexar(maximo=None):
+def _ollama_servicio_activo() -> bool:
+    try:
+        r = subprocess.run(
+            ["systemctl", "is-active", "--quiet", "ollama.service"],
+            timeout=1.5,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return r.returncode == 0
+    except FileNotFoundError:
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _juego_activo() -> bool:
+    run_dir = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+    return (run_dir / "juego-activo").exists()
+
+
+def _ram_disponible_mb() -> int:
+    try:
+        for linea in Path("/proc/meminfo").read_text(encoding="utf-8", errors="ignore").splitlines():
+            if linea.startswith("MemAvailable:"):
+                partes = linea.split()
+                if len(partes) >= 2 and partes[1].isdigit():
+                    return int(partes[1]) // 1024
+    except OSError:
+        pass
+    return 999999
+
+
+def indexar(maximo=None, solo_si_activo=False):
     """Incremental: solo trocea y vectoriza lo que cambió. Devuelve un resumen."""
+    if solo_si_activo:
+        if _juego_activo():
+            return {"mensaje": "Modo Juego activo: indexado pospuesto.", "omitido": True}
+        if _ram_disponible_mb() < 3500:
+            return {"mensaje": "RAM libre baja: indexado pospuesto.", "omitido": True}
+        if not _ollama_servicio_activo():
+            return {"mensaje": "Ollama dormido: indexado pospuesto hasta su próximo uso.", "omitido": True}
     DB.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with open(DB.parent / "memoria.lock", "w") as cerrojo:
         try:
@@ -481,9 +521,15 @@ def estado():
 if __name__ == "__main__":
     orden = sys.argv[1] if len(sys.argv) > 1 else "estado"
     if orden == "indexar":
-        maximo = int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[2] == "--max" else None
+        args_idx = sys.argv[2:]
+        solo_si_activo = "--solo-si-activo" in args_idx
+        maximo = None
+        for i, tok in enumerate(args_idx):
+            if tok == "--max" and i + 1 < len(args_idx):
+                maximo = int(args_idx[i + 1])
+                break
         inicio = time.time()
-        r = indexar(maximo)
+        r = indexar(maximo, solo_si_activo=solo_si_activo)
         r["segundos"] = round(time.time() - inicio, 1)
         print(json.dumps(r, ensure_ascii=False))
     elif orden == "buscar":

@@ -111,21 +111,15 @@ fi
 
 # ── 2. Arranque ultrarrápido, reparación mkinitcpio y Ollama ────────────
 paso "2. Arranque ultrarrápido, Ollama y mkinitcpio"
-escribir /etc/systemd/system/ollama.service.d/sin-esperar-red.conf <<'EOF'
-# Ollama escucha en localhost: no necesita retrasar el arranque esperando red.
-# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
-[Unit]
-Wants=
-After=local-fs.target
-EOF
-
-escribir /etc/systemd/system/ollama.service.d/orion-memoria.conf <<'EOF'
-# Mantiene ollama bajo demanda: descarga el modelo de RAM tras 5 min de inactividad.
-# Gestionado desde ~/dotfiles/instalar/optimizar-sistema.sh
-[Service]
-Environment="OLLAMA_KEEP_ALIVE=5m"
-Environment="OLLAMA_FLASH_ATTENTION=1"
-EOF
+if [ -x "$HOME/dotfiles/instalar/ollama-bajo-demanda.sh" ]; then
+    if [ "$SIMULAR" = 1 ]; then
+        "$HOME/dotfiles/instalar/ollama-bajo-demanda.sh" --simular
+    else
+        "$HOME/dotfiles/instalar/ollama-bajo-demanda.sh"
+    fi
+else
+    aviso "No se encontró $HOME/dotfiles/instalar/ollama-bajo-demanda.sh"
+fi
 
 if systemctl is-enabled --quiet NetworkManager-wait-online.service 2>/dev/null; then
     run sudo systemctl disable NetworkManager-wait-online.service && ok "NetworkManager-wait-online.service deshabilitado (~4 s menos)"
@@ -281,8 +275,10 @@ escribir /etc/ananicy.d/99-orion.rules <<'EOF'
 { "name": "opera", "nice": 0 }
 { "name": "firefox", "nice": 0 }
 { "name": "vesktop", "nice": 0 }
+{ "name": "Discord", "nice": 5 }
 { "name": "zapzap", "nice": 5 }
 { "name": "QtWebEngineProc", "nice": 5 }
+{ "name": "QtWebEngineProcess", "nice": 5 }
 { "name": "spotify", "nice": 0 }
 { "name": "electron", "nice": 0 }
 { "name": "kdeconnectd", "nice": 0 }
@@ -455,7 +451,7 @@ EOF
 if [ -f /etc/default/earlyoom ] && ! grep -q '|opera' /etc/default/earlyoom; then
     escribir /etc/default/earlyoom <<'EOF'
 # earlyoom: si la RAM y la swap (zram) se acaban, cierra UN proceso antes de que el equipo se congele.
-EARLYOOM_ARGS="-m 5 -s 10 -r 3600 -n --avoid (^|/)(init|systemd|sddm|Hyprland|Xwayland|qs|kitty|zsh|pipewire|pipewire-pulse|wireplumber|hypridle|dbus-daemon|dbus-broker)$ --prefer (^|/)(Isolated.Web.Co|Web.Content|QtWebEngineProc|electron|code-oss|vesktop|zapzap|java|opera)$"
+EARLYOOM_ARGS="-m 5 -s 10 -r 3600 -n --avoid (^|/)(init|systemd|sddm|Hyprland|Xwayland|qs|kitty|zsh|pipewire|pipewire-pulse|wireplumber|hypridle|dbus-daemon|dbus-broker)$ --prefer (^|/)(Isolated.Web.Co|Web.Content|QtWebEngineProc|electron|code-oss|vesktop|Discord|zapzap|java|opera)$"
 EOF
     run sudo systemctl restart earlyoom.service 2>/dev/null || true
 fi

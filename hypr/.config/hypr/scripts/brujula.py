@@ -953,7 +953,7 @@ def vigilar():
             if indice.exists():   # primero el índice de palabras; luego la memoria por significado (más lenta)
                 orden = shlex.join(["nice", "-n", "19", "ionice", "-c", "3", sys.executable, "-I", str(indice)])
                 if memoria.exists():
-                    orden += " && " + shlex.join(["nice", "-n", "19", "ionice", "-c", "3", sys.executable, str(memoria), "indexar"])
+                    orden += " && " + shlex.join(["nice", "-n", "19", "ionice", "-c", "3", sys.executable, str(memoria), "indexar", "--solo-si-activo"])
                 lanzar(["sh", "-c", orden])
             proximo_indice = ahora + 1800
         if ahora >= proxima_limpieza:

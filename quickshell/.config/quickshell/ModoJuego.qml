@@ -21,9 +21,14 @@ Superpuesta {
     property string error: ""
     property string filtroJuego: ""
     property string juegoSelId: ""
-    property string filtroProc: "recomendados"   // recomendados | todos | pausados
+    property string filtroProc: "cerrables"      // cerrables | recomendados | pausados | todos
+    property string filtroProcTexto: ""
     property string ordenProc: "ram"             // ram | vram | nombre
     property string confirmarCerrar: ""
+    property string confirmarForzar: ""
+    property bool confirmarCerrarPesados: false
+    property bool confirmarLote: false
+    property var seleccionProc: ({})
     property bool cargando: false
 
     readonly property bool ocupado: accion.running
@@ -55,15 +60,38 @@ Superpuesta {
     }
     readonly property var procesosFiltrados: {
         const base = (datos.procesos ?? []).slice();
+        const q = filtroProcTexto.trim().toLowerCase();
         let out = base;
-        if (filtroProc === "recomendados") out = base.filter(p => p.recomendado || p.pausado);
-        else if (filtroProc === "pausados") out = base.filter(p => p.pausado);
+        if (filtroProc === "cerrables") out = base.filter(p => p.puede_cerrar === true || p.pausado === true);
+        else if (filtroProc === "recomendados") out = base.filter(p => p.recomendado === true || p.pausado === true);
+        else if (filtroProc === "pausados") out = base.filter(p => p.pausado === true);
+        if (q) {
+            out = out.filter(p => (p.nombre ?? "").toLowerCase().includes(q)
+                || (p.id ?? "").toLowerCase().includes(q)
+                || (p.flatpak_id ?? "").toLowerCase().includes(q));
+        }
         out.sort((a, b) => {
             if (ordenProc === "vram") return (b.vram_mb - a.vram_mb) || (b.ram_mb - a.ram_mb);
             if (ordenProc === "nombre") return (a.nombre ?? "").localeCompare(b.nombre ?? "");
             return (b.ram_mb - a.ram_mb) || (b.vram_mb - a.vram_mb);
         });
         return out;
+    }
+    readonly property var resumenSeleccion: {
+        const sel = seleccionProc ?? ({});
+        const lista = datos.procesos ?? [];
+        let count = 0;
+        let ram_mb = 0;
+        let vram_mb = 0;
+        for (let i = 0; i < lista.length; i++) {
+            const p = lista[i];
+            if (sel[p.id] && p.puede_cerrar === true) {
+                count++;
+                ram_mb += Number(p.ram_mb ?? 0);
+                vram_mb += Number(p.vram_mb ?? 0);
+            }
+        }
+        return { count: count, ram_mb: ram_mb, vram_mb: vram_mb };
     }
 
     // Opciones del configurador por juego
@@ -130,10 +158,50 @@ Superpuesta {
         lector.running = true;
     }
 
+    function limpiarConfirmaciones() {
+        confirmarCerrar = "";
+        confirmarForzar = "";
+        confirmarCerrarPesados = false;
+        confirmarLote = false;
+    }
+
+    function toggleSelProc(id) {
+        const copia = Object.assign({}, seleccionProc ?? ({}));
+        if (copia[id]) delete copia[id];
+        else copia[id] = true;
+        seleccionProc = copia;
+        confirmarLote = false;
+    }
+
+    function limpiarSelProc() {
+        seleccionProc = ({});
+        confirmarLote = false;
+    }
+
+    function idsSeleccionados() {
+        const sel = seleccionProc ?? ({});
+        const lista = datos.procesos ?? [];
+        const out = [];
+        for (let i = 0; i < lista.length; i++) {
+            const p = lista[i];
+            if (sel[p.id] && p.puede_cerrar === true) out.push(p.id);
+        }
+        return out;
+    }
+
     function ejecutar(args) {
         if (accion.running) return;
         error = "";
-        confirmarCerrar = "";
+        limpiarConfirmaciones();
+        if (args[0] === "cerrar-lote" || args[0] === "cerrar-pesados") {
+            seleccionProc = ({});
+        } else if (args[0] === "proceso" && (args[1] === "cerrar" || args[1] === "forzar")) {
+            const copia = Object.assign({}, seleccionProc ?? ({}));
+            if (copia[args[2]]) {
+                delete copia[args[2]];
+                seleccionProc = copia;
+            }
+        }
         accion.command = ["python3", script, ...args];
         accion.running = true;
     }
@@ -154,13 +222,20 @@ Superpuesta {
 
     onAbriendose: {
         error = "";
-        confirmarCerrar = "";
+        limpiarConfirmaciones();
         refrescar();
         Qt.callLater(() => contenidoPrincipal.forceActiveFocus());
     }
+    onAbiertoChanged: {
+        if (!abierto) {
+            lector.running = false;
+            limpiarConfirmaciones();
+            seleccionProc = ({});
+        }
+    }
     onJuegoSelIdChanged: sincronizarEditor()
     onPaginaChanged: {
-        confirmarCerrar = "";
+        limpiarConfirmaciones();
         if (abierto) entradaPagina.restart();
     }
     onDatosChanged: {
@@ -239,7 +314,11 @@ Superpuesta {
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape) {
                 event.accepted = true;
-                mj.abierto = false;
+                if (mj.confirmarCerrar || mj.confirmarForzar || mj.confirmarCerrarPesados || mj.confirmarLote) {
+                    mj.limpiarConfirmaciones();
+                } else {
+                    mj.abierto = false;
+                }
                 return;
             }
             if ((event.modifiers & Qt.ControlModifier) && !event.isAutoRepeat) {
@@ -248,6 +327,7 @@ Superpuesta {
                 else if (event.key === Qt.Key_3) { mj.pagina = 2; event.accepted = true; }
                 else if (event.key === Qt.Key_4) { mj.pagina = 3; event.accepted = true; }
                 else if (event.key === Qt.Key_T) { mj.ejecutar(["turbo"]); event.accepted = true; }
+                else if (event.key === Qt.Key_R) { mj.refrescar(); event.accepted = true; }
             }
         }
 
@@ -975,27 +1055,33 @@ Superpuesta {
             ColumnLayout {
                 anchors.fill: parent
                 visible: mj.pagina === 2
-                spacing: EstiloPanel.e3
+                spacing: EstiloPanel.e2
 
                 TarjetaPanel {
+                    id: tarjetaProcResumen
                     Layout.fillWidth: true
                     acento: Paleta.aviso
                     relleno: EstiloPanel.e3
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: EstiloPanel.e3
+                        spacing: EstiloPanel.e2
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
                             Text {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                                 text: "Memoria recuperable: " + mj.fmtMb(mj.resumenProc.recuperable_ram_mb)
                                     + " RAM · " + mj.fmtMb(mj.resumenProc.recuperable_vram_mb) + " VRAM"
                                 color: Paleta.texto
                                 font { family: Paleta.mono; pixelSize: 13; bold: true }
                             }
                             Text {
-                                text: (mj.resumenProc.num_recomendados ?? 0) + " apps pesadas seguras · "
-                                    + (mj.resumenProc.num_pausados ?? 0) + " pausadas actualmente"
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: (mj.resumenProc.num_cerrables ?? 0) + " cerrables · "
+                                    + (mj.resumenProc.num_recomendados ?? 0) + " pesados · "
+                                    + (mj.resumenProc.num_pausados ?? 0) + " pausadas"
                                 color: EstiloPanel.tenue
                                 font { family: EstiloPanel.fuente; pixelSize: 11 }
                             }
@@ -1008,9 +1094,24 @@ Superpuesta {
                             onClicked: mj.ejecutar(["pausar-pesados"])
                         }
                         BotonCompacto {
-                            text: "Reanudar todos"
+                            text: mj.confirmarCerrarPesados ? "Confirmar cierre" : "Cerrar pesados"
+                            acento: Paleta.peligro
+                            confirmando: mj.confirmarCerrarPesados
+                            enabled: !mj.ocupado && (mj.resumenProc.num_recomendados ?? 0) > 0
+                            onClicked: {
+                                if (!mj.confirmarCerrarPesados) {
+                                    mj.limpiarConfirmaciones();
+                                    mj.confirmarCerrarPesados = true;
+                                } else {
+                                    mj.ejecutar(["cerrar-pesados"]);
+                                }
+                            }
+                        }
+                        BotonCompacto {
+                            text: "Reanudar"
                             acento: Paleta.exito
-                            enabled: !mj.ocupado && (mj.resumenProc.num_pausados ?? 0) > 0
+                            visible: (mj.resumenProc.num_pausados ?? 0) > 0
+                            enabled: !mj.ocupado
                             onClicked: mj.ejecutar(["reanudar-todos"])
                         }
                     }
@@ -1019,17 +1120,87 @@ Superpuesta {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: EstiloPanel.e2
-                    BotonCompacto { text: "Recomendados"; destacado: mj.filtroProc === "recomendados"; onClicked: mj.filtroProc = "recomendados" }
-                    BotonCompacto { text: "Todos"; destacado: mj.filtroProc === "todos"; onClicked: mj.filtroProc = "todos" }
-                    BotonCompacto { text: "Pausados"; destacado: mj.filtroProc === "pausados"; onClicked: mj.filtroProc = "pausados" }
-                    Item { Layout.fillWidth: true }
+                    CampoPanel {
+                        id: campoFiltroProc
+                        Layout.fillWidth: true
+                        text: mj.filtroProcTexto
+                        placeholderText: "Filtrar procesos o apps (ej. zapzap, discord)…"
+                        onTextChanged: mj.filtroProcTexto = text
+                    }
                     Etiqueta { text: "ORDEN" }
                     BotonCompacto { text: "RAM"; destacado: mj.ordenProc === "ram"; onClicked: mj.ordenProc = "ram" }
                     BotonCompacto { text: "VRAM"; destacado: mj.ordenProc === "vram"; onClicked: mj.ordenProc = "vram" }
                     BotonCompacto { text: "Nombre"; destacado: mj.ordenProc === "nombre"; onClicked: mj.ordenProc = "nombre" }
                 }
 
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: EstiloPanel.e2
+                    BotonCompacto { text: "Cerrables"; destacado: mj.filtroProc === "cerrables"; acento: Paleta.acento; onClicked: mj.filtroProc = "cerrables" }
+                    BotonCompacto { text: "Pesados"; destacado: mj.filtroProc === "recomendados"; acento: Paleta.aviso; onClicked: mj.filtroProc = "recomendados" }
+                    BotonCompacto { text: "Pausados"; destacado: mj.filtroProc === "pausados"; acento: Paleta.acento2; onClicked: mj.filtroProc = "pausados" }
+                    BotonCompacto { text: "Todos"; destacado: mj.filtroProc === "todos"; onClicked: mj.filtroProc = "todos" }
+                    Item { Layout.fillWidth: true }
+                    Rectangle {
+                        radius: height / 2
+                        implicitHeight: 24
+                        implicitWidth: cntProcTxt.implicitWidth + 16
+                        color: EstiloPanel.relleno
+                        border { width: 1; color: EstiloPanel.borde }
+                        Text {
+                            id: cntProcTxt
+                            anchors.centerIn: parent
+                            text: mj.procesosFiltrados.length + " visibles"
+                            color: EstiloPanel.tenue
+                            font { family: Paleta.mono; pixelSize: 11 }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    visible: mj.resumenSeleccion.count > 0
+                    Layout.fillWidth: true
+                    implicitHeight: 40
+                    radius: EstiloPanel.rControl
+                    color: Qt.alpha(Paleta.acento2, 0.14)
+                    border { width: 1; color: Qt.alpha(Paleta.acento2, 0.42) }
+                    RowLayout {
+                        anchors { fill: parent; leftMargin: EstiloPanel.e3; rightMargin: EstiloPanel.e2 }
+                        spacing: EstiloPanel.e2
+                        Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: mj.resumenSeleccion.count + " seleccionadas · ~"
+                                + mj.fmtMb(mj.resumenSeleccion.ram_mb) + " RAM / "
+                                + mj.fmtMb(mj.resumenSeleccion.vram_mb) + " VRAM"
+                            color: Paleta.texto
+                            font { family: Paleta.mono; pixelSize: 12; weight: Font.Medium }
+                        }
+                        BotonCompacto {
+                            text: mj.confirmarLote ? "Confirmar lote" : "Cerrar selección"
+                            acento: Paleta.peligro
+                            destacado: true
+                            confirmando: mj.confirmarLote
+                            enabled: !mj.ocupado
+                            onClicked: {
+                                if (!mj.confirmarLote) {
+                                    mj.limpiarConfirmaciones();
+                                    mj.confirmarLote = true;
+                                } else {
+                                    const ids = mj.idsSeleccionados();
+                                    if (ids.length > 0) mj.ejecutar(["cerrar-lote", ...ids]);
+                                }
+                            }
+                        }
+                        BotonCompacto {
+                            text: "Limpiar"
+                            onClicked: mj.limpiarSelProc()
+                        }
+                    }
+                }
+
                 ListView {
+                    visible: mj.procesosFiltrados.length > 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
@@ -1040,29 +1211,68 @@ Superpuesta {
                     delegate: Rectangle {
                         id: filaProc
                         required property var modelData
+                        readonly property bool marcada: !!(mj.seleccionProc && mj.seleccionProc[modelData.id])
+                        readonly property bool esManual: modelData.solo_manual === true
+                        readonly property bool esJuego: modelData.es_juego === true
                         width: ListView.view.width
                         implicitHeight: 64
                         radius: EstiloPanel.rControl
-                        color: modelData.pausado ? Qt.alpha(Paleta.acento2, 0.12)
+                        color: filaProc.marcada ? Qt.alpha(Paleta.acento2, 0.16)
+                            : modelData.pausado ? Qt.alpha(Paleta.acento2, 0.12)
                             : modelData.recomendado ? Qt.alpha(Paleta.aviso, 0.08)
                             : EstiloPanel.relleno
                         border {
                             width: 1
-                            color: modelData.pausado ? Qt.alpha(Paleta.acento2, 0.40)
+                            color: filaProc.marcada ? Qt.alpha(Paleta.acento2, 0.55)
+                                : modelData.pausado ? Qt.alpha(Paleta.acento2, 0.40)
                                 : modelData.recomendado ? Qt.alpha(Paleta.aviso, 0.30)
                                 : EstiloPanel.borde
                         }
+                        Behavior on color { ColorAnimation { duration: EstiloPanel.rapido } }
 
                         RowLayout {
                             anchors { fill: parent; leftMargin: EstiloPanel.e3; rightMargin: EstiloPanel.e3 }
-                            spacing: EstiloPanel.e3
+                            spacing: EstiloPanel.e2
+
+                            Rectangle {
+                                visible: filaProc.modelData.puede_cerrar === true
+                                Layout.preferredWidth: 20
+                                Layout.preferredHeight: 20
+                                radius: EstiloPanel.rPunto
+                                color: filaProc.marcada ? Paleta.acento2
+                                    : chkMa.containsMouse ? EstiloPanel.rellenoActivo
+                                    : EstiloPanel.superficie
+                                border {
+                                    width: 1
+                                    color: filaProc.marcada ? Paleta.acento2
+                                        : chkMa.containsMouse ? EstiloPanel.bordeFuerte
+                                        : EstiloPanel.borde
+                                }
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: filaProc.marcada
+                                    text: String.fromCodePoint(0xF012C)
+                                    color: Paleta.fondo
+                                    font { family: Paleta.mono; pixelSize: 12; bold: true }
+                                }
+                                MouseArea {
+                                    id: chkMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: mj.toggleSelProc(filaProc.modelData.id)
+                                }
+                            }
 
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: EstiloPanel.e1
                                 RowLayout {
+                                    Layout.fillWidth: true
                                     spacing: EstiloPanel.e2
                                     Text {
+                                        Layout.maximumWidth: 220
+                                        elide: Text.ElideRight
                                         text: filaProc.modelData.nombre
                                         color: Paleta.texto
                                         font { family: EstiloPanel.fuente; pixelSize: 13; weight: Font.DemiBold }
@@ -1073,29 +1283,54 @@ Superpuesta {
                                         font { family: Paleta.mono; pixelSize: 11 }
                                     }
                                     Rectangle {
-                                        visible: filaProc.modelData.pausado || filaProc.modelData.protegido || filaProc.modelData.recomendado
+                                        visible: filaProc.modelData.pausado
+                                            || filaProc.esJuego
+                                            || filaProc.modelData.protegido
+                                            || filaProc.modelData.recomendado
+                                            || filaProc.esManual
                                         radius: EstiloPanel.rChip
                                         implicitHeight: 20
                                         implicitWidth: badgeTxt.implicitWidth + 12
                                         color: filaProc.modelData.pausado ? Qt.alpha(Paleta.acento2, 0.22)
+                                            : filaProc.esJuego ? Qt.alpha(Paleta.exito, 0.18)
                                             : filaProc.modelData.protegido ? EstiloPanel.rellenoActivo
-                                            : Qt.alpha(Paleta.aviso, 0.22)
+                                            : filaProc.modelData.recomendado ? Qt.alpha(Paleta.aviso, 0.22)
+                                            : Qt.alpha(Paleta.acento, 0.18)
                                         Text {
                                             id: badgeTxt
                                             anchors.centerIn: parent
                                             text: filaProc.modelData.pausado ? "Pausado"
+                                                : filaProc.esJuego ? "Juego"
                                                 : filaProc.modelData.protegido ? "Protegido"
-                                                : "Alto consumo"
+                                                : filaProc.modelData.recomendado ? "Alto consumo"
+                                                : "Manual"
                                             color: filaProc.modelData.pausado ? Paleta.acento2
+                                                : filaProc.esJuego ? Paleta.exito
                                                 : filaProc.modelData.protegido ? EstiloPanel.tenue
-                                                : Paleta.aviso
+                                                : filaProc.modelData.recomendado ? Paleta.aviso
+                                                : Paleta.acento
+                                            font { family: EstiloPanel.fuente; pixelSize: 11 }
+                                        }
+                                    }
+                                    Rectangle {
+                                        visible: (filaProc.modelData.flatpak_id ?? "") !== ""
+                                        radius: EstiloPanel.rChip
+                                        implicitHeight: 20
+                                        implicitWidth: fpTxt.implicitWidth + 12
+                                        color: EstiloPanel.rellenoActivo
+                                        border { width: 1; color: EstiloPanel.borde }
+                                        Text {
+                                            id: fpTxt
+                                            anchors.centerIn: parent
+                                            text: "Flatpak"
+                                            color: EstiloPanel.tenue
                                             font { family: EstiloPanel.fuente; pixelSize: 11 }
                                         }
                                     }
                                 }
                                 Rectangle {
                                     Layout.fillWidth: true
-                                    Layout.maximumWidth: 340
+                                    Layout.maximumWidth: 320
                                     implicitHeight: 4
                                     radius: height / 2
                                     color: EstiloPanel.rellenoActivo
@@ -1103,13 +1338,15 @@ Superpuesta {
                                         height: parent.height
                                         width: Math.max(4, parent.width * Math.min(1, (filaProc.modelData.ram_mb ?? 0) / Math.max(1024, mj.ram.total_mb ?? 13312)))
                                         radius: height / 2
-                                        color: filaProc.modelData.recomendado ? Paleta.aviso : Paleta.acento2
+                                        color: filaProc.esJuego ? Paleta.exito
+                                            : filaProc.modelData.recomendado ? Paleta.aviso
+                                            : Paleta.acento2
                                     }
                                 }
                             }
 
                             ColumnLayout {
-                                Layout.preferredWidth: 112
+                                Layout.preferredWidth: 104
                                 spacing: 0
                                 Text {
                                     Layout.alignment: Qt.AlignRight
@@ -1126,7 +1363,7 @@ Superpuesta {
                             }
 
                             RowLayout {
-                                spacing: EstiloPanel.e2
+                                spacing: EstiloPanel.e1
                                 BotonCompacto {
                                     visible: filaProc.modelData.pausado || !filaProc.modelData.protegido
                                     text: filaProc.modelData.pausado ? "Reanudar" : "Pausar"
@@ -1142,11 +1379,73 @@ Superpuesta {
                                     enabled: !mj.ocupado
                                     onClicked: {
                                         if (mj.confirmarCerrar !== filaProc.modelData.id) {
+                                            mj.limpiarConfirmaciones();
                                             mj.confirmarCerrar = filaProc.modelData.id;
                                         } else {
                                             mj.ejecutar(["proceso", "cerrar", filaProc.modelData.id]);
                                         }
                                     }
+                                }
+                                BotonCompacto {
+                                    visible: filaProc.modelData.puede_cerrar === true
+                                    text: mj.confirmarForzar === filaProc.modelData.id ? "Confirmar" : "Forzar"
+                                    acento: Paleta.peligro
+                                    confirmando: mj.confirmarForzar === filaProc.modelData.id
+                                    enabled: !mj.ocupado
+                                    onClicked: {
+                                        if (mj.confirmarForzar !== filaProc.modelData.id) {
+                                            mj.limpiarConfirmaciones();
+                                            mj.confirmarForzar = filaProc.modelData.id;
+                                        } else {
+                                            mj.ejecutar(["proceso", "forzar", filaProc.modelData.id]);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                TarjetaPanel {
+                    id: tarjetaProcVacio
+                    visible: mj.procesosFiltrados.length === 0
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    acento: Paleta.acento2
+                    relleno: EstiloPanel.e4
+                    ColumnLayout {
+                        Layout.alignment: Qt.AlignCenter
+                        spacing: EstiloPanel.e2
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: String.fromCodePoint(0xF035B)
+                            color: EstiloPanel.tenue
+                            font { family: Paleta.mono; pixelSize: 26 }
+                        }
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: mj.filtroProcTexto.trim()
+                                ? "Sin coincidencias para \"" + mj.filtroProcTexto.trim() + "\""
+                                : "No hay procesos en este filtro"
+                            color: Paleta.texto
+                            font { family: EstiloPanel.fuente; pixelSize: 13; weight: Font.Medium }
+                        }
+                        RowLayout {
+                            Layout.alignment: Qt.AlignHCenter
+                            spacing: EstiloPanel.e2
+                            BotonCompacto {
+                                visible: mj.filtroProcTexto.trim() !== ""
+                                text: "Limpiar filtro"
+                                onClicked: campoFiltroProc.text = ""
+                            }
+                            BotonCompacto {
+                                visible: mj.filtroProc !== "todos"
+                                text: "Ver todos"
+                                destacado: true
+                                acento: Paleta.acento2
+                                onClicked: {
+                                    mj.filtroProc = "todos";
+                                    campoFiltroProc.text = "";
                                 }
                             }
                         }

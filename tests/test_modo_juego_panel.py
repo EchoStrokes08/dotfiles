@@ -139,6 +139,160 @@ class ModoJuegoBackendTest(unittest.TestCase):
         for clave in ("modo_juego", "energia", "hardware", "salud", "procesos", "resumen_procesos", "juegos", "prefs"):
             self.assertIn(clave, d)
 
+    def test_zapzap_y_flatpak_no_se_contaminan_por_bwrap_ni_python(self):
+        self.assertFalse(mj._es_protegido("zapzap", "bwrap"))
+        self.assertFalse(mj._es_protegido("zapzap", "python"))
+        self.assertFalse(mj._es_protegido("zapzap", "python3"))
+        self.assertFalse(mj._es_protegido("zapzap", "flatpak"))
+        self.assertFalse(mj._es_protegido("zapzap", "xdg-dbus-proxy"))
+        self.assertFalse(mj._es_protegido("flatpak:org.telegram.desktop", "bwrap"))
+        self.assertFalse(mj._es_protegido("flatpak:org.telegram.desktop", "python3"))
+        self.assertTrue(mj._es_protegido("bwrap", "bwrap"))
+        self.assertTrue(mj._es_protegido("python3", "python3"))
+        self.assertTrue(mj._es_protegido("python", "python"))
+        self.assertTrue(mj._es_protegido("flatpak", "flatpak"))
+        self.assertTrue(mj._es_protegido("hyprland", "bwrap"))
+        self.assertEqual(
+            mj._clasificar_proceso("bwrap", "bwrap --args 77 -- zapzap", "0::/user.slice/app-flatpak-com.rtosta.zapzap-123.scope"),
+            ("zapzap", "ZapZap (WhatsApp)"),
+        )
+        self.assertEqual(
+            mj._clasificar_proceso("Telegram", "", "0::/user.slice/app-flatpak-org.telegram.desktop-456.scope"),
+            ("telegram", "Telegram"),
+        )
+        self.assertEqual(
+            mj._clasificar_proceso("app-bin", "", "0::/user.slice/app-flatpak-io.github.example_app-789.scope"),
+            ("flatpak:io.github.example_app", "Example App"),
+        )
+
+    def test_scopes_multiples_flatpak_y_cierre_forzado(self):
+        salida_units = "\n".join([
+            "app-flatpak-com.rtosta.zapzap-111.scope loaded active running zapzap",
+            "app-flatpak-com.rtosta.zapzap-222.scope loaded active running webengine",
+            "app-flatpak-com.spotify.Client-333.scope loaded active running spotify",
+            "app-flatpak-org.vinegarhq.Sober-444.scope loaded active running sober",
+            "app-discord-555.scope loaded active running discord",
+        ])
+        with patch.object(mj, "_run_cmd", return_value=(0, salida_units)):
+            scopes = mj._scopes_usuario()
+        self.assertEqual(scopes["zapzap"], [
+            "app-flatpak-com.rtosta.zapzap-111.scope",
+            "app-flatpak-com.rtosta.zapzap-222.scope",
+        ])
+        self.assertEqual(scopes["spotify"], ["app-flatpak-com.spotify.Client-333.scope"])
+        self.assertEqual(scopes["vesktop"], ["app-discord-555.scope"])
+        self.assertNotIn("flatpak:org.vinegarhq.sober", scopes)
+
+        grupo = {
+            "id": "zapzap",
+            "nombre": "ZapZap (WhatsApp)",
+            "protegido": False,
+            "puede_cerrar": True,
+            "pausado": False,
+            "pids": [1010, 1020],
+            "scopes": [
+                "app-flatpak-com.rtosta.zapzap-111.scope",
+                "app-flatpak-com.rtosta.zapzap-222.scope",
+            ],
+            "scope": "app-flatpak-com.rtosta.zapzap-111.scope",
+            "servicio": "",
+            "flatpak_id": "com.rtosta.zapzap",
+        }
+        cmds = []
+        seniales = []
+
+        def fake_run(cmd, timeout=3.0):
+            cmds.append(cmd)
+            return 0, ""
+
+        with patch.object(mj, "_run_cmd", side_effect=fake_run), \
+             patch.object(mj.os, "kill", side_effect=lambda pid, sig: seniales.append((pid, sig))), \
+             patch.object(mj, "_esperar_salida", side_effect=[[1010], []]), \
+             patch.object(mj.shutil, "which", return_value="/usr/bin/flatpak"):
+            ok, msg = mj._cerrar_grupo(grupo, forzar=True)
+
+        self.assertTrue(ok)
+        self.assertIn("forzado", msg)
+        self.assertIn(["systemctl", "--user", "stop", "app-flatpak-com.rtosta.zapzap-111.scope"], cmds)
+        self.assertIn(["systemctl", "--user", "stop", "app-flatpak-com.rtosta.zapzap-222.scope"], cmds)
+        self.assertIn(["flatpak", "kill", "com.rtosta.zapzap"], cmds)
+        self.assertIn((1010, mj.signal.SIGKILL), seniales)
+        self.assertIn((1020, mj.signal.SIGKILL), seniales)
+
+    def test_solo_manual_excluido_de_auto_pero_cerrable_manualmente(self):
+        procesos = [
+            {
+                "id": "kitty", "nombre": "Kitty", "protegido": False, "solo_manual": True,
+                "puede_cerrar": True, "pausado": False, "pids": [200], "ram_mb": 300, "vram_mb": 50,
+            },
+            {
+                "id": "agy", "nombre": "Antigravity", "protegido": False, "solo_manual": True,
+                "puede_cerrar": True, "pausado": False, "pids": [201], "ram_mb": 400, "vram_mb": 0,
+            },
+            {
+                "id": "kdeconnectd", "nombre": "KDE Connect", "protegido": False, "solo_manual": True,
+                "puede_cerrar": True, "pausado": False, "pids": [202], "ram_mb": 90, "vram_mb": 0,
+            },
+            {
+                "id": "syncthing", "nombre": "Syncthing", "protegido": False, "solo_manual": True,
+                "puede_cerrar": True, "pausado": False, "pids": [203], "ram_mb": 80, "vram_mb": 0,
+                "servicio": "syncthing.service",
+            },
+            {
+                "id": "zapzap", "nombre": "ZapZap (WhatsApp)", "protegido": False, "solo_manual": False,
+                "puede_cerrar": True, "pausado": False, "pids": [204], "ram_mb": 1600, "vram_mb": 70,
+            },
+        ]
+        cerrables, _, _ = mj._apps_cerrables_auto(procesos)
+        self.assertEqual([g["id"] for g in cerrables], ["zapzap"])
+
+        # Cierre manual sí permitido para solo_manual
+        with patch.object(mj, "_run_cmd", return_value=(0, "")), \
+             patch.object(mj.os, "kill"), \
+             patch.object(mj, "_esperar_salida", return_value=[]):
+            ok, msg = mj._cerrar_grupo(procesos[0])
+            self.assertTrue(ok)
+            self.assertIn("Kitty", msg)
+
+    def test_cerrar_pesados_y_cerrar_lote(self):
+        fake_procs = [
+            {
+                "id": "zapzap", "nombre": "ZapZap (WhatsApp)", "protegido": False, "solo_manual": False,
+                "recomendado": True, "puede_cerrar": True, "pausado": False, "ram_mb": 1500, "vram_mb": 60, "pids": [1],
+            },
+            {
+                "id": "kitty", "nombre": "Kitty", "protegido": False, "solo_manual": True,
+                "recomendado": False, "puede_cerrar": True, "pausado": False, "ram_mb": 200, "vram_mb": 20, "pids": [2],
+            },
+            {
+                "id": "hyprland", "nombre": "Hyprland", "protegido": True, "solo_manual": False,
+                "recomendado": False, "puede_cerrar": False, "pausado": False, "ram_mb": 150, "vram_mb": 300, "pids": [3],
+            },
+        ]
+        cerrados_calls = []
+
+        def fake_cerrar(g, forzar=False):
+            if g["protegido"] or not g.get("puede_cerrar", True):
+                return False, "protegido"
+            cerrados_calls.append((g["id"], forzar))
+            return True, f"{g['nombre']} cerrado"
+
+        with patch.object(mj, "listar_procesos", return_value=(fake_procs, {})), \
+             patch.object(mj, "_audio_reproduciendo", return_value=False), \
+             patch.object(mj, "_cerrar_grupo", side_effect=fake_cerrar), \
+             patch.object(mj, "_estado_completo", side_effect=lambda msg="": {"mensaje": msg}), \
+             patch("sys.argv", [str(SCRIPT), "cerrar-pesados"]):
+            self.assertEqual(mj.main(), 0)
+        self.assertEqual(cerrados_calls, [("zapzap", False)])
+
+        cerrados_calls.clear()
+        with patch.object(mj, "listar_procesos", return_value=(fake_procs, {})), \
+             patch.object(mj, "_cerrar_grupo", side_effect=fake_cerrar), \
+             patch.object(mj, "_estado_completo", side_effect=lambda msg="": {"mensaje": msg}), \
+             patch("sys.argv", [str(SCRIPT), "cerrar-lote", "zapzap", "kitty", "hyprland", "--forzar"]):
+            self.assertEqual(mj.main(), 0)
+        self.assertEqual(cerrados_calls, [("zapzap", True), ("kitty", True)])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -102,9 +102,14 @@ PROTEGIDOS = {
     "xdg-desktop-portal",
     "xdg-desktop-portal-hyprland",
     "xdg-desktop-portal-gtk",
-    "kitty",
-    "zsh",
-    "bash",
+    "xdg-desktop-por",
+    "xdg-document-po",
+    "xdg-permission-",
+    "gnome-keyring-d",
+    "gcr-ssh-agent",
+    "dconf-service",
+    "keyd",
+    "easyeffects",
     "steam",
     "steamwebhelper",
     "gameoverlayui",
@@ -115,36 +120,46 @@ PROTEGIDOS = {
     "wine-preloader",
     "reaper",
     "proton",
-    "agy",
-    "xdg-desktop-por",
-    "xdg-document-po",
-    "xdg-permission-",
-    "gnome-keyring-d",
-    "gcr-ssh-agent",
-    "kdeconnectd",
-    "easyeffects",
-    "kitten",
-    "python3",
-    "python",
-    "bwrap",
-    "flatpak",
-    "xdg-dbus-proxy",
-    "pressure-vessel",
-    "pv-bwrap",
-    "srt-bwrap",
     "sober",
     "gamemoderun",
     "umu-run",
+    "steam-runtime-l",
+    "pressure-vessel",
+    "pv-bwrap",
+    "srt-bwrap",
+    "bash",
+    "zsh",
+    "python",
+    "python3",
+    "bwrap",
+    "flatpak",
+    "xdg-dbus-proxy",
+}
+
+SOLO_MANUAL = {
+    "kitty",
+    "kitten",
+    "agy",
+    "kdeconnectd",
     "udiskie",
-    "dconf-service",
-    "keyd",
-    "wl-paste",
-    "cliphist",
+    "syncthing",
     "hyprsunset",
     "hyprpaper",
     "swww-daemon",
-    "syncthing",
-    "steam-runtime-l",
+    "wl-paste",
+    "cliphist",
+    "buds-tray",
+    "buds-manager-da",
+}
+
+_WRAPPERS_CONTENEDOR = {
+    "bwrap",
+    "flatpak",
+    "xdg-dbus-proxy",
+    "python",
+    "python3",
+    "sh",
+    "bash",
 }
 
 GRUPOS_AMIGABLES = {
@@ -158,6 +173,25 @@ GRUPOS_AMIGABLES = {
     "code": "VS Code",
     "electron": "Electron",
     "easyeffects": "EasyEffects",
+    "chromium": "Chromium",
+    "chrome": "Google Chrome",
+    "brave": "Brave",
+    "zen": "Zen Browser",
+    "telegram": "Telegram",
+    "obs": "OBS Studio",
+    "vlc": "VLC",
+    "mpv": "mpv",
+    "gimp": "GIMP",
+    "blender": "Blender",
+    "libreoffice": "LibreOffice",
+    "obsidian": "Obsidian",
+    "qbittorrent": "qBittorrent",
+    "kdeconnectd": "KDE Connect",
+    "udiskie": "Udiskie",
+    "kitty": "Kitty",
+    "agy": "Antigravity",
+    "buds-tray": "Buds Tray",
+    "buds-manager-da": "Buds Manager",
 }
 
 
@@ -589,21 +623,62 @@ def telemetria() -> dict:
 
 
 # ── Procesos agrupados ─────────────────────────────────────────────────────
-def _scopes_usuario() -> dict[str, str]:
+_FLATPAK_SCOPE_RE = re.compile(r"app-flatpak-([A-Za-z0-9_.-]+)-\d+\.scope")
+_FLATPAK_CGROUP_RE = re.compile(r"app-flatpak-([A-Za-z0-9_.-]+)-\d+")
+
+
+def _extraer_flatpak_id(texto: str) -> str:
+    m = _FLATPAK_SCOPE_RE.search(texto) or _FLATPAK_CGROUP_RE.search(texto)
+    return m.group(1) if m else ""
+
+
+def _gid_desde_flatpak_id(app_id: str) -> str:
+    low = app_id.lower()
+    if low == "com.rtosta.zapzap":
+        return "zapzap"
+    if low == "com.spotify.client":
+        return "spotify"
+    return f"flatpak:{low}"
+
+
+def _nombre_desde_flatpak_id(app_id: str) -> str:
+    gid = _gid_desde_flatpak_id(app_id)
+    if gid in GRUPOS_AMIGABLES:
+        return GRUPOS_AMIGABLES[gid]
+    parte = app_id.rsplit(".", 1)[-1]
+    return parte.replace("_", " ").replace("-", " ").strip().title() or app_id
+
+
+def _flatpak_id_de_grupo(gid: str, cgroup: str) -> str:
+    fp = _extraer_flatpak_id(cgroup)
+    if fp and fp.lower() != "org.vinegarhq.sober":
+        return fp
+    if gid.startswith("flatpak:"):
+        return gid.split(":", 1)[1]
+    return ""
+
+
+def _scopes_usuario() -> dict[str, list[str]]:
     rc, out = _run_cmd(
         ["systemctl", "--user", "list-units", "--type=scope", "--state=running", "--no-legend", "--plain"],
         2.0,
     )
-    mapa: dict[str, str] = {}
+    mapa: dict[str, list[str]] = defaultdict(list)
     if rc != 0 or not out:
-        return mapa
+        return {}
     for linea in out.splitlines():
-        unidad = linea.split()[0] if linea.split() else ""
-        if "com.rtosta.zapzap" in unidad:
-            mapa["zapzap"] = unidad
-        elif "com.spotify.Client" in unidad:
-            mapa["spotify"] = unidad
-    return mapa
+        partes = linea.split()
+        unidad = partes[0] if partes else ""
+        if not unidad:
+            continue
+        fp_id = _extraer_flatpak_id(unidad)
+        if fp_id:
+            if fp_id.lower() == "org.vinegarhq.sober":
+                continue
+            mapa[_gid_desde_flatpak_id(fp_id)].append(unidad)
+        elif re.match(r"app-(?:discord|vesktop)-", unidad, re.I):
+            mapa["vesktop"].append(unidad)
+    return dict(mapa)
 
 
 def _unidades_congeladas() -> set[str]:
@@ -673,7 +748,7 @@ def _clasificar_proceso(comm: str, cmdline: str, cgroup: str) -> tuple[str, str]
         return "firefox", GRUPOS_AMIGABLES["firefox"]
     if "steamwebhelper" in c_low:
         return "steamwebhelper", GRUPOS_AMIGABLES["steamwebhelper"]
-    if c_low in ("vesktop", "discord"):
+    if c_low in ("vesktop", "discord") or "app-discord-" in cg_low or "app-vesktop-" in cg_low:
         return "vesktop", GRUPOS_AMIGABLES["vesktop"]
     if c_low == "syncthing":
         return "syncthing", GRUPOS_AMIGABLES["syncthing"]
@@ -681,6 +756,33 @@ def _clasificar_proceso(comm: str, cmdline: str, cgroup: str) -> tuple[str, str]
         return "code", GRUPOS_AMIGABLES["code"]
     if c_low == "easyeffects":
         return "easyeffects", GRUPOS_AMIGABLES["easyeffects"]
+    if c_low in ("chromium", "chromium-browser"):
+        return "chromium", GRUPOS_AMIGABLES["chromium"]
+    if c_low in ("chrome", "google-chrome"):
+        return "chrome", GRUPOS_AMIGABLES["chrome"]
+    if c_low in ("brave", "brave-browser"):
+        return "brave", GRUPOS_AMIGABLES["brave"]
+    if c_low in ("zen", "zen-bin"):
+        return "zen", GRUPOS_AMIGABLES["zen"]
+    if c_low in ("telegram", "telegram-deskto", "telegram-desktop"):
+        return "telegram", GRUPOS_AMIGABLES["telegram"]
+    if c_low in ("obs", "obs-studio"):
+        return "obs", GRUPOS_AMIGABLES["obs"]
+    if c_low == "soffice.bin":
+        return "libreoffice", GRUPOS_AMIGABLES["libreoffice"]
+    if c_low in ("vlc", "mpv", "gimp", "blender", "obsidian", "qbittorrent", "electron", "kdeconnectd", "udiskie", "kitty", "agy"):
+        return c_low, GRUPOS_AMIGABLES[c_low]
+    if c_low in ("python", "python3") and "buds-tray" in cmd_low:
+        return "buds-tray", GRUPOS_AMIGABLES["buds-tray"]
+    if c_low in ("python", "python3") and "buds-manager" in cmd_low:
+        return "buds-manager-da", GRUPOS_AMIGABLES["buds-manager-da"]
+    if c_low == "buds-tray":
+        return "buds-tray", GRUPOS_AMIGABLES["buds-tray"]
+    if c_low == "buds-manager-da":
+        return "buds-manager-da", GRUPOS_AMIGABLES["buds-manager-da"]
+    fp_id = _extraer_flatpak_id(cgroup)
+    if fp_id and fp_id.lower() != "org.vinegarhq.sober":
+        return _gid_desde_flatpak_id(fp_id), _nombre_desde_flatpak_id(fp_id)
     return c_low, comm
 
 
@@ -701,11 +803,12 @@ _CLASE_JUEGO_RE = re.compile(r"^(?:steam_app_[0-9]+|steam_app_default|gamescope|
 
 def _es_protegido(gid: str, comm: str) -> bool:
     c_low = comm.lower()
-    if gid in PROTEGIDOS or c_low in PROTEGIDOS:
+    g_low = gid.lower()
+    if g_low in PROTEGIDOS or g_low.startswith(_PREFIJOS_PROTEGIDOS) or g_low.endswith(".exe"):
         return True
-    if gid.startswith(_PREFIJOS_PROTEGIDOS) or c_low.startswith(_PREFIJOS_PROTEGIDOS):
-        return True
-    if c_low.endswith(".exe") or gid.endswith(".exe"):
+    if g_low != c_low and c_low in _WRAPPERS_CONTENEDOR:
+        return False
+    if c_low in PROTEGIDOS or c_low.startswith(_PREFIJOS_PROTEGIDOS) or c_low.endswith(".exe"):
         return True
     return False
 
@@ -799,10 +902,14 @@ def listar_procesos() -> tuple[list[dict], dict]:
 
         vram_mb = _leer_vram_proceso(pid)
         gid, nombre = _clasificar_proceso(comm, cmdline, cgroup)
+        flatpak_id = _flatpak_id_de_grupo(gid, cgroup)
         protegido = _es_protegido(gid, comm)
-        if not protegido and _proceso_es_juego(pid, cgroup, pids_juego):
+        es_juego = gid.endswith(".exe") or comm.lower().endswith(".exe") or gid in ("gamescope", "gamescope-wl", "sober")
+        if _proceso_es_juego(pid, cgroup, pids_juego):
             protegido = True
+            es_juego = True
         if gid not in grupos:
+            scope_lista = list(scopes.get(gid, []))
             grupos[gid] = {
                 "id": gid,
                 "nombre": nombre,
@@ -813,12 +920,20 @@ def listar_procesos() -> tuple[list[dict], dict]:
                 "nice": nice,
                 "pausado": False,
                 "protegido": protegido,
-                "scope": scopes.get(gid, ""),
-                "servicio": "syncthing.service" if gid == "syncthing" else "",
+                "solo_manual": gid in SOLO_MANUAL,
+                "es_juego": es_juego,
+                "flatpak_id": flatpak_id,
+                "scopes": scope_lista,
+                "scope": scope_lista[0] if scope_lista else "",
+                "servicio": "syncthing.service" if gid == "syncthing" else ("buds-tray.service" if gid == "buds-tray" else ("buds-manager-daemon.service" if gid == "buds-manager-da" else "")),
             }
         g = grupos[gid]
         if protegido:
             g["protegido"] = True
+        if es_juego:
+            g["es_juego"] = True
+        if flatpak_id and not g["flatpak_id"]:
+            g["flatpak_id"] = flatpak_id
         g["pids"].append(pid)
         g["num_procesos"] += 1
         g["ram_kb"] += rss_kb
@@ -832,24 +947,36 @@ def listar_procesos() -> tuple[list[dict], dict]:
     rec_vram = 0
     num_rec = 0
     num_pausados = 0
+    num_cerrables = 0
     for g in grupos.values():
         ram_mb = round(g.pop("ram_kb") / 1024)
         g["ram_mb"] = ram_mb
-        if (g["scope"] and g["scope"] in congeladas) or (g["servicio"] and g["servicio"] in congeladas):
+        scopes_g = g.get("scopes") or ([g["scope"]] if g.get("scope") else [])
+        if any(sc in congeladas for sc in scopes_g) or (g["servicio"] and g["servicio"] in congeladas):
             g["pausado"] = True
-        if g["id"] == "syncthing" and not g["pausado"]:
-            rc, st = _run_cmd(["systemctl", "--user", "is-active", "syncthing.service"], 1.0)
+        if g["servicio"] and not g["pausado"]:
+            rc, st = _run_cmd(["systemctl", "--user", "is-active", g["servicio"]], 1.0)
             if rc != 0 or st != "active":
                 g["servicio"] = ""
-        g["recomendado"] = (not g["protegido"]) and (ram_mb >= 250 or g["vram_mb"] >= 50)
-        g["puede_cerrar"] = (not g["protegido"]) and g["id"] not in ("steamwebhelper", "syncthing", "easyeffects")
+        if g["es_juego"]:
+            g["categoria"] = "juego"
+        elif g["protegido"]:
+            g["categoria"] = "sistema"
+        elif g["solo_manual"]:
+            g["categoria"] = "manual"
+        else:
+            g["categoria"] = "app"
+        g["recomendado"] = (not g["protegido"]) and (not g["solo_manual"]) and (ram_mb >= 150 or g["vram_mb"] >= 40)
+        g["puede_cerrar"] = (not g["protegido"]) and g["id"] not in ("steamwebhelper", "easyeffects")
         if g["pausado"]:
             num_pausados += 1
         if g["recomendado"] and not g["pausado"]:
             rec_ram += ram_mb
             rec_vram += g["vram_mb"]
             num_rec += 1
-        if ram_mb >= 40 or g["vram_mb"] >= 10 or g["pausado"] or g["id"] in GRUPOS_AMIGABLES:
+        if ram_mb >= 15 or g["vram_mb"] >= 10 or g["pausado"] or g["id"] in GRUPOS_AMIGABLES or bool(g["flatpak_id"]):
+            if g["puede_cerrar"]:
+                num_cerrables += 1
             lista.append(g)
 
     lista.sort(key=lambda x: (x["ram_mb"] + x["vram_mb"] * 2, x["ram_mb"]), reverse=True)
@@ -858,6 +985,7 @@ def listar_procesos() -> tuple[list[dict], dict]:
         "recuperable_vram_mb": rec_vram,
         "num_recomendados": num_rec,
         "num_pausados": num_pausados,
+        "num_cerrables": num_cerrables,
     }
     return lista, resumen
 
@@ -1024,15 +1152,59 @@ def _quitar_lineas(ruta: Path, quitar: set[str]) -> None:
         ruta.unlink(missing_ok=True)
 
 
+def _unidades_grupo(g: dict) -> list[str]:
+    unidades: list[str] = []
+    serv = g.get("servicio") or ""
+    if serv:
+        unidades.append(serv)
+    scopes_g = g.get("scopes")
+    if isinstance(scopes_g, list):
+        for s in scopes_g:
+            if s and s not in unidades:
+                unidades.append(s)
+    scope_u = g.get("scope") or ""
+    if scope_u and scope_u not in unidades:
+        unidades.append(scope_u)
+    return unidades
+
+
+def _pids_vivos(pids: list[int]) -> list[int]:
+    vivos: list[int] = []
+    for pid in pids:
+        try:
+            os.kill(pid, 0)
+            vivos.append(pid)
+        except ProcessLookupError:
+            continue
+        except PermissionError:
+            vivos.append(pid)
+        except OSError:
+            continue
+    return vivos
+
+
+def _esperar_salida(pids: list[int], max_s: float = 0.8) -> list[int]:
+    fin = time.monotonic() + max_s
+    vivos = _pids_vivos(pids)
+    while vivos and time.monotonic() < fin:
+        time.sleep(0.1)
+        vivos = _pids_vivos(vivos)
+    return vivos
+
+
 def _pausar_grupo(g: dict) -> tuple[bool, str]:
     if g["protegido"]:
         return False, f"{g['nombre']} está protegido para no romper el escritorio o el juego."
-    unidad = g.get("servicio") or g.get("scope")
-    if unidad:
+    unidades = _unidades_grupo(g)
+    congeladas_ok = 0
+    for unidad in unidades:
         rc, _ = _run_cmd(["systemctl", "--user", "freeze", unidad], 2.5)
         if rc == 0:
             _anadir_linea_unica(_congeladas_file(), unidad)
-            return True, f"{g['nombre']} pausado (unidad congelada)."
+            congeladas_ok += 1
+    if congeladas_ok > 0 and congeladas_ok == len(unidades):
+        etiqueta = "unidad congelada" if congeladas_ok == 1 else f"{congeladas_ok} unidades congeladas"
+        return True, f"{g['nombre']} pausado ({etiqueta})."
     ok = 0
     for pid in g["pids"]:
         try:
@@ -1041,16 +1213,17 @@ def _pausar_grupo(g: dict) -> tuple[bool, str]:
             ok += 1
         except OSError:
             pass
-    if ok > 0:
-        return True, f"{g['nombre']} pausado ({ok} procesos)."
+    if congeladas_ok > 0 or ok > 0:
+        return True, f"{g['nombre']} pausado ({ok} procesos, {congeladas_ok} unidades)."
     return False, f"No se pudo pausar {g['nombre']}."
 
 
 def _reanudar_grupo(g: dict) -> tuple[bool, str]:
-    unidad = g.get("servicio") or g.get("scope")
-    if unidad:
+    unidades = _unidades_grupo(g)
+    for unidad in unidades:
         _run_cmd(["systemctl", "--user", "thaw", unidad], 2.5)
-        _quitar_lineas(_congeladas_file(), {unidad})
+    if unidades:
+        _quitar_lineas(_congeladas_file(), set(unidades))
     quitar = set()
     for pid in g["pids"]:
         quitar.add(str(pid))
@@ -1062,27 +1235,48 @@ def _reanudar_grupo(g: dict) -> tuple[bool, str]:
     return True, f"{g['nombre']} reanudado."
 
 
-def _cerrar_grupo(g: dict) -> tuple[bool, str]:
+def _cerrar_grupo(g: dict, forzar: bool = False) -> tuple[bool, str]:
     if g["protegido"] or not g.get("puede_cerrar", True):
         return False, f"{g['nombre']} está protegido y no se puede cerrar desde aquí."
     # Primero descongelar si estaba pausado para que pueda atender SIGTERM limpiamente
     if g.get("pausado"):
         _reanudar_grupo(g)
-    unidad = g.get("servicio") or g.get("scope")
-    if unidad:
+    unidades = _unidades_grupo(g)
+    unidades_ok = 0
+    for unidad in unidades:
         rc, _ = _run_cmd(["systemctl", "--user", "stop", unidad], 4.0)
         if rc == 0:
-            return True, f"{g['nombre']} cerrado (memoria liberada)."
-    ok = 0
-    for pid in g["pids"]:
+            unidades_ok += 1
+    senial = signal.SIGKILL if forzar else signal.SIGTERM
+    pids = list(g.get("pids", []))
+    enviados = 0
+    for pid in pids:
         try:
-            os.kill(pid, signal.SIGTERM)
-            ok += 1
+            os.kill(pid, senial)
+            enviados += 1
         except OSError:
             pass
-    time.sleep(0.35)
-    if ok > 0:
-        return True, f"Señal de cierre enviada a {g['nombre']} ({ok} procesos)."
+    vivos = _esperar_salida(pids, 0.8 if not forzar else 0.5)
+    fp_id = g.get("flatpak_id") or ""
+    fp_kill_usado = False
+    if vivos and fp_id and shutil.which("flatpak"):
+        rc_fp, _ = _run_cmd(["flatpak", "kill", fp_id], 3.0)
+        fp_kill_usado = rc_fp == 0
+        vivos = _esperar_salida(vivos, 0.4)
+    if vivos and forzar:
+        for pid in vivos:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        vivos = _esperar_salida(vivos, 0.3)
+    if not vivos and (unidades_ok > 0 or enviados > 0 or fp_kill_usado):
+        modo_txt = " (forzado)" if forzar else ""
+        return True, f"{g['nombre']} cerrado{modo_txt} (memoria liberada)."
+    if unidades_ok > 0 or enviados > 0 or fp_kill_usado:
+        if vivos:
+            return True, f"Cierre enviado a {g['nombre']}, quedan {len(vivos)} proc activos (usa Forzar si persiste)."
+        return True, f"{g['nombre']} cerrado (memoria liberada)."
     return False, f"No se pudo cerrar {g['nombre']}."
 
 
@@ -1190,7 +1384,7 @@ def _apps_cerrables_auto(procesos: list[dict]) -> tuple[list[dict], list[dict], 
     cerrables: list[dict] = []
     pausables_extra: list[dict] = []
     for g in procesos:
-        if g["protegido"]:
+        if g["protegido"] or g.get("solo_manual", False):
             continue
         if not g.get("puede_cerrar", False):
             continue
@@ -1268,13 +1462,18 @@ def main() -> int:
     sub.add_parser("turbo")
     sub.add_parser("restaurar")
     sub.add_parser("pausar-pesados")
+    sub.add_parser("cerrar-pesados")
     sub.add_parser("reanudar-todos")
     sub.add_parser("aviso-inicio")
     sub.add_parser("cerrar-optimizar")
     sub.add_parser("optimizar-silencioso")
 
+    p_lote = sub.add_parser("cerrar-lote")
+    p_lote.add_argument("grupo_ids", nargs="+")
+    p_lote.add_argument("--forzar", action="store_true")
+
     p_proc = sub.add_parser("proceso")
-    p_proc.add_argument("accion", choices=("pausar", "reanudar", "cerrar"))
+    p_proc.add_argument("accion", choices=("pausar", "reanudar", "cerrar", "forzar"))
     p_proc.add_argument("grupo_id")
 
     p_ener = sub.add_parser("energia")
@@ -1405,6 +1604,63 @@ def main() -> int:
             print(json.dumps(_estado_completo(msg)))
             return 0
 
+        if args.cmd == "cerrar-pesados":
+            procesos, _ = listar_procesos()
+            cerrados = []
+            ram_lib = 0
+            for g in procesos:
+                if (
+                    g["recomendado"]
+                    and not g.get("solo_manual", False)
+                    and g.get("puede_cerrar", False)
+                    and not _audio_reproduciendo(g["id"])
+                ):
+                    ok, _ = _cerrar_grupo(g)
+                    if ok:
+                        cerrados.append(g["nombre"])
+                        ram_lib += g["ram_mb"]
+            msg = (
+                f"Cerradas {len(cerrados)} apps pesadas (~{ram_lib} MiB liberados)."
+                if cerrados
+                else "No había apps pesadas seguras por cerrar."
+            )
+            est = _estado_completo(msg)
+            est["cerrados"] = cerrados
+            print(json.dumps(est))
+            return 0
+
+        if args.cmd == "cerrar-lote":
+            procesos, _ = listar_procesos()
+            mapa = {g["id"]: g for g in procesos}
+            cerrados = []
+            omitidos = []
+            ram_lib = 0
+            vistos: set[str] = set()
+            for gid in args.grupo_ids:
+                if gid in vistos:
+                    continue
+                vistos.add(gid)
+                grupo = mapa.get(gid)
+                if not grupo:
+                    omitidos.append(gid)
+                    continue
+                ok, _ = _cerrar_grupo(grupo, forzar=args.forzar)
+                if ok:
+                    cerrados.append(grupo["nombre"])
+                    ram_lib += grupo["ram_mb"]
+                else:
+                    omitidos.append(grupo["nombre"])
+            if not cerrados:
+                print(json.dumps({"error": "No se pudo cerrar ninguno de los procesos seleccionados."}), file=sys.stderr)
+                return 1
+            extra = f" ({len(omitidos)} omitidos)" if omitidos else ""
+            msg = f"Cerradas {len(cerrados)} apps (~{ram_lib} MiB liberados){extra}."
+            est = _estado_completo(msg)
+            est["cerrados"] = cerrados
+            est["omitidos"] = omitidos
+            print(json.dumps(est))
+            return 0
+
         if args.cmd == "reanudar-todos":
             _energia_script("descongelar")
             n = _reanudar_todos()
@@ -1421,8 +1677,10 @@ def main() -> int:
                 ok, msg = _pausar_grupo(grupo)
             elif args.accion == "reanudar":
                 ok, msg = _reanudar_grupo(grupo)
+            elif args.accion == "forzar":
+                ok, msg = _cerrar_grupo(grupo, forzar=True)
             else:
-                ok, msg = _cerrar_grupo(grupo)
+                ok, msg = _cerrar_grupo(grupo, forzar=False)
             if not ok:
                 print(json.dumps({"error": msg}), file=sys.stderr)
                 return 1

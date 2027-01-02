@@ -13,6 +13,7 @@ import datetime as dt
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import urllib.request
 
@@ -268,6 +269,28 @@ def jornada(hoy):
             "manana": (bloques + evs)[:4]}
 
 
+def _ollama_dormido_bajo_demanda():
+    """True solo si ollama-proxy.socket está activo y ollama.service está apagado."""
+    try:
+        sock = subprocess.run(
+            ["systemctl", "is-active", "--quiet", "ollama-proxy.socket"],
+            timeout=1.5,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if sock.returncode != 0:
+            return False
+        svc = subprocess.run(
+            ["systemctl", "is-active", "--quiet", "ollama.service"],
+            timeout=1.5,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return svc.returncode != 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def frase():
     """Una o dos frases cálidas del asistente local con lo esencial del día. Se guarda por día."""
     cache = b.ESTADO / f"frase-{dt.date.today().isoformat()}.txt"
@@ -280,6 +303,8 @@ def frase():
                                   if d['datos']['eventos'] else "Hoy tienes la agenda libre. ")
             + ("Empieza por lo que más te acerque a tu objetivo." if d["sugerencias"] else "Que sea un buen día."))
     if not b.config()["sugerencias"].get("ia", True):
+        return fija
+    if _ollama_dormido_bajo_demanda():
         return fija
     datos = {"pantalla_ayer": d["datos"]["ayer"], "media_semana": d["datos"]["media"],
              "apps_ayer": d["datos"]["top_ayer"], "eventos_hoy": [e["titulo"] for e in eventos_hoy()][:4],

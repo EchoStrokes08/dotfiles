@@ -11,7 +11,7 @@ juego-potencia.service
 man-db.timer
 NetworkManager-dispatcher.service
 NetworkManager.service
-ollama.service
+ollama-proxy.socket
 paccache.timer
 power-profiles-daemon.service
 reflector.timer
